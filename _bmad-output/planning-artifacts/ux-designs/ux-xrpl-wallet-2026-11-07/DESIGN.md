@@ -64,7 +64,7 @@ components:
   handover-line:
     textColor: "{colors.enamel-ink}"
     typography: "{typography.body}"
-    note: "One sentence (P-69), semibold, 1.0625rem. On the progress page it sits between the primary key and the secondary key (it is the switch of phones in the order of operations); on a device-first step header it is the bold line. Not a readout and not a lamp: Barbell Rule kept."
+    note: "One sentence (P-69), semibold, 1.0625rem. On the progress page it sits between the filled key and the outline key (it is the switch of phones in the order of operations); on a device-first step header it is the bold line. Not a readout and not a lamp: Barbell Rule kept."
   validity-window:
     backgroundColor: "{colors.enamel-recess}"
     textColor: "{colors.enamel-ink}"
@@ -201,7 +201,7 @@ QR frame. The QR's white plate keeps its square corners.
   well, legend "Network" top left, no lamp: the offline device cannot know a
   live state. Below the well's hairline rule, as scale marks: the window (P-13)
   and the valid-until ledger (P-51). The values are in the data face.
-- **Progress page reading order** (2026-11-15, critique P1-2). Top to bottom is the order of operations: this phone's primary key (a filled `wide` key, 3rem tall, 0.875rem legend), then the hand-over line when the step is on the other phone, then this phone's next step as the standard 2.25rem outline key with P-78, then the guide, then the round-level keys apart. Primary and secondary differ in height, fill and position, so the weight never depends on colour alone. See `{components.round-guide}`, `{components.step-header}`.
+- **Progress page reading order** (2026-11-15, critique P1-2). Top to bottom is the order of operations: this phone's primary key (a filled `wide` key, 3rem tall, 0.875rem legend), then the hand-over line when the step is on the other phone, then the standard 2.25rem outline key, then the guide, then the round-level keys apart. Which key is filled (2026-11-15, critique 3 P1): on arrival, "Show …" is filled and this phone's next own step is the outline key with P-78 under it; once the code has been shown and the user came back, they swap: the next own step is the filled key, first, with P-78 under it, and "Show …" is the outline key under the hand-over line. The three slots and the one-filled-key rule never change, only which words take the filled slot; P-78 always sits under the next-step key. Primary and secondary differ in height, fill and position, so the weight never depends on colour alone. See `{components.round-guide}`, `{components.step-header}`.
 - **Small labels and dark-finish weight** (2026-11-15, critique P2). Typeset: the guide's device word and Done / Now mark move from 10px to the 0.6875rem legend (no text in a round phone is under 11px, measured), and the device word is ink. Colorize, existing tokens only: (1) the Now tag is ink-filled with chassis legend (steel: tag vs recess 10.62:1, text vs tag 14.92:1; enamel 12.17:1 and 13.78:1; the old key tag on the steel recess was 1.16:1); (2) the QR / Text switch takes the Range Selector form (selected vs track: steel 1.63:1, was 1.40:1 on plate; enamel 12.37:1); (3) on round pages the outline key takes its ground (transparent fill, control edge kept), so the filled primary key is the only filled key on the chassis (steel fill vs ground 1.63:1, was 1.40:1 against the plate-filled outline). Steel keys stay deliberately low-contrast (index.css: a raised dark cap, never a light slab), so size (3rem vs 2.25rem), position and the words carry the primary key; colour adds weight, not meaning. Build notes: a hollow outline is a Button variant (decisions §4), not a call-site override, and it is the one outline treatment on a round page; no new colour token, so `check:contrast` needs no new pair (ink/chassis is the measured foreground/background pair).
 - **Round pages, layout pass 2026-11-15.** What to do now leads; the list is the map below it; round-level keys sit apart. The exit key keeps one slot on every screen. See `{components.round-chrome}`, `{components.round-guide}`, `{components.step-header}`.
 - **Money fields on round pages** (2026-11-15, critique P0). The signing review and the Transmit step page show every address in full, never truncated, in the data face and in groups of four as the shipped serial plate (`AddressDisplay`, repo-root DESIGN.md); the groups are spans with no text between them, so a copy is the exact address. The Transmit step page is one plate: title and Network row, P-74 for a pasted hex blob, the P-25 check lines in a recess (values in the data face), then the complete decoded field list as on the Online show-before-sending screen (TransactionType, Destination, Amount, Fee, Sequence, LastLedgerSequence, Transaction hash in full), then the commit "Send" alone in its row. "Back to the steps" sits apart (see `{components.step-header}`). Both storyboards show this page.
@@ -219,8 +219,9 @@ QR frame. The QR's white plate keeps its square corners.
   hand-off plate listing every step of the round with its device tag. The
   current step sits in a recess with the word "Now"; done steps are muted with
   "Done". It is read-only, so it looks like a list, not like keys. The
-  progress page order is set by "Progress page reading order" above (primary
-  key, hand-over line, secondary key with P-78, then the guide). It lives on the
+  progress page order is set by "Progress page reading order" above (filled
+  key, hand-over line, outline key, then the guide; the next own step takes the
+  filled slot once the code was shown). It lives on the
   round's progress page; each step has its own page with the step header
   (`{components.step-header}`), the plate, and an `outline` "Back to the steps"
   key. → `mockups/key-round-guide.html`.

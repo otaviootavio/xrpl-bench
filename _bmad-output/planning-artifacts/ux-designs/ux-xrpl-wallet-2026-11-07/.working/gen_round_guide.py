@@ -244,22 +244,38 @@ P37 = 'Show the request'
 P57_SCAN_DATA = 'Scan the data to sign'
 P57_SCAN_SIGNED = 'Scan the signed transaction'
 
-def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_html='', window=None):
+def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_html='', window=None, shown=False):
     """The progress page reads top to bottom as the order of operations (critique P1-2,
-    2026-11-15): this phone's primary key first (it opens the step page that shows the code,
-    or this phone's own step), then the hand-over line when the step is on the other phone,
-    then this phone's next step as the secondary key with P-78. The primary key is a tall
-    filled key; the secondary is the standard-height outline key, so weight never depends on
-    colour. The list is the map below; the round-level keys sit apart under it."""
+    2026-11-15). The page has one filled key, and it is this phone's best-known next action
+    (critique 3 P1, 2026-11-15). While the current step is on the other phone:
+    - before this phone has shown its code (`shown` False, on arrival): the filled key is
+      "Show ...", then the hand-over line, then this phone's next own step as the outline key
+      with P-78 under it;
+    - once the code has been shown (`shown` True: the user opened the code's step page and came
+      back with "Back to the steps"): the other phone can be done, and a phone cannot know
+      when, so the user most often comes back carrying the answer. The next own step becomes
+      the filled key, first, with P-78 under it; then the hand-over line; then "Show ..." as
+      the outline key, to show the code again if the other phone did not read it.
+    The filled key is always first in reading order and takes focus on arrival. The filled
+    key is tall (3rem); the outline key is the standard 2.25rem, so weight never depends on
+    colour. Weight changes, the order of the three parts stays: key, hand-over, key. No auto-
+    advance: nothing is marked Done until this phone's own step reads. The list is the map
+    below; the round-level keys sit apart under it."""
     devs = DRAFT[route + '-dev']
     other = devs[now - 1] != dev_here
-    first = f'<span class="k wide primary" tabindex="-1">{esc(key_text)}</span>' if key_text else ''
-    then = ''
-    if other or next_key:
-        then = '<div class="then">' + (handover(devs[now - 1], focus=False) if other else '')
-        if next_key:
-            then += f'<div class="stack"><span class="k out wide">{esc(next_key)}</span><p class="why">{esc(DRAFT["P-78"])}</p></div>'
-        then += '</div>'
+    why = f'<p class="why">{esc(DRAFT["P-78"])}</p>'
+    hand = handover(devs[now - 1], focus=False) if other else ''
+    if shown and next_key:
+        first = f'<div class="stack"><span class="k wide primary" tabindex="-1">{esc(next_key)}</span>{why}</div>'
+        then = f'<div class="then">{hand}<span class="k out wide">{esc(key_text)}</span></div>'
+    else:
+        first = f'<span class="k wide primary" tabindex="-1">{esc(key_text)}</span>' if key_text else ''
+        then = ''
+        if other or next_key:
+            then = '<div class="then">' + hand
+            if next_key:
+                then += f'<div class="stack"><span class="k out wide">{esc(next_key)}</span>{why}</div>'
+            then += '</div>'
     top = f'<section class="now">{first}{then}</section>'
     tail = ''
     if extra_keys:
@@ -675,25 +691,25 @@ def phone(who, body, tabs=None, active=None, wallet=None, kind=None, net='Mainne
     return shell(who, body, 'Wallets', wallet, kind, net, tabs=tabs, active=active)
 
 rows_off = [
-    row('<b>Step 1 → 2.</b> The offline wallet made and reviewed the payment (today\'s New transaction form). The progress page opens at step 2: the Transmitter must scan the request. Its key shows the request; the outline key is the next step on this phone, for when the Transmitter is ready. The Transmitter has no progress page yet.',
+    row('<b>Step 1 → 2.</b> The offline wallet made and reviewed the payment (today\'s New transaction form). The progress page opens at step 2: the Transmitter must scan the request. The request has not been shown yet, so the filled key shows it; the outline key is the next step on this phone, with P-78. The Transmitter has no progress page yet.',
         fphone('Offline wallet: progress page', progress('R1', 2, 'off', P37, P57_SCAN_DATA, (P10_KEY,)), active='New transaction', **OFF),
         fphone('Offline wallet: step page', stephead('R1', 2, 'tx', 'off') + handoff('Data to sign needed', NET, [P9], 11) + back(), active='New transaction', **OFF),
         phone('Transmitter wallet: Transmit', scan('a code', DRAFT['P-73-tx-idle']), active='Transmit', **TX)),
-    row('<b>Step 2 (Transmitter).</b> The Transmitter scans the request, reads the ledger ("Checking … on Mainnet") and the checks pass. It now knows the round: its progress page opens at step 3, with "Show the data to sign" and, as the outline key, its own next step.',
+    row('<b>Step 2 (Transmitter).</b> The Transmitter scans the request, reads the ledger ("Checking … on Mainnet") and the checks pass. It now knows the round: its progress page opens at step 3. The data to sign has not been shown yet, so "Show the data to sign" is the filled key and its own next step is the outline key.',
         fphone('Transmitter wallet: reading', plate('', f'<h2 class="checking">Checking <span class="data">{addr(ACCOUNT)}</span> on Mainnet</h2><p class="idle">Reading the ledger…</p>'), active='Transmit', **TX),
         fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
         fphone('Transmitter wallet: step page', stephead('R1', 3, 'off', 'tx') + handoff('Data to sign', NET, [P57_DATA], 12) + back(), active='Transmit', **TX)),
-    row('<b>Step 3 (offline).</b> On the offline phone the user presses the outline key "Scan the data to sign" (or goes back and sees step 3 as Now). The scan step page reads the code, or the pasted JSON. The read finishes the step and returns to the progress page.',
-        fphone('Offline wallet: progress page', progress('R1', 3, 'off', P57_SCAN_DATA), active='New transaction', **OFF),
+    row('<b>Step 3 (offline).</b> The user showed the request and came back with "Back to the steps". The offline phone cannot know if the Transmitter read it, but it may have: so "Scan the data to sign" is now the filled key, first, with P-78; the hand-over line follows, then "Show the request" as the outline key, to show it again. Step 2 stays Now (no auto-advance). The scan step page reads the code, or the pasted JSON. The read marks steps 2 and 3 Done and returns to the progress page.',
+        fphone('Offline wallet: progress page, after the request was shown', progress('R1', 2, 'off', P37, P57_SCAN_DATA, (P10_KEY,), shown=True), active='New transaction', **OFF),
         fphone('Offline wallet: step page (scan)', stephead('R1', 3, 'off') + scan('the data to sign', P11) + back(), active='New transaction', **OFF),
         fphone('Offline wallet: step page (paste)', stephead('R1', 3, 'off') + scan('the data to sign', P11, pasted='data') + back(), active='New transaction', **OFF)),
     row('<b>Step 4 (offline).</b> "Sign the transaction" opens the signing review as its step page: the well, the complete transaction, Sign and Do not sign. Signing returns to the progress page at step 5.',
         fphone('Offline wallet: progress page', progress('R1', 4, 'off', 'Sign the transaction'), active='New transaction', **OFF),
         fphone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
         fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), active='New transaction', **OFF)),
-    row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction, with the full Transaction hash under the code in eight groups of eight (Copy shows the approved P-24; the QR view shows none, as the spine places it: Open Question 21). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done. Before this read the Transmitter has no signed transaction, so it shows no time limit: a LastLedgerSequence it has not read is not shown.',
+    row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction, with the full Transaction hash under the code in eight groups of eight (Copy shows the approved P-24; the QR view shows none, as the spine places it: Open Question 21). The Transmitter, still at step 3 because it cannot know, already showed the data to sign, so its filled key is now "Scan the signed transaction" (P-78 under it) and "Show the data to sign" is the outline key under the hand-over line. The read marks steps 3 to 5 Done. Before this read the Transmitter has no signed transaction, so it shows no time limit: a LastLedgerSequence it has not read is not shown.',
         fphone('Offline wallet: step page', stephead('R1', 5, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2['R1']], 13, view='text', copied=True, signed=True, raw='signed-R1', route='R1') + back(), active='New transaction', **OFF),
-        fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
+        fphone('Transmitter wallet: progress page, after the data was shown', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED, shown=True), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (scan)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='Transmit', **TX)),
     row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: the P-25 checks, every decoded field (full Destination in groups of four, DestinationTag "None.", the full hash in groups of eight), then the orange Send alone. "Back to the steps" sits apart under a hairline, so it is not a second key under Send. From the signed read on, the Transmitter shows the time limit against the ledger it reads: on the progress page a recessed strip (P-51, a bar with a scale mark every 30 ledgers, the lamp and P-81, the last validated ledger P-80); on the Transmit page the same bar and words under the P-25 time-limit check. The outcome replaces the guide.',
         fphone('Transmitter wallet: progress page', progress('R1', 6, 'tx', 'Send the transaction', window=CUR['R1-p6']), active='Transmit', **TX),
@@ -710,7 +726,7 @@ RAW['unsigned-tag'] = RAW['unsigned'].replace('"Destination": "%s",\n' % DEST, '
 assert f'"DestinationTag": {TAG_EXAMPLE},' in RAW['unsigned-tag'] and 'DestinationTag' not in RAW['unsigned'] + RAW['hex']
 
 rows_tx = [
-    row('<b>Step 1 → 2.</b> The synced Transmitter made the payment with live reads and pressed "Make the unsigned transaction" (P-38). Its progress page opens at step 2 on the offline wallet: "Show the unsigned transaction", and the outline key for its own next step. The Transmitter wrote the LastLedgerSequence (its ledger + 150), so from now on its progress page shows the time limit against the last validated ledger (P-51, the bar, P-81, P-80). The offline phone, on its Sign tab, has no progress page until it scans.',
+    row('<b>Step 1 → 2.</b> The synced Transmitter made the payment with live reads and pressed "Make the unsigned transaction" (P-38). Its progress page opens at step 2 on the offline wallet: "Show the unsigned transaction" is the filled key (not shown yet), and its own next step is the outline key. The Transmitter wrote the LastLedgerSequence (its ledger + 150), so from now on its progress page shows the time limit against the last validated ledger (P-51, the bar, P-81, P-80). The offline phone, on its Sign tab, has no progress page until it scans.',
         fphone('Transmitter wallet: progress page', progress('R2', 2, 'tx', DRAFT['P-77-unsigned'], P57_SCAN_SIGNED, window=CUR['R2-p2']), active='New transaction', **TX),
         fphone('Transmitter wallet: step page', stephead('R2', 2, 'off', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, animated=True) + back(), active='New transaction', **TX),
         phone('Offline wallet: Sign', plate('', f'<h2 class="title">{esc(P3)}</h2>') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), active='Sign', **OFF)),
@@ -725,7 +741,8 @@ rows_tx = [
     row('<b>A payment with a destination tag.</b> The DestinationTag row is on every money page, always under Destination: on the signing review, the Transmit step page and the offline Kept transaction. The payment above has no tag, so the row says "None." (the shipped Transmitter word). Here the same payment carries a tag, as a deposit to an exchange needs: the review shows the number at the Destination size, and the Text view of the unsigned transaction has the same <code>DestinationTag</code>.',
         fphone('Offline wallet: step page (signing review, with a tag)', review_page('R2', 3, P13_TX_T.format(n=WINDOW['R2']), tag=TAG_EXAMPLE), active='Sign', **OFF),
         fphone('Transmitter wallet: step page, Text view (with a tag)', stephead('R2', 2, 'off', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned-tag') + back(), active='New transaction', **TX)),
-    row('<b>Steps 4 and 5 (Transmitter).</b> The Transmitter, still at step 2, uses "Scan the signed transaction". The read marks steps 2 to 4 Done; "Send the transaction" opens the Transmit step page (the P-25 checks with the window bar under the time-limit check, every decoded field, the orange Send alone), then the outcome.',
+    row('<b>Steps 4 and 5 (Transmitter).</b> The Transmitter, still at step 2, showed the unsigned transaction and came back: "Scan the signed transaction" is now its filled key with P-78, and "Show the unsigned transaction" the outline key under the hand-over line. The read marks steps 2 to 4 Done; "Send the transaction" opens the Transmit step page (the P-25 checks with the window bar under the time-limit check, every decoded field, the orange Send alone), then the outcome.',
+        fphone('Transmitter wallet: progress page, after the code was shown', progress('R2', 2, 'tx', DRAFT['P-77-unsigned'], P57_SCAN_SIGNED, window=CUR['R2-p2'], shown=True), active='New transaction', **TX),
         fphone('Transmitter wallet: step page (scan)', stephead('R2', 4, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='New transaction', **TX),
         fphone('Transmitter wallet: progress page', progress('R2', 5, 'tx', 'Send the transaction', window=CUR['R2-p5']), active='New transaction', **TX),
         fphone('Transmitter wallet: step page (Transmit)', transmit_page('R2', 5, current=CUR['R2-t5']), active='New transaction', **TX),

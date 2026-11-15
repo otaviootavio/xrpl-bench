@@ -403,11 +403,16 @@ never pushed below the fold:
   are task screens with **no tab bar**, as the app's other task screens
   (`WalletScreens`) already are. The top keeps the wallet name, kind stamp and
   Network row (Network on every route screen), and the shipped key "Back to
-  Wallet" in the header. "Back to Wallet" leaves the round view; it does not
-  erase the round `[ASSUMPTION]`: the Offline Wallet's Kept transaction stays
-  while the Wallet is unlocked (as today), and opening New transaction again
-  shows the progress page. A Transmitter round that is not kept is dropped
-  on leave, as today's answer screen. The lock rules are unchanged. On a step
+  Wallet" in the header, on **both** the Offline Wallet and the Transmitter
+  (owner 2026-11-15). "Back to Wallet" leaves the round view and **keeps the
+  round on both phones** while the Wallet is unlocked: opening the tab where
+  the round runs (New transaction or Sign on the Offline Wallet; Transmit or
+  New transaction on the Transmitter) shows its progress page again, at the
+  same step. The Offline Wallet keeps its Kept transaction as today. The
+  Transmitter keeps the round in memory only (the step, the code it shows, a
+  signed transaction scanned but not yet sent); nothing is written to storage.
+  A lock erases the round on either phone, as today. The lock rules are
+  unchanged. On a step
   page, "Back to the steps" (bottom) returns to the progress page; "Back to
   Wallet" (top) leaves the round.
 - **When a round starts.** The offline wallet: after its review ("Show the

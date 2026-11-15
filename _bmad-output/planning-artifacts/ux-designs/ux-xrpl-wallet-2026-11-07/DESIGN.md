@@ -192,6 +192,7 @@ QR frame. The QR's white plate keeps its square corners.
   well, legend "Network" top left, no lamp: the offline device cannot know a
   live state. Below the well's hairline rule, as scale marks: the window (P-13)
   and the valid-until ledger (P-51). The values are in the data face.
+- **Round pages, layout pass 2026-11-15.** What to do now leads; the list is the map below it; round-level keys sit apart. The exit key keeps one slot on every screen. See `{components.round-chrome}`, `{components.round-guide}`, `{components.step-header}`.
 - **Round guide** (`{components.round-guide}`, 2026-11-15). A plate above the
   hand-off plate listing every step of the round with its device tag. The
   current step sits in a recess with the word "Now"; done steps are muted with

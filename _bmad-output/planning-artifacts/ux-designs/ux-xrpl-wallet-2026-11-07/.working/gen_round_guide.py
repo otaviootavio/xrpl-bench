@@ -62,43 +62,63 @@ DRAFT = {
 }
 
 EXTRA_CSS = """
-.guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
-.guide li{display:grid;grid-template-columns:1.25rem 1fr auto;gap:4px 8px;align-items:baseline;padding:5px 8px;border-radius:2px;color:var(--ink)}
-.guide li .n{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted)}
-.guide li .dv{font-weight:600;font-size:.625rem;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--edge);border-radius:1px;padding:0 5px;line-height:1.4;white-space:nowrap}
-.guide li .lb{min-width:0;overflow-wrap:anywhere}
-.guide li .mk{font-weight:600;font-size:.625rem;letter-spacing:.14em;text-transform:uppercase}
-.guide li.done{color:var(--muted)}
-.guide li.done .lb{text-decoration:none}
-.guide li.now{background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);font-weight:600}
-.guide li.now .mk{background:var(--key);color:var(--key-legend);padding:1px 6px;border-radius:1px}
-.guide li .dv{grid-column:2;justify-self:start}.guide li .lb{grid-column:2}.guide li .mk{grid-row:1;grid-column:3}
-.handover{font-weight:600;font-size:1rem;line-height:1.25;margin:0}
-.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid var(--edge);border-radius:2px;overflow:hidden;align-self:flex-start}
-.seg span{font-weight:600;font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;padding:5px 14px;text-align:center;color:var(--ink);background:var(--plate)}
+.k.ic{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.hdr{padding-bottom:10px}
+.hdr .k{flex:none}
+.ident{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.ident .wname{margin-right:2px}
+.phone{gap:16px}
+.now{display:flex;flex-direction:column;gap:10px}
+.stack{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.k.wide{display:block;width:100%}
+.k.wide.ic{display:flex}
+.stack .why{margin-top:-2px}
+.handover{font-weight:600;font-size:1.0625rem;line-height:1.25;margin:0}
+.map{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--scribe);padding-top:12px}
+.guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.guide li{display:grid;grid-template-columns:1.5rem 1fr auto;column-gap:8px;align-items:baseline;padding:6px 8px;border-radius:2px}
+.guide li .n{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.guide li .body{display:flex;flex-direction:column;gap:1px;min-width:0}
+.guide li .dv{font-weight:600;font-size:.625rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.guide li .lb{overflow-wrap:anywhere}
+.guide li .mk{font-weight:600;font-size:.625rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.guide li.done{padding-top:3px;padding-bottom:3px}
+.guide li.done .lb{color:var(--muted);font-size:.8125rem}
+.guide li.done .dv{display:none}
+.guide li.now{background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);padding-top:8px;padding-bottom:8px;margin:2px 0}
+.guide li.now .lb{font-weight:600}
+.guide li.now .dv{color:var(--ink);justify-self:start;align-self:flex-start;border:1px solid var(--edge);border-radius:1px;padding:0 5px;line-height:1.4}
+.guide li.now .mk{color:var(--key-legend);background:var(--key);padding:1px 6px;border-radius:1px}
+.roundkeys{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--scribe);padding-top:12px}
+.stephead{display:flex;flex-direction:column;gap:4px}
+.ptitle{display:flex;flex-direction:column;gap:6px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.tools .k.sm{padding:4px 10px}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid var(--edge);border-radius:2px;overflow:hidden}
+.seg span{font-weight:600;font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;padding:6px 10px;text-align:center;color:var(--ink);background:var(--plate)}
 .seg span.on{background:var(--key);color:var(--key-legend)}
+.face{display:flex;flex-direction:column;gap:8px}
+.face .qr{align-self:center}
 .raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
 .copied{font-size:.75rem;color:var(--t-live);margin:0}
-.rbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-bottom:8px;border-bottom:1px solid var(--scribe)}
-.rbar .rid{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}
-.rbar .rid b{font-weight:600;font-size:.875rem}
-.stephead{display:flex;flex-direction:column;gap:4px}
-.note{font-size:.75rem;color:var(--muted);margin:0;border-left:2px solid var(--scribe);padding-left:8px}
+.backrow{padding-top:4px}
+::selection{background:var(--key);color:var(--key-legend)}
 """
 
 def guide(route, now):
-    """route 'R1' or 'R2'; now = 1-based current step; steps before it are done."""
+    """The map of the round. Done rows are quiet, the current row is the one recess, later rows
+    are plain. The device is a muted legend word on every row, a stamp only on the current row."""
     labels, devs = DRAFT[route], DRAFT[route + '-dev']
     total = len(labels)
     lis = ''
     for i, (lb, dv) in enumerate(zip(labels, devs), 1):
-        st = 'done' if i < now else 'now' if i == now else ''
+        st = 'done' if i < now else 'now' if i == now else 'next'
         mk = DRAFT['P-67-done'] if st == 'done' else DRAFT['P-67-now'] if st == 'now' else ''
         cur = ' aria-current="step"' if st == 'now' else ''
         lis += (f'<li class="{st}"{cur}><span class="n" aria-label="Step {i} of {total}.">{i}</span>'
-                f'<span class="dv">{esc(DRAFT["P-68-" + dv])}</span><span class="lb">{esc(lb)}</span>'
+                f'<span class="body"><span class="dv">{esc(DRAFT["P-68-" + dv])}</span><span class="lb">{esc(lb)}</span></span>'
                 f'<span class="mk">{esc(mk)}</span></li>')
-    return plate(DRAFT['P-66'], f'<ol class="guide">{lis}</ol>', h='h2')
+    return f'<section class="map"><h2 class="legend">{esc(DRAFT["P-66"])}</h2><ol class="guide">{lis}</ol></section>'
 
 def handover(dev):
     name = DRAFT['P-68-' + dev]
@@ -110,19 +130,20 @@ P57_SCAN_DATA = 'Scan the data to sign'
 P57_SCAN_SIGNED = 'Scan the signed transaction'
 
 def progress(route, now, dev_here, key_text, next_key=None, extra_keys=()):
-    """The progress page: the list, the hand-over line when the step is on the other device,
-    the key for this phone, and (when the step is on the other phone) this phone's next step,
-    because only the user knows when the other phone is done."""
+    """The progress page. Reading order: what this phone does now (the hand-over line when the
+    step is on the other phone, the primary key, and this phone's next step as the secondary key
+    with P-78), then the list as the map, then the round-level keys, set apart."""
     devs = DRAFT[route + '-dev']
     other = devs[now - 1] != dev_here
-    body = guide(route, now)
-    if other:
-        body += handover(devs[now - 1])
-    ks = [k(key_text)] if key_text else []
+    act = handover(devs[now - 1]) if other else ''
+    ks = f'<span class="k wide">{esc(key_text)}</span>' if key_text else ''
     if next_key:
-        ks.append(k(next_key, 'out', DRAFT['P-78']))
-    body += keys(*ks, *[k(x, 'out') for x in extra_keys])
-    return body
+        ks += f'<span class="k out wide">{esc(next_key)}</span><p class="why">{esc(DRAFT["P-78"])}</p>'
+    top = f'<section class="now">{act}<div class="stack">{ks}</div></section>'
+    tail = ''
+    if extra_keys:
+        tail = '<div class="roundkeys">' + ''.join(f'<span class="k out sm">{esc(x)}</span>' for x in extra_keys) + '</div>'
+    return top + guide(route, now) + tail
 
 def stephead(route, n, dev):
     total = len(DRAFT[route])
@@ -131,7 +152,7 @@ def stephead(route, n, dev):
             f'<p class="handover" tabindex="-1">{esc(DRAFT[route][n - 1])}</p></div>')
 
 def back():
-    return keys(k(DRAFT['P-76'], 'out'))
+    return f'<div class="backrow"><span class="k out wide ic">{ARROW}{esc(DRAFT["P-76"])}</span></div>'
 
 RAW = {
  'request': """{
@@ -197,13 +218,15 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
             face += keys(k('Pause', 'out sm'), k('Next frame', 'out sm'))
     else:
         face = f'<pre class="raw" aria-label="Text of the code">{esc(RAW[raw])}</pre><p class="cap2">{esc(DRAFT["P-72"])}</p>'
-    cp = keys(k(DRAFT['P-71-key'], 'out sm'))
+    tools = f'<div class="tools">{seg}<span class="k out sm">{esc(DRAFT["P-71-key"])}</span></div>'
+    st = ''
     if copied:
-        cp += f'<p class="copied" role="status">{esc(DRAFT["P-71-done"])}</p>'
+        st += f'<p class="copied" role="status">{esc(DRAFT["P-71-done"])}</p>'
         if signed:
-            cp += alert('caution', 'Warning', esc(P24))
+            st += alert('caution', 'Warning', esc(P24))
     ls = ''.join(f'<p class="cap2" style="color:var(--ink)">{esc(x)}</p>' for x in lines)
-    return plate('', f'<h2 class="title">{esc(title)}</h2>{stamps_net(net)}{seg}{face}{cp}{ls}{extra}')
+    head = f'<div class="ptitle"><h2 class="title">{esc(title)}</h2>{stamps_net(net)}</div>'
+    return plate('', f'{head}{tools}{st}<div class="face">{face}{ls}</div>{extra}')
 
 def scan(title, line, pasted=None):
     val = esc(RAW[pasted]) if pasted else ''
@@ -245,14 +268,32 @@ OFF = dict(tabs='offline', wallet='Savings', kind='Offline')
 TX = dict(tabs='tx', wallet='Carrier', kind='Transmitter')
 stamps = ns['stamps']
 
-def fphone(who, body, active=None, tabs=None, wallet=None, kind=None, net='Mainnet'):
-    """Focus mode (owner 2026-11-15): the wallet shell is too tall for the round, so a round
-    page has one compact bar in place of the nameplate, the wallet heading and the tab bar:
-    'Back to Wallet' (shipped) and, on the same row, the wallet name, kind and Network."""
+ARROW = ('<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+         'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>')
+TABS = ns['TABS']
+
+def shell(who, body, exit_label, wallet, kind, net, tabs=None, active=None):
+    """Every phone shares one header row, so the exit key never moves: the nameplate on the
+    left, the exit key in the same right-hand slot ('Wallets' in a wallet's tabs, 'Back to
+    Wallet' on a round page), both outline sm with the shipped arrow. The wallet identity is one
+    compact line under it. A round page has no tab bar (focus mode)."""
     warn = '<span class="stamp warn">Real funds</span>' if net == 'Mainnet' else ''
-    bar = (f'<div class="rbar"><span class="k out sm">Back to Wallet</span>'
-           f'<span class="rid"><b>{esc(wallet)}</b><span class="stamp">{esc(kind)}</span><span class="netlabel">{esc(net)}</span>{warn}</span></div>')
-    return f'<div class="dev"><span class="who">{esc(who)}</span><div class="phone">{bar}{body}</div></div>'
+    hdr = f'<div class="hdr"><span class="nameplate">XRPL Bench</span><span class="k out sm ic">{ARROW}{esc(exit_label)}</span></div>'
+    ident = (f'<div class="ident"><span class="wname">{esc(wallet)}</span><span class="stamp">{esc(kind)}</span>'
+             f'<span class="netlabel">{esc(net)}</span>{warn}</div>')
+    tb = ''
+    if tabs:
+        t = TABS[tabs]
+        cols = 3 if len(t) >= 5 else len(t)
+        tb = f'<div class="tabs" style="grid-template-columns:repeat({cols},1fr)">' + ''.join(
+            f'<span class="{"on" if x == active else ""}">{x}</span>' for x in t) + '</div>'
+    return f'<div class="dev"><span class="who">{esc(who)}</span><div class="phone">{hdr}{ident}{tb}{body}</div></div>'
+
+def fphone(who, body, active=None, tabs=None, wallet=None, kind=None, net='Mainnet'):
+    return shell(who, body, 'Back to Wallet', wallet, kind, net)
+
+def phone(who, body, tabs=None, active=None, wallet=None, kind=None, net='Mainnet'):
+    return shell(who, body, 'Wallets', wallet, kind, net, tabs=tabs, active=active)
 
 rows_off = [
     row('<b>Step 1 → 2.</b> The offline wallet made and reviewed the payment (today\'s New transaction form). The progress page opens at step 2: the Transmitter must scan the request. Its key shows the request; the outline key is the next step on this phone, for when the Transmitter is ready. The Transmitter has no progress page yet.',

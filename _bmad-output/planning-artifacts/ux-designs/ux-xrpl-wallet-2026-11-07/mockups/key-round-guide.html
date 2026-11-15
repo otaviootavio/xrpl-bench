@@ -76,26 +76,45 @@ dl.fl dd{margin:0}
 .idle{color:var(--muted);font-style:italic;font-size:.8125rem;margin:0}
 .rec{background:var(--recess);border-radius:2px;padding:8px 12px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14)}
 
-.guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
-.guide li{display:grid;grid-template-columns:1.25rem 1fr auto;gap:4px 8px;align-items:baseline;padding:5px 8px;border-radius:2px;color:var(--ink)}
-.guide li .n{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted)}
-.guide li .dv{font-weight:600;font-size:.625rem;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--edge);border-radius:1px;padding:0 5px;line-height:1.4;white-space:nowrap}
-.guide li .lb{min-width:0;overflow-wrap:anywhere}
-.guide li .mk{font-weight:600;font-size:.625rem;letter-spacing:.14em;text-transform:uppercase}
-.guide li.done{color:var(--muted)}
-.guide li.done .lb{text-decoration:none}
-.guide li.now{background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);font-weight:600}
-.guide li.now .mk{background:var(--key);color:var(--key-legend);padding:1px 6px;border-radius:1px}
-.guide li .dv{grid-column:2;justify-self:start}.guide li .lb{grid-column:2}.guide li .mk{grid-row:1;grid-column:3}
-.handover{font-weight:600;font-size:1rem;line-height:1.25;margin:0}
-.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid var(--edge);border-radius:2px;overflow:hidden;align-self:flex-start}
-.seg span{font-weight:600;font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;padding:5px 14px;text-align:center;color:var(--ink);background:var(--plate)}
+.k.ic{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.hdr{padding-bottom:10px}
+.hdr .k{flex:none}
+.ident{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.ident .wname{margin-right:2px}
+.phone{gap:16px}
+.now{display:flex;flex-direction:column;gap:10px}
+.stack{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.k.wide{display:block;width:100%}
+.k.wide.ic{display:flex}
+.stack .why{margin-top:-2px}
+.handover{font-weight:600;font-size:1.0625rem;line-height:1.25;margin:0}
+.map{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--scribe);padding-top:12px}
+.guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.guide li{display:grid;grid-template-columns:1.5rem 1fr auto;column-gap:8px;align-items:baseline;padding:6px 8px;border-radius:2px}
+.guide li .n{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.guide li .body{display:flex;flex-direction:column;gap:1px;min-width:0}
+.guide li .dv{font-weight:600;font-size:.625rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.guide li .lb{overflow-wrap:anywhere}
+.guide li .mk{font-weight:600;font-size:.625rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.guide li.done{padding-top:3px;padding-bottom:3px}
+.guide li.done .lb{color:var(--muted);font-size:.8125rem}
+.guide li.done .dv{display:none}
+.guide li.now{background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);padding-top:8px;padding-bottom:8px;margin:2px 0}
+.guide li.now .lb{font-weight:600}
+.guide li.now .dv{color:var(--ink);justify-self:start;align-self:flex-start;border:1px solid var(--edge);border-radius:1px;padding:0 5px;line-height:1.4}
+.guide li.now .mk{color:var(--key-legend);background:var(--key);padding:1px 6px;border-radius:1px}
+.roundkeys{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--scribe);padding-top:12px}
+.stephead{display:flex;flex-direction:column;gap:4px}
+.ptitle{display:flex;flex-direction:column;gap:6px}
+.tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.tools .k.sm{padding:4px 10px}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid var(--edge);border-radius:2px;overflow:hidden}
+.seg span{font-weight:600;font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;padding:6px 10px;text-align:center;color:var(--ink);background:var(--plate)}
 .seg span.on{background:var(--key);color:var(--key-legend)}
+.face{display:flex;flex-direction:column;gap:8px}
+.face .qr{align-self:center}
 .raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
 .copied{font-size:.75rem;color:var(--t-live);margin:0}
-.rbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-bottom:8px;border-bottom:1px solid var(--scribe)}
-.rbar .rid{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}
-.rbar .rid b{font-weight:600;font-size:.875rem}
-.stephead{display:flex;flex-direction:column;gap:4px}
-.note{font-size:.75rem;color:var(--muted);margin:0;border-left:2px solid var(--scribe);padding-left:8px}
+.backrow{padding-top:4px}
+::selection{background:var(--key);color:var(--key-legend)}
 </style></head><body><h1 class="page">Round guide: index and draft strings</h1><p class="intro">Owner feedback 2026-11-15: round pages are task screens with no tab bar (focus mode); the "Scan n of 3" caption is replaced by a step guide that names the device for every step; the round has a progress page and one page per step; every hand-off plate has a QR / Text switch and Copy; the flows are split by who starts. Every string in the guide, the step pages, the switch and Copy is a <b>DRAFT (P-66 to P-79)</b> and is not approved. Approved strings are copied unchanged. Text and every paste field use raw JSON, never the QR encoding. The spine (../EXPERIENCE.md, "Round guide") wins on conflict. See also key-round-guide.html (the other start and the draft list).</p><div class="row"><p class="cap"><b>Two flows, by who starts.</b> Each has its own page, with every step on both phones.</p><div class="dev"><section class="plate"><h2 class="legend">Pages</h2><p><a href="key-round-offline-starts.html">The offline wallet starts</a> (6 steps)</p><p><a href="key-round-transmitter-starts.html">The Transmitter starts</a> (5 steps)</p></section></div><div class="dev"><section class="plate"><h2 class="legend">Draft strings on this page (not approved)</h2><dl class="fl"><div><dt>P-66</dt><dd>Steps</dd></div><div><dt>P-67-done</dt><dd>Done</dd></div><div><dt>P-67-now</dt><dd>Now</dd></div><div><dt>P-68-off</dt><dd>Offline wallet</dd></div><div><dt>P-68-tx</dt><dd>Transmitter wallet</dd></div><div><dt>R1</dt><dd>1. Make the transaction. · 2. Scan the request. · 3. Scan the data to sign. · 4. Sign the transaction. · 5. Scan the signed transaction. · 6. Send the transaction.</dd></div><div><dt>R2</dt><dd>1. Make the transaction. · 2. Scan the unsigned transaction. · 3. Sign the transaction. · 4. Scan the signed transaction. · 5. Send the transaction.</dd></div><div><dt>P-69</dt><dd>Use the {device} now.</dd></div><div><dt>P-70-qr</dt><dd>QR code</dd></div><div><dt>P-70-text</dt><dd>Text</dd></div><div><dt>P-71-key</dt><dd>Copy the text</dd></div><div><dt>P-71-done</dt><dd>The app copied the text.</dd></div><div><dt>P-72</dt><dd>This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet.</dd></div><div><dt>P-75</dt><dd>Step {n} of {total} · {device}</dd></div><div><dt>P-76</dt><dd>Back to the steps</dd></div><div><dt>P-77-data</dt><dd>Show the data to sign</dd></div><div><dt>P-77-signed</dt><dd>Show the signed transaction</dd></div><div><dt>P-77-unsigned</dt><dd>Show the unsigned transaction</dd></div><div><dt>P-78</dt><dd>Do this when the other wallet is ready.</dd></div><div><dt>P-79-off</dt><dd>The offline wallet starts</dd></div><div><dt>P-79-tx</dt><dd>The Transmitter starts</dd></div><div><dt>P-74-tx</dt><dd>This transaction does not name a network. The app sends it on {net}.</dd></div><div><dt>P-74-off</dt><dd>This transaction does not name a network. The app signs it for {net}.</dd></div><div><dt>P-73-tx-idle</dt><dd>Scan a code from the offline wallet.</dd></div><div><dt>P-73-tx-signed</dt><dd>Scan the signed transaction from the offline wallet.</dd></div><div><dt>P-73-off-unsigned</dt><dd>Scan the unsigned transaction from the Transmitter wallet.</dd></div></dl></section></div></div></body></html>

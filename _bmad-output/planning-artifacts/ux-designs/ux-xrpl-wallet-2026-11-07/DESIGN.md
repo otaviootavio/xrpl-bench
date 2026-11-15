@@ -57,7 +57,7 @@ components:
     padding: "0.75rem 1rem 1rem"
     note: "card-plate with an ol. Each step: number in {typography.data} muted, device tag as {components.kind-stamp} (smaller legend), step words in body text, mark word in {typography.legend}. Done: {colors.enamel-ink-muted}. Now: {colors.enamel-recess} row with field-recess shadow, words semibold, mark as a key-coloured legend tag ({colors.enamel-key} / {colors.enamel-key-legend}). Device tag on its own line above the words at every width. No new token; no colour carries meaning alone (the words Done / Now do)."
   round-chrome:
-    note: "Focus mode: a round page is a task screen like WalletScreens. Header: nameplate, then 'Back to Wallet' as an outline sm key at the right (in place of 'Wallets'). Under it the wallet name and the stamps row (kind, Network, Real funds). No tab bar. Nothing else from the wallet shell."
+    note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the wallet name (semibold 0.875rem) and the stamps (kind, Network label, Real funds on Mainnet), wrapping as one flex row; a scribe hairline under it. About a third of the shell's height."
   step-header:
     textColor: "{colors.enamel-ink}"
     note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end."

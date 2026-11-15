@@ -79,6 +79,9 @@ EXTRA_CSS = """
 .seg span.on{background:var(--key);color:var(--key-legend)}
 .raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
 .copied{font-size:.75rem;color:var(--t-live);margin:0}
+.rbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding-bottom:8px;border-bottom:1px solid var(--scribe)}
+.rbar .rid{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}
+.rbar .rid b{font-weight:600;font-size:.875rem}
 .stephead{display:flex;flex-direction:column;gap:4px}
 .note{font-size:.75rem;color:var(--muted);margin:0;border-left:2px solid var(--scribe);padding-left:8px}
 """
@@ -243,11 +246,13 @@ TX = dict(tabs='tx', wallet='Carrier', kind='Transmitter')
 stamps = ns['stamps']
 
 def fphone(who, body, active=None, tabs=None, wallet=None, kind=None, net='Mainnet'):
-    """Focus mode (owner 2026-11-15): a round page is a task screen with no tab bar.
-    The top keeps the wallet name, kind and Network; 'Back to Wallet' (shipped) leaves it."""
-    hdr = '<div class="hdr"><span class="nameplate">XRPL Bench</span><span class="k out sm">Back to Wallet</span></div>'
-    head = f'<div style="display:flex;flex-direction:column;gap:6px"><p class="wname">{esc(wallet)}</p>{stamps(kind, net)}</div>'
-    return f'<div class="dev"><span class="who">{esc(who)}</span><div class="phone">{hdr}{head}{body}</div></div>'
+    """Focus mode (owner 2026-11-15): the wallet shell is too tall for the round, so a round
+    page has one compact bar in place of the nameplate, the wallet heading and the tab bar:
+    'Back to Wallet' (shipped) and, on the same row, the wallet name, kind and Network."""
+    warn = '<span class="stamp warn">Real funds</span>' if net == 'Mainnet' else ''
+    bar = (f'<div class="rbar"><span class="k out sm">Back to Wallet</span>'
+           f'<span class="rid"><b>{esc(wallet)}</b><span class="stamp">{esc(kind)}</span><span class="netlabel">{esc(net)}</span>{warn}</span></div>')
+    return f'<div class="dev"><span class="who">{esc(who)}</span><div class="phone">{bar}{body}</div></div>'
 
 rows_off = [
     row('<b>Step 1 → 2.</b> The offline wallet made and reviewed the payment (today\'s New transaction form). The progress page opens at step 2: the Transmitter must scan the request. Its key shows the request; the outline key is the next step on this phone, for when the Transmitter is ready. The Transmitter has no progress page yet.',

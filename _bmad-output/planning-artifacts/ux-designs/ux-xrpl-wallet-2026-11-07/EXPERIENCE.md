@@ -399,12 +399,14 @@ never pushed below the fold:
   hand-off plate (title, Network row, switch, QR or Text, Copy, its approved
   lines) **or** the scan plate **or** the signing review **or** the Transmit
   step → "Back to the steps" (P-76).
-- **Focus mode** (owner 2026-11-15). The progress page and every step page
-  are task screens with **no tab bar**, as the app's other task screens
-  (`WalletScreens`) already are. The top keeps the wallet name, kind stamp and
-  Network row (Network on every route screen), and the shipped key "Back to
-  Wallet" in the header, on **both** the Offline Wallet and the Transmitter
-  (owner 2026-11-15). "Back to Wallet" leaves the round view and **keeps the
+- **Focus mode** (owner 2026-11-15), on **both** the Offline Wallet and the
+  Transmitter. The wallet's top area (nameplate, wallet heading, tab bar)
+  takes too much height during a round. So the progress page and every step
+  page replace it with **one compact bar**: the shipped key "Back to Wallet",
+  then on the same row (wrapping on a narrow screen) the wallet name, the kind
+  stamp, the Network and "Real funds" on Mainnet. No nameplate, no tab bar.
+  Network stays on every route screen.
+- **Leaving and coming back.** "Back to Wallet" leaves the round view and **keeps the
   round on both phones** while the Wallet is unlocked: opening the tab where
   the round runs (New transaction or Sign on the Offline Wallet; Transmit or
   New transaction on the Transmitter) shows its progress page again, at the
@@ -412,8 +414,7 @@ never pushed below the fold:
   Transmitter keeps the round in memory only (the step, the code it shows, a
   signed transaction scanned but not yet sent); nothing is written to storage.
   A lock erases the round on either phone, as today. The lock rules are
-  unchanged. On a step
-  page, "Back to the steps" (bottom) returns to the progress page; "Back to
+  unchanged. On a step page, "Back to the steps" (bottom) returns to the progress page; "Back to
   Wallet" (top) leaves the round.
 - **When a round starts.** The offline wallet: after its review ("Show the
   request" key on the review moves into the round). The Transmitter: after it

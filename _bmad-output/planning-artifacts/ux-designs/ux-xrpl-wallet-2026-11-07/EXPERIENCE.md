@@ -277,7 +277,7 @@ Behavioural. The visual specs are in `DESIGN.md`.
 | **Consequence block** | Texts A–E | Plain lines are a list. Each WARNING is a caution Alert. Where acknowledgement is required, a checkbox (P-6) follows each warning Alert and the step's forward key is `aria-disabled` with P-7 in visible text until every box is ticked. Nothing is collapsed or behind a "more" key. |
 | **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row. *Changed 2026-11-15:* no scan count; the **Round guide** above the plate says which step this is and which device to use. Under the Network row, a **QR / Text switch** (P-70) and a **Copy** key (P-71) on both views (see §Round guide). Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance: the device cannot know the other side scanned it. |
 | **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts raw data, in every scan flow: the JSON that the other plate's Copy gives (see §Round guide, "Raw text"). A pasted transaction that names no network is taken as this Wallet's Network, with P-74 before Sign or Send. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
-| **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming its device. Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Under it, the hand-over line P-69 when the current step is on the other device, then one key for this phone's step. Each step has its own page with a short header (P-75) and "Back to the steps" (P-76). |
+| **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming its device. Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Above it, in the order of operations: the primary key for this phone, the hand-over line P-69 when the current step is on the other device, then this phone's next step as the secondary key with P-78. Each step has its own page with a short header (P-75) and "Back to the steps" (P-76). |
 | **QR / Text switch and Copy** (2026-11-15, drafts) | Every QR hand-off plate (request, Data to Sign, Unsigned, Signed) | A two-tab switch (P-70), QR code first and selected on arrival. Text shows the payload as **raw data, never the QR's `ur:` encoding** (owner 2026-11-15): the transaction JSON for an Unsigned or Signed Transaction, readable JSON for a request or a Data to Sign. It is what every paste field accepts. Copy (P-71) copies that text on both views; P-71's line shows in `role="status"` and stays. On the Signed plate, Copy also shows P-24 (approved, reused) as a caution under it, and it stays (owner 2026-11-15). |
 | **Transmit scanner** | Transmitter | One scanner. A Data-to-Sign Request opens the answer screen. A Signed Transaction opens the Transmit step. An Unsigned Transaction gets "Scan this with the offline wallet, not here." |
 | **Read-placeholder** | Offline New transaction forms | In the exact slot of the online reading: legend unchanged, value replaced by P-1 in body text. Never "0", "—", a skeleton, or a cached figure. |
@@ -390,12 +390,16 @@ never pushed below the fold:
 
 - **Progress page.** The round's main page, in the tab where the round runs
   (New transaction on the Offline Wallet; Transmit or New transaction on the
-  Transmitter). Order: the Round guide plate → the hand-over line (P-69, only
-  when the current step is on the other device) → **one key** for what this
-  phone does now → the round-level keys (P-10 "Change the transaction", the
+  Transmitter). Order (2026-11-15, critique P1-2: the order of operations) → **the
+  primary key** for what this phone does now (it shows the code for the other
+  phone, or opens this phone's own step) → the hand-over line (P-69, only when
+  the current step is on the other device) → this phone's next step as the
+  secondary key with P-78, when there is one → the Round guide plate → the round-level keys (P-10 "Change the transaction", the
   Kept transaction plate P-18 with "Start the request again", as today).
 - **Step page.** One page for each step this phone takes part in. Order: the
-  step header (P-75 line, then the step's words, which take focus) → the QR
+  step header (P-75 line, then the bold line, which takes focus: the step's
+  words on a step this phone takes; on a step the other phone takes, device
+  first, P-69 naming that device, with the step's words under it) → the QR
   hand-off plate (title, Network row, switch, QR or Text, Copy, its approved
   lines) **or** the scan plate **or** the signing review **or** the Transmit
   step → "Back to the steps" (P-76).
@@ -651,10 +655,12 @@ Everything in the inherited floor applies. In addition:
 - The guide is an ordered list (`ol`) with the current step marked
   `aria-current="step"`. "Done" and "Now" are visible words, and each step
   carries "Step {n} of {total}." for screen readers.
-- On the progress page, focus goes to the hand-over line (P-69) when it shows,
-  else to the current step's key. On a step page, focus goes to the step's
-  words in the header, in place of the plate title in §Announcements, so the
-  first thing heard names the step and the device.
+- On the progress page, focus goes to the primary key (the first thing in
+  reading order, 2026-11-15); the hand-over line follows it in reading order.
+  On a step page, focus goes to the header's bold line, in place of the plate
+  title in §Announcements: the step's words on a step this phone takes, P-69
+  on a step the other phone takes (device first), so the first thing heard
+  names who acts.
 - One press more per hand-off than before (open the step page, then back) is
   the cost of the split; no step is ever reached only by a gesture.
 - The QR / Text switch is a two-tab `tablist`; arrow keys move between the

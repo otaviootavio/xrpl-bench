@@ -60,11 +60,11 @@ components:
     note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the wallet name (semibold 0.875rem) and the stamps (kind, Network label, Real funds on Mainnet), wrapping as one flex row; a scribe hairline under it. About a third of the shell's height."
   step-header:
     textColor: "{colors.enamel-ink}"
-    note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
+    note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. Device first (2026-11-15, critique P1-2): on a step the OTHER phone takes (this phone only shows a code), line 2 is P-69 'Use the {device} now.' as the handover line at 1.1875rem, and the step's words follow as line 3 in body text (0.9375rem, regular); on a step this phone takes (scan, sign, send) the step's words stay line 2. The bold line takes focus. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
   handover-line:
     textColor: "{colors.enamel-ink}"
     typography: "{typography.body}"
-    note: "One sentence (P-69) between the guide and the plate, semibold, 1rem. Not a readout and not a lamp: Barbell Rule kept."
+    note: "One sentence (P-69), semibold, 1.0625rem. On the progress page it sits between the primary key and the secondary key (it is the switch of phones in the order of operations); on a device-first step header it is the bold line. Not a readout and not a lamp: Barbell Rule kept."
   view-switch:
     rounded: "{rounded.sm}"
     note: "Two-tab segmented switch (the in-repo Tabs, two items), control-edge border. Selected: {colors.enamel-key} / {colors.enamel-key-legend}; other: plate / ink. Legend type. Sits under the Network row, left-aligned."
@@ -192,14 +192,15 @@ QR frame. The QR's white plate keeps its square corners.
   well, legend "Network" top left, no lamp: the offline device cannot know a
   live state. Below the well's hairline rule, as scale marks: the window (P-13)
   and the valid-until ledger (P-51). The values are in the data face.
+- **Progress page reading order** (2026-11-15, critique P1-2). Top to bottom is the order of operations: this phone's primary key (a filled `wide` key, 3rem tall, 0.875rem legend), then the hand-over line when the step is on the other phone, then this phone's next step as the standard 2.25rem outline key with P-78, then the guide, then the round-level keys apart. Primary and secondary differ in height, fill and position, so the weight never depends on colour alone. See `{components.round-guide}`, `{components.step-header}`.
 - **Round pages, layout pass 2026-11-15.** What to do now leads; the list is the map below it; round-level keys sit apart. The exit key keeps one slot on every screen. See `{components.round-chrome}`, `{components.round-guide}`, `{components.step-header}`.
 - **Money fields on round pages** (2026-11-15, critique P0). The signing review and the Transmit step page show every address in full, never truncated, in the data face and in groups of four as the shipped serial plate (`AddressDisplay`, repo-root DESIGN.md); the groups are spans with no text between them, so a copy is the exact address. The Transmit step page is one plate: title and Network row, P-74 for a pasted hex blob, the P-25 check lines in a recess (values in the data face), then the complete decoded field list as on the Online show-before-sending screen (TransactionType, Destination, Amount, Fee, Sequence, LastLedgerSequence, Transaction hash in full), then the commit "Send" alone in its row. "Back to the steps" sits apart (see `{components.step-header}`). Both storyboards show this page.
 - **Round guide** (`{components.round-guide}`, 2026-11-15). A plate above the
   hand-off plate listing every step of the round with its device tag. The
   current step sits in a recess with the word "Now"; done steps are muted with
   "Done". It is read-only, so it looks like a list, not like keys. The
-  hand-over line (`{components.handover-line}`) follows it when the step is on
-  the other device, then the one key for this phone's step. It lives on the
+  progress page order is set by "Progress page reading order" above (primary
+  key, hand-over line, secondary key with P-78, then the guide). It lives on the
   round's progress page; each step has its own page with the step header
   (`{components.step-header}`), the plate, and an `outline` "Back to the steps"
   key. → `mockups/key-round-guide.html`.

@@ -26,6 +26,10 @@ P24 = 'WARNING: This signed transaction is valid until ledger 91204377. Until th
 P33 = 'Scan this code with the offline wallet. Then scan the signed code from the offline wallet.'
 P57_DATA = 'Scan this code with the offline wallet.'
 P3 = 'Sign a transaction from your Transmitter wallet'
+P64_CAP = 'This code has more than one frame. Keep the camera on the code until the other device reads all of it.'
+P65 = 'The app read {n} percent of the code.'
+P65_DONE = 'The app read the code.'
+STOP_CAMERA = 'Stop the camera'
 
 # ---------- drafts (NOT approved; ASD-STE100) ----------
 DRAFT = {
@@ -102,6 +106,15 @@ EXTRA_CSS = """
 .raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
 .copied{font-size:.75rem;color:var(--t-live);margin:0}
 .backrow{padding-top:4px}
+.viewfinder{position:relative;aspect-ratio:4/3;background:#0b0d0c;border-radius:2px;display:grid;place-items:center;box-shadow:inset 0 2px 5px -1px rgb(0 0 0/.55)}
+.viewfinder span{width:58%;aspect-ratio:1;border:2px solid rgb(255 255 255/.75);border-radius:2px}
+.meter{height:6px;background:var(--recess);border-radius:1px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.2);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ink)}
+.prog{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;margin:0}
+.film{display:flex;flex-wrap:wrap;gap:8px}
+.film figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:1px dashed var(--scribe);border-radius:2px}
+.film figure.cur{border-style:solid;border-color:var(--edge)}
+.film figcaption{font-size:.6875rem;color:var(--muted);font-family:"Azeret Mono",ui-monospace,monospace}
 ::selection{background:var(--key);color:var(--key-legend)}
 """
 
@@ -208,14 +221,15 @@ RAW = {
 }""",
 }
 
-def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, animated=False, extra='', raw='request'):
+def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, animated=False, extra='', raw='request', paused=False):
     seg = (f'<div class="seg" role="tablist" aria-label="{esc(title)}">'
            f'<span role="tab" class="{"on" if view == "qr" else ""}" aria-selected="{str(view == "qr").lower()}">{esc(DRAFT["P-70-qr"])}</span>'
            f'<span role="tab" class="{"on" if view == "text" else ""}" aria-selected="{str(view == "text").lower()}">{esc(DRAFT["P-70-text"])}</span></div>')
     if view == 'qr':
         face = qr(seed, f'QR code: {title.lower()} for {net}')
         if animated:
-            face += keys(k('Pause', 'out sm'), k('Next frame', 'out sm'))
+            face += keys(k('Continue' if paused else 'Pause', 'out sm'), k('Next frame', 'out sm'))
+            face += f'<p class="cap2">{esc(P64_CAP)}</p>'
     else:
         face = f'<pre class="raw" aria-label="Text of the code">{esc(RAW[raw])}</pre><p class="cap2">{esc(DRAFT["P-72"])}</p>'
     tools = f'<div class="tools">{seg}<span class="k out sm">{esc(DRAFT["P-71-key"])}</span></div>'
@@ -234,6 +248,23 @@ def scan(title, line, pasted=None):
              f'<div class="field"><span class="legend">Or paste the text of {esc(title)}</span><div class="in" style="font-family:Azeret Mono,monospace;font-size:.7rem;overflow-wrap:anywhere;white-space:pre-wrap">{val}</div></div>'
              + (keys(k('Use the pasted text', 'sm')) if pasted else ''))
     return plate('', f'<h2 class="title">Scan {esc(title)}</h2><p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan">{inner}</div>')
+
+def scan_live(title, line, percent=None):
+    """The scan plate with the camera on: the viewfinder, P-65 progress for an animated code
+    (role=status at each quarter), and the shipped 'Stop the camera'."""
+    prog = ''
+    if percent is not None:
+        words = P65_DONE if percent >= 100 else P65.format(n=percent)
+        prog = (f'<div class="meter" aria-hidden="true"><i style="width:{percent}%"></i></div>'
+                f'<p class="prog" role="status">{esc(words)}</p>')
+    inner = (f'<div class="viewfinder" role="img" aria-label="Camera view"><span></span></div>{prog}'
+             f'<span class="k out sm">{esc(STOP_CAMERA)}</span>')
+    return plate('', f'<h2 class="title">Scan {esc(title)}</h2><p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan">{inner}</div>')
+
+def filmstrip(seed, n=4, current=2):
+    """Mock annotation only, outside the phone: the frames an animated code loops through."""
+    cells = ''.join(f'<figure class="{"cur" if i == current else ""}">{qr(seed * 10 + i, f"Frame {i}", modules=21, px=3)}<figcaption>frame {i} / {n}</figcaption></figure>' for i in range(1, n + 1))
+    return f'<div class="dev"><span class="who">Annotation: the frames it loops through</span><div class="film">{cells}</div></div>'
 
 def row(caption, *devs):
     return f'<div class="row"><p class="cap">{caption}</p>{"".join(devs)}</div>'
@@ -341,6 +372,21 @@ rows_tx = [
         fphone('Transmitter wallet: outcome', outcome_page(), active='New transaction', **TX)),
 ]
 
+def code_row(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line, raw, lines, seed, who_show, who_scan, kind_show):
+    S = OFF if dev_show == 'off' else TX
+    R = OFF if dev_scan == 'off' else TX
+    sp = lambda body, label: fphone(f'{who_show}: {label}', stephead(route, n, dev_scan) + body + back(), **S)
+    return row(caption,
+        sp(handoff(title, NET, lines, seed), 'step page, QR code (one frame)'),
+        sp(handoff(title, NET, lines, seed, view='text', raw=raw), 'step page, Text'),
+        sp(handoff(title, NET, lines, seed, animated=True), 'step page, animated QR code'),
+        filmstrip(seed),
+        fphone(f'{who_scan}: step page, camera on', stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 50) + back(), **R),
+        fphone(f'{who_scan}: step page, code read', stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 100) + back(), **R))
+
+def codes_heading(text):
+    return f'<h2 class="page" style="margin:8px 0 12px">{text}</h2>'
+
 def write(fname, title, lead, rows):
     intro = (lead + ' Every string in the guide, the step pages, the switch and Copy is a <b>DRAFT (P-66 to P-79)</b> and is not approved. '
              'Approved strings are copied unchanged. Text and every paste field use raw JSON, never the QR encoding. '
@@ -351,6 +397,20 @@ def write(fname, title, lead, rows):
     (OUT / fname).write_text(doc)
     print('wrote', OUT / fname)
 
+rows_off += [codes_heading('The codes in every view'),
+    code_row('<b>The request (step 2).</b> One QR code when it fits; the same data as Text (readable JSON); an animated QR code when it does not fit one code, with Pause / Next frame and the approved caption (P-64). The receiving step page with the camera on shows the progress (P-65), then the read.',
+             'R1', 2, 'off', 'tx', 'Data to sign needed', 'a code', DRAFT['P-73-tx-idle'], 'request', [P9], 21, 'Offline wallet', 'Transmitter wallet', 'Offline'),
+    code_row('<b>The data to sign (step 3).</b> Shown by the Transmitter, read by the offline wallet.',
+             'R1', 3, 'tx', 'off', 'Data to sign', 'the data to sign', P11, 'data', [P57_DATA], 22, 'Transmitter wallet', 'Offline wallet', 'Transmitter'),
+    code_row('<b>The signed transaction (step 5).</b> Shown by the offline wallet, read by the Transmitter.',
+             'R1', 5, 'off', 'tx', 'Signed transaction', 'the signed transaction', DRAFT['P-73-tx-signed'], 'signed', [P12_1, P12_2], 23, 'Offline wallet', 'Transmitter wallet', 'Offline'),
+]
+rows_tx += [codes_heading('The codes in every view'),
+    code_row('<b>The unsigned transaction (step 2).</b> Usually the largest payload, so the animated QR code is the common case here.',
+             'R2', 2, 'tx', 'off', 'Unsigned transaction', 'the unsigned transaction', DRAFT['P-73-off-unsigned'], 'unsigned', [P33], 24, 'Transmitter wallet', 'Offline wallet', 'Transmitter'),
+    code_row('<b>The signed transaction (step 4).</b> Shown by the offline wallet, read by the Transmitter.',
+             'R2', 4, 'off', 'tx', 'Signed transaction', 'the signed transaction', DRAFT['P-73-tx-signed'], 'signed', [P12_1, 'This transaction is valid until ledger 91204245. That is approximately 18 ledgers after 14:02.'], 25, 'Offline wallet', 'Transmitter wallet', 'Offline'),
+]
 write('key-round-offline-starts.html', DRAFT['P-79-off'] + ' (Offline-builds, 6 steps)',
       'The offline wallet makes the transaction and asks the Transmitter only for what it cannot know (Sequence, Fee, ledger index). It signs; the Transmitter sends.', rows_off)
 write('key-round-transmitter-starts.html', DRAFT['P-79-tx'] + ' (Transmitter-builds, 5 steps)',

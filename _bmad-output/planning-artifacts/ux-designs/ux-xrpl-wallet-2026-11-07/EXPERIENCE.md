@@ -476,6 +476,14 @@ answer. That is true and needs no new words.
 words). On a refusal (P-16/P-17, P-26, P-36, P-55) the guide stays on the
 current step; the refusal says what to do.
 
+**Every code in three views** (mocks, 2026-11-15). Each flow page ends with
+"The codes in every view": for every code that crosses, its step page as one
+QR code, as Text, and as an animated QR code (Pause / Next frame, P-64
+caption), the frames it loops through (annotation only), and the receiving
+step page with the camera on (viewfinder, P-65 progress at 50 percent, the
+shipped "Stop the camera") and after the read ("The app read the code.").
+No new words.
+
 **Raw text** (owner 2026-11-15). The Text view and every paste field use raw
 data, never the QR's `ur:` encoding. The QR keeps UR with fountain codes
 (OS-FR-24); only the text form changes.

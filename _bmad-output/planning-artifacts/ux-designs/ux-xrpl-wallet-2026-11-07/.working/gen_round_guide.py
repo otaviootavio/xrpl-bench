@@ -181,7 +181,8 @@ h2.lampline{font-size:.9375rem}
 .al.refusal .lampline{color:var(--t-alert)}
 .al.notice .lampline{color:var(--t-caution);font-weight:400}
 .al .keys{margin-top:6px}
-a.txlink{color:var(--ink);text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px;overflow-wrap:anywhere;word-break:break-all}
+a.txlink{color:var(--ink);text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px;overflow-wrap:anywhere}
+a.txlink .grp>span{text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px}
 a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:.6}
 .outbody{display:flex;flex-direction:column;gap:10px}
 .outbody .line{margin:0}
@@ -204,12 +205,14 @@ a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:
 dl.fl.txf dt{font-family:"Azeret Mono",ui-monospace,monospace;font-weight:400;font-size:.75rem;letter-spacing:-.01em;text-transform:none;color:var(--muted)}
 .txf .money dd{font-weight:500;color:var(--ink);letter-spacing:-.03em;line-height:1.25}
 .txf .amt dd{font-size:1.125rem}
-.txf .dest dd{font-size:.9375rem}
+.txf .dest dd,.txf .tag dd{font-size:.9375rem}
+.txf dd.word{font-family:inherit;letter-spacing:0}
 .txf .proto dd{font-size:.75rem}
 .txf .proto.first{border-top:1px solid var(--scribe);padding-top:8px;margin-top:4px}
 .kept-sum{margin-bottom:2px}
 .kept-sum .amt dd{font-size:1rem}
-.kept-sum .dest dd{font-size:.875rem}
+.kept-sum .dest dd,.kept-sum .tag dd{font-size:.875rem}
+.kept-sum .hash{border-top:1px solid var(--scribe);padding-top:8px;margin-top:4px}
 .keptcancel{border-top:1px solid var(--scribe);margin-top:16px;padding-top:12px;display:flex}
 .confirm .kept-sum{margin-bottom:0}
 .signkeys{display:flex;flex-direction:column;align-items:flex-start;gap:28px;margin-top:12px}
@@ -365,6 +368,10 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
         if signed:
             st += warning_sentence(P24[route])
     ls = ''.join(f'<p class="cap2" style="color:var(--ink)">{esc(x)}</p>' for x in lines)
+    if title == 'Signed transaction':
+        # The offline phone shows the full grouped hash after signing (owner 2026-11-15), under the
+        # code and its lines, so the QR still comes right after the switch.
+        ls += txfl([('Transaction hash', hashgrp(TXHASH))], {'Transaction hash': ''})
     head = f'<div class="ptitle"><h2 class="title">{esc(title)}</h2>{stamps_net(net)}</div>'
     return plate('', f'{head}{tools}<div class="face">{face}{ls}</div>{copy}{st}{extra}')
 
@@ -487,6 +494,16 @@ def addr(a):
     reader gets the exact address."""
     return '<span class="grp">' + ''.join(f'<span>{a[i:i+4]}</span>' for i in range(0, len(a), 4)) + '</span>'
 
+NONE = 'None.'  # shipped: src/lib/transmitter-words.ts NONE (also the approved P-32 empty word)
+TAG_EXAMPLE = '2804171'  # the tagged example only (Transmitter-starts page); the main payment has no tag
+
+def hashgrp(h):
+    """The full transaction hash in eight groups of eight (critique 3 P3 and owner 2026-11-15),
+    data face, spans with no text between them, so a copy or a screen reader gets the exact hash.
+    One helper for every place the hash shows, so the grouping cannot drift."""
+    assert len(h) == 64
+    return '<span class="grp">' + ''.join(f'<span>{h[i:i+8]}</span>' for i in range(0, 64, 8)) + '</span>'
+
 def txfl(rows, roles=None):
     """The transaction field list on the signing review and the Transmit step page (critique 2
     P1, 2026-11-15). Field order and the full list are kept; the money facts are the loudest
@@ -495,18 +512,19 @@ def txfl(rows, roles=None):
     muted under a scribe hairline. Every value is in the data face. Terms are in the data face
     in their ledger spelling (no uppercase), so 'LastLedgerSequence' reads as the ledger writes it."""
     role = {'Amount': 'money amt', 'Destination': 'money dest', 'Fee': 'proto first', 'Sequence': 'proto',
-            'LastLedgerSequence': 'proto', 'Transaction hash': 'proto'}
+            'LastLedgerSequence': 'proto', 'Transaction hash': 'proto', 'DestinationTag': 'money tag'}
     role.update(roles or {})
     out = ''
     for t, v in rows:
-        out += f'<div class="{role.get(t, "")}"><dt>{esc(t)}</dt><dd class="data">{v}</dd></div>'
+        dd = f'<dd class="word">{esc(v)}</dd>' if v == NONE else f'<dd class="data">{v}</dd>'
+        out += f'<div class="{role.get(t, "")}"><dt>{esc(t)}</dt>{dd}</div>'
     return f'<dl class="fl txf">{out}</dl>'
 
-def review_page(route, n, timelimit, extra=''):
+def review_page(route, n, timelimit, extra='', tag=NONE):
     lls = LLS[route]
     return (stephead(route, n, 'off') + well(NET, [timelimit, P51.format(n=lls)])
             + plate('', txfl([('Account', addr(ACCOUNT)), ('TransactionType', 'Payment'), ('Destination', addr(DEST)),
-                              ('Amount', '25 XRP'), ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls)]) + extra
+                              ('DestinationTag', tag), ('Amount', '25 XRP'), ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls)]) + extra
                     + '<div class="signkeys">' + k('Sign', 'primary wide') + k(P34_KEY, 'out') + '</div>') + back(apart=True))
 
 def transmit_page(route, n, hexed=False, current=None):
@@ -521,8 +539,8 @@ def transmit_page(route, n, hexed=False, current=None):
               f'<li>Network: {NET}</li>'
               f'<li class="tl"><span>Time limit: valid until ledger <span class="data">{lls}</span></span>'
               f'{window_gauge(route, current, head=False)}</li></ul>')
-    fields = txfl([('TransactionType', 'Payment'), ('Destination', addr(DEST)), ('Amount', '25 XRP'),
-                   ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls), ('Transaction hash', TXHASH)])
+    fields = txfl([('TransactionType', 'Payment'), ('Destination', addr(DEST)), ('DestinationTag', NONE), ('Amount', '25 XRP'),
+                   ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls), ('Transaction hash', hashgrp(TXHASH))])
     body = (f'<div class="ptitle"><h2 class="title">Signed transaction</h2>{stamps_net(NET)}</div>'
             + note + checks + fields + keys(k('Send', 'commit')))
     return stephead(route, n, 'tx') + f'<section class="plate txpage">{body}</section>' + back(apart=True)
@@ -553,7 +571,7 @@ EXT = ('<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill=
 def txlink(h):
     """The full hash as the explorer link (TxLink's affordance: data face, external-link icon),
     never shortened on an outcome: it is the one thing the user checks the ledger with."""
-    return f'<a class="txlink data" href="{EXPLORER_TX}{h}" target="_blank" rel="noreferrer noopener">{h}{EXT}</a>'
+    return f'<a class="txlink data" href="{EXPLORER_TX}{h}" target="_blank" rel="noreferrer noopener">{hashgrp(h)}{EXT}</a>'
 
 def outcome_page(status='validated'):
     """The outcome replaces the guide (no guide, no 'Back to the steps'). The heading is the
@@ -579,10 +597,16 @@ def refusal(heading, reason=None):
     r = f'<p>{esc(reason)}</p>' if reason else ''
     return f'<div class="al alert refusal" role="alert"><p class="lampline alert">{esc(heading)}</p>{r}</div>'
 
-def kept_summary():
+def kept_summary(hash_=True):
     """What is in flight, as field values only (critique 2 P2, 2026-11-15): Amount, then the
-    full Destination in groups of four, in the data face, with the txf money sizes. No sentence."""
-    return txfl([('Amount', '25 XRP'), ('Destination', addr(DEST))]).replace('class="fl txf"', 'class="fl txf kept-sum"')
+    full Destination in groups of four and its DestinationTag ("None." when absent, critique 3
+    P1), in the data face, with the txf money sizes. On the plate, the full grouped Transaction
+    hash under a hairline (owner 2026-11-15): the offline phone checks it against the
+    Transmitter's outcome. The P-61 confirm repeats the money rows only. No sentence."""
+    rows = [('Amount', '25 XRP'), ('Destination', addr(DEST)), ('DestinationTag', NONE)]
+    if hash_:
+        rows.append(('Transaction hash', hashgrp(TXHASH)))
+    return txfl(rows, {'Transaction hash': 'hash'}).replace('class="fl txf"', 'class="fl txf kept-sum"')
 
 def kept_plate():
     """P-18 in its approved key order, grouped by consequence: the two keys that keep the round
@@ -601,7 +625,7 @@ def erase_confirm(route):
     destructive dialog: the saturated `destructive` fill (repo-root DESIGN.md, Reservation Rule);
     `danger` is only for 'Cancel this transaction', which opens it."""
     return (f'<section class="plate confirm" role="alertdialog" aria-labelledby="q-{route}">'
-            + kept_summary() +
+            + kept_summary(hash_=False) +
             f'<p class="q" id="q-{route}">{esc(P61_T.format(n=LLS[route]))}</p>'
             + keys(k('Erase', 'destructive'), k('Keep it', 'out')) + '</section>')
 
@@ -611,7 +635,7 @@ def lock_notice():
 
 def signed_list(route):
     # P-52 terms kept word for word; only the style moves to the field list (data face, no uppercase).
-    rec = txfl([('Sequence', '4127'), ('Transaction hash', TXHASH), ('Valid until ledger', LLS[route]), ('Signed at', TIME)], {'Sequence': '', 'Transaction hash': ''})
+    rec = txfl([('Sequence', '4127'), ('Transaction hash', hashgrp(TXHASH)), ('Valid until ledger', LLS[route]), ('Signed at', TIME)], {'Sequence': '', 'Transaction hash': ''})
     return plate('Signed by this wallet', f'<div class="rec">{rec}</div><p class="cap2">{esc(P49)}</p>')
 
 def new_tx_empty():
@@ -667,11 +691,11 @@ rows_off = [
         fphone('Offline wallet: progress page', progress('R1', 4, 'off', 'Sign the transaction'), active='New transaction', **OFF),
         fphone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
         fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), active='New transaction', **OFF)),
-    row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction (Copy shows the approved P-24; the QR view shows none, as the spine places it: Open Question 21). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done. Before this read the Transmitter has no signed transaction, so it shows no time limit: a LastLedgerSequence it has not read is not shown.',
+    row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction, with the full Transaction hash under the code in eight groups of eight (Copy shows the approved P-24; the QR view shows none, as the spine places it: Open Question 21). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done. Before this read the Transmitter has no signed transaction, so it shows no time limit: a LastLedgerSequence it has not read is not shown.',
         fphone('Offline wallet: step page', stephead('R1', 5, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2['R1']], 13, view='text', copied=True, signed=True, raw='signed-R1', route='R1') + back(), active='New transaction', **OFF),
         fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (scan)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='Transmit', **TX)),
-    row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: the P-25 checks, every decoded field (full Destination in groups of four, the full hash), then the orange Send alone. "Back to the steps" sits apart under a hairline, so it is not a second key under Send. From the signed read on, the Transmitter shows the time limit against the ledger it reads: on the progress page a recessed strip (P-51, a bar with a scale mark every 30 ledgers, the lamp and P-81, the last validated ledger P-80); on the Transmit page the same bar and words under the P-25 time-limit check. The outcome replaces the guide.',
+    row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: the P-25 checks, every decoded field (full Destination in groups of four, DestinationTag "None.", the full hash in groups of eight), then the orange Send alone. "Back to the steps" sits apart under a hairline, so it is not a second key under Send. From the signed read on, the Transmitter shows the time limit against the ledger it reads: on the progress page a recessed strip (P-51, a bar with a scale mark every 30 ledgers, the lamp and P-81, the last validated ledger P-80); on the Transmit page the same bar and words under the P-25 time-limit check. The outcome replaces the guide.',
         fphone('Transmitter wallet: progress page', progress('R1', 6, 'tx', 'Send the transaction', window=CUR['R1-p6']), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (Transmit)', transmit_page('R1', 6, current=CUR['R1-t6']), active='Transmit', **TX),
         fphone('Transmitter wallet: outcome', outcome_page(), active='Transmit', **TX)),
@@ -679,6 +703,11 @@ rows_off = [
         fphone('Transmitter wallet: step page (paste hex)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed'], pasted='hex') + back(), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (Transmit, from hex)', transmit_page('R1', 6, hexed=True, current=CUR['R1-hex']), active='Transmit', **TX)),
 ]
+
+# The tagged example (critique 3 P1): its own unsigned JSON, so the Text view and the review
+# agree; the main payment (and its hex and hash) stays untagged.
+RAW['unsigned-tag'] = RAW['unsigned'].replace('"Destination": "%s",\n' % DEST, '"Destination": "%s",\n  "DestinationTag": %s,\n' % (DEST, TAG_EXAMPLE))
+assert f'"DestinationTag": {TAG_EXAMPLE},' in RAW['unsigned-tag'] and 'DestinationTag' not in RAW['unsigned'] + RAW['hex']
 
 rows_tx = [
     row('<b>Step 1 → 2.</b> The synced Transmitter made the payment with live reads and pressed "Make the unsigned transaction" (P-38). Its progress page opens at step 2 on the offline wallet: "Show the unsigned transaction", and the outline key for its own next step. The Transmitter wrote the LastLedgerSequence (its ledger + 150), so from now on its progress page shows the time limit against the last validated ledger (P-51, the bar, P-81, P-80). The offline phone, on its Sign tab, has no progress page until it scans.',
@@ -693,6 +722,9 @@ rows_tx = [
         fphone('Offline wallet: step page (signing review)', review_page('R2', 3, P13_TX_T.format(n=WINDOW['R2'])), active='Sign', **OFF),
         fphone('Offline wallet: progress page', progress('R2', 4, 'off', DRAFT['P-77-signed']), active='Sign', **OFF),
         fphone('Offline wallet: step page', stephead('R2', 4, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2['R2']], 15, route='R2') + back(), active='Sign', **OFF)),
+    row('<b>A payment with a destination tag.</b> The DestinationTag row is on every money page, always under Destination: on the signing review, the Transmit step page and the offline Kept transaction. The payment above has no tag, so the row says "None." (the shipped Transmitter word). Here the same payment carries a tag, as a deposit to an exchange needs: the review shows the number at the Destination size, and the Text view of the unsigned transaction has the same <code>DestinationTag</code>.',
+        fphone('Offline wallet: step page (signing review, with a tag)', review_page('R2', 3, P13_TX_T.format(n=WINDOW['R2']), tag=TAG_EXAMPLE), active='Sign', **OFF),
+        fphone('Transmitter wallet: step page, Text view (with a tag)', stephead('R2', 2, 'off', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned-tag') + back(), active='New transaction', **TX)),
     row('<b>Steps 4 and 5 (Transmitter).</b> The Transmitter, still at step 2, uses "Scan the signed transaction". The read marks steps 2 to 4 Done; "Send the transaction" opens the Transmit step page (the P-25 checks with the window bar under the time-limit check, every decoded field, the orange Send alone), then the outcome.',
         fphone('Transmitter wallet: step page (scan)', stephead('R2', 4, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='New transaction', **TX),
         fphone('Transmitter wallet: progress page', progress('R2', 5, 'tx', 'Send the transaction', window=CUR['R2-p5']), active='New transaction', **TX),
@@ -709,7 +741,7 @@ def scan_refused(route, n, dev, title, line, refusal_html, who, S, pasted=None):
     return fphone(who, stephead(route, n, dev) + body + refusal_html + back(), **S)
 
 rows_off += [
-    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide (the lamp and its word, Destination in full, Amount, the full hash as the explorer link; the bar\'s "Back to Wallet" is the one key forward). The offline phone cannot know this: it stays at step 5 with the Kept transaction plate (P-18) under the guide. The plate opens with what is in flight, as field values: Amount, then the full Destination in groups of four. Its keys keep the P-18 order but are grouped by consequence: "I know the result" and "Start the request again" in one row; "Cancel this transaction" alone under a hairline, in the danger style (it opens an erase). The page\'s one filled key is still "Show the signed transaction". After the Transmitter shows Validated, the last act here is "I know the result": it asks first (P-61, as approved, with the same Amount and Destination above the question); Erase ends the round and New transaction opens empty. "Start the request again" erases nothing: it shows the request again with a new request ID.',
+    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide (the lamp and its word, Destination in full, Amount, the full hash as the explorer link; the bar\'s "Back to Wallet" is the one key forward). The offline phone cannot know this: it stays at step 5 with the Kept transaction plate (P-18) under the guide. The plate opens with what is in flight, as field values: Amount, the full Destination in groups of four, DestinationTag, then under a hairline the full Transaction hash in the same eight groups as the Transmitter\'s outcome, so the user can match the two phones. Its keys keep the P-18 order but are grouped by consequence: "I know the result" and "Start the request again" in one row; "Cancel this transaction" alone under a hairline, in the danger style (it opens an erase). The page\'s one filled key is still "Show the signed transaction". After the Transmitter shows Validated, the last act here is "I know the result": it asks first (P-61, as approved, with the same Amount, Destination and DestinationTag above the question); Erase ends the round and New transaction opens empty. "Start the request again" erases nothing: it shows the request again with a new request ID.',
         fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
         fphone('Offline wallet: progress page, after the signed code', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), **OFF),
         fphone('Offline wallet: I know the result → confirm', f'<div class="dim" aria-hidden="true">{guide("R1", 5)}</div>' + erase_confirm('R1'), **OFF),
@@ -726,7 +758,7 @@ rows_off += [
 ]
 
 rows_tx += [
-    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide. The offline phone has no kept Build on this flow (the Build is the Transmitter\'s): it stays at step 4, and the signing joins "Signed by this wallet" (Sequence, hash, valid until ledger, signed at; no secret). A later Build of the same transaction is found there (P-19).',
+    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide. The offline phone has no kept Build on this flow (the Build is the Transmitter\'s): it stays at step 4; its Signed transaction page shows the full Transaction hash under the code, and the signing joins "Signed by this wallet" (Sequence, the same hash in the same eight groups, valid until ledger, signed at; no secret). A later Build of the same transaction is found there (P-19).',
         fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
         fphone('Offline wallet: progress page, after the signed code', progress('R2', 4, 'off', DRAFT['P-77-signed']), **OFF),
         phone('Offline wallet: Signed', signed_list('R2'), tabs='offline', active='Signed', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),

@@ -170,7 +170,8 @@ h2.lampline{font-size:.9375rem}
 .al.refusal .lampline{color:var(--t-alert)}
 .al.notice .lampline{color:var(--t-caution);font-weight:400}
 .al .keys{margin-top:6px}
-a.txlink{color:var(--ink);text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px;overflow-wrap:anywhere;word-break:break-all}
+a.txlink{color:var(--ink);text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px;overflow-wrap:anywhere}
+a.txlink .grp>span{text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px}
 a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:.6}
 .outbody{display:flex;flex-direction:column;gap:10px}
 .outbody .line{margin:0}
@@ -193,12 +194,14 @@ a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:
 dl.fl.txf dt{font-family:"Azeret Mono",ui-monospace,monospace;font-weight:400;font-size:.75rem;letter-spacing:-.01em;text-transform:none;color:var(--muted)}
 .txf .money dd{font-weight:500;color:var(--ink);letter-spacing:-.03em;line-height:1.25}
 .txf .amt dd{font-size:1.125rem}
-.txf .dest dd{font-size:.9375rem}
+.txf .dest dd,.txf .tag dd{font-size:.9375rem}
+.txf dd.word{font-family:inherit;letter-spacing:0}
 .txf .proto dd{font-size:.75rem}
 .txf .proto.first{border-top:1px solid var(--scribe);padding-top:8px;margin-top:4px}
 .kept-sum{margin-bottom:2px}
 .kept-sum .amt dd{font-size:1rem}
-.kept-sum .dest dd{font-size:.875rem}
+.kept-sum .dest dd,.kept-sum .tag dd{font-size:.875rem}
+.kept-sum .hash{border-top:1px solid var(--scribe);padding-top:8px;margin-top:4px}
 .keptcancel{border-top:1px solid var(--scribe);margin-top:16px;padding-top:12px;display:flex}
 .confirm .kept-sum{margin-bottom:0}
 .signkeys{display:flex;flex-direction:column;align-items:flex-start;gap:28px;margin-top:12px}

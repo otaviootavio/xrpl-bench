@@ -429,11 +429,11 @@ never pushed below the fold:
   request. The offline wallet as the second phone: after its Sign scanner
   reads an unsigned transaction. Before that, the normal tabbed screens show.
 - **Money pages show everything** (2026-11-15, critique P0). The signing
-  review lists Account, TransactionType, Destination, Amount, Fee, Sequence
+  review lists Account, TransactionType, Destination, DestinationTag, Amount, Fee, Sequence
   and LastLedgerSequence; Account and Destination are full addresses, never
   shortened. The Transmit step page shows, in this order: P-74 (pasted hex or
   JSON without `xrplBench` only), the P-25 check lines with the full account,
-  then TransactionType, Destination (full), Amount, Fee, Sequence,
+  then TransactionType, Destination (full), DestinationTag, Amount, Fee, Sequence,
   LastLedgerSequence and the full Transaction hash, then the orange **Send**
   alone. After a pasted hex blob, "Network: {Network}" in P-25 is the
   Wallet's own Network, the one P-74 names. "Back to the steps" is set apart
@@ -453,6 +453,23 @@ never pushed below the fold:
   route's approved form: "Time limit: approximately 10 minutes"
   (Offline-builds), "Time limit: 150 ledgers" (Transmitter-builds). P-15
   ("longer than usual") does not show on a normal round.
+- **DestinationTag, always** (2026-11-15, critique 3 P1). The signing
+  review, the Transmit step page (from a code or a pasted hex blob), the
+  offline Kept transaction plate and the P-61 confirm always show a
+  DestinationTag row under Destination (the ledger field name). With no tag
+  it says "None." (the shipped Transmitter word, `transmitter-words.ts`
+  NONE), so a missing tag is shown, not hidden. The mocks' payment has no
+  tag; the Transmitter-starts page adds one tagged example (a review and the
+  unsigned Text view with the same `DestinationTag`), separate from the main
+  transaction so its hex and hash stay true. No new string.
+- **The hash on both phones** (owner 2026-11-15). After signing, the offline
+  phone shows the full Transaction hash (P-52 term): on the Kept
+  transaction plate (offline starts) and on its Signed transaction step page
+  (both flows; on the Transmitter-starts flow also in "Signed by this
+  wallet"). Everywhere it shows (Transmit page, outcome, kept plate, signed
+  page, Signed record) it is the same value in the same eight groups of
+  eight, so the user can match the offline phone to the Transmitter's
+  outcome group by group. No new string.
 - **The validity window during the round** (owner priority 1, critique 2,
   2026-11-15; OS-FR-11, OS-FR-16). The Transmitter is online and reads the
   validated ledger, so it shows how much of the window is left. The offline
@@ -561,7 +578,8 @@ P1-4; mocks: the last rows of each flow page). No new words.
   outcome, so it stays at step 5 with the Kept transaction plate (P-18, keys
   in P-18 order) under the guide; every step-5 frame shows it. The plate
   opens with what is in flight, as field values only: Amount, then the full
-  Destination in groups of four (critique 2 P2). Its keys are grouped by
+  Destination in groups of four (critique 2 P2), DestinationTag, then the
+  full grouped Transaction hash under a hairline (critique 3, owner). Its keys are grouped by
   consequence: "I know the result" · "Start the request again" together,
   "Cancel this transaction" apart under a hairline in `danger`. The page's one
   filled key is still "Show the signed transaction". "I know the
@@ -675,8 +693,11 @@ them until the owner approves them.
 "Scan 1 of 3", "Scan 2 of 3", "Scan 3 of 3" (approved 2026-11-10) and the
 Transmitter-builds "Scan 1 of 2" / "Scan 2 of 2". **Approved words reused in a
 new place:** P-24 under Copy on the Signed plate; P-51 "Valid until ledger {n}" on the
-Transmitter's validity window (see issue #68 on reuse). No
-approved string is reworded.
+Transmitter's validity window (see issue #68 on reuse); the shipped
+"None." (`transmitter-words.ts` NONE, also P-32's empty word) as the
+DestinationTag value when a transaction has no tag, on the signing review,
+the Transmit page and the Kept transaction (issue #68: a word-reuse point,
+2026-11-15). No approved string is reworded.
 
 ## Interaction Primitives
 

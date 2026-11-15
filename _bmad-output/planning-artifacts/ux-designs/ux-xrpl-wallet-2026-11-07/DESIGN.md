@@ -256,6 +256,23 @@ QR frame. The QR's white plate keeps its square corners.
   Reservation Rule). The progress page's one filled key stays "Show the
   signed transaction". The P-61 confirm repeats the same Amount and
   Destination above its question. No new token.
+- **DestinationTag row and the grouped hash** (2026-11-15, critique 3 P1 and
+  P3, owner). Every money page (signing review, Transmit step page normal and
+  from hex, the offline Kept transaction plate and the P-61 confirm) has a
+  `DestinationTag` row directly under Destination, in the tx-field-list term
+  face and at the Destination size (0.9375rem, 500; 0.875rem in the kept
+  summary), so where the money goes reads as one group. No tag shows the word
+  "None." in the body face (a word, not a datum); a tag shows its number in
+  the data face. The transaction hash, wherever it shows (Transmit page,
+  outcome link, kept plate, the offline Signed transaction step page,
+  "Signed by this wallet"), is the full 64 characters in eight groups of
+  eight, data face, as spans with no text between them (a copy is the exact
+  hash), one helper so the grouping cannot drift; on the outcome link each
+  group carries the scribe underline (an underline does not reach into
+  inline-block groups). On the kept plate the hash sits under a scribe
+  hairline after the money rows; on the signed step page it sits under the
+  code and its lines, above Copy, so the QR still follows the switch. One
+  hash value per flow. No new token.
 - **QR hand-off plate** (`{components.qr-handoff-plate}`). Title (the payload's
   name), a row with the Network label and its stamp, the QR / Text switch
   (`{components.view-switch}`), the code or the raw text

@@ -307,7 +307,9 @@ def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_
     # The Kept transaction plate (offline step 5) sits right under the primary key area, above
     # the guide (critique 4 P2, 2026-11-15): after Validated its "I know the result" is the real
     # next act, so it and the in-flight transaction are above the fold at 390x844.
-    return top + vw + kept + guide(route, now) + tail + tail_html
+    # Owner 2026-11-15: once the offline phone has signed (the Kept transaction plate shows), its
+    # own steps are over; the step list is omitted there, so the page is the kept transaction only.
+    return top + vw + kept + ('' if kept else guide(route, now)) + tail + tail_html
 
 def stephead(route, n, dev, here=None):
     """Step header. On a step this phone takes (scan, sign, send; `here` is None or equals
@@ -831,7 +833,7 @@ rows_off += [
     row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide (a readout well with the Amount at readout scale and the lamp and its word in its corner, then Destination in full, DestinationTag, the full hash as the explorer link; the bar\'s "Back to Wallet" is the one key forward). The offline phone cannot know this: it stays at step 5 with the Kept transaction plate (P-18) right under its filled key, above the guide (critique 4: after Validated its "I know the result" is the next act, so it is above the fold at 390x844). The plate opens with what is in flight, as field values: Amount, the full Destination in groups of four, DestinationTag, then under a hairline the full Transaction hash in the same eight groups as the Transmitter\'s outcome, so the user can match the two phones. Its keys keep the P-18 order but are grouped by consequence: "I know the result" and "Start the request again" in one row; "Cancel this transaction" alone under a hairline, in the danger style (it opens an erase). The page\'s one filled key is still "Show the signed transaction". After the Transmitter shows Validated, the last act here is "I know the result": it asks first (P-61, as approved, with the same Amount, Destination and DestinationTag above the question); Erase ends the round and New transaction opens empty. "Start the request again" erases nothing: it shows the request again with a new request ID.',
         fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
         fphone('Offline wallet: progress page, after the signed code', progress('R1', 5, 'off', DRAFT['P-77-signed'], kept=kept_plate()), **OFF),
-        fphone('Offline wallet: I know the result → confirm', f'<div class="dim" aria-hidden="true">{guide("R1", 5)}</div>' + erase_confirm('R1'), **OFF),
+        fphone('Offline wallet: I know the result → confirm', erase_confirm('R1'), **OFF),
         phone('Offline wallet: after Erase', new_tx_empty(), tabs='offline', active='New transaction', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
     row('<b>When something goes wrong.</b> A refusal stays on its step page with the scanner on and the guide on the current step (P-16 + P-17, role=alert). Scanning too early (the request again, before the offline phone signed) is a wrong kind (P-36, shipped kind names). Expired and Unknown are outcomes: they replace the guide, there is no Send and no resend key; the offline phone\'s Kept transaction (above) is how to go on ("Start the request again", Flow 4). The Expired page itself does not point there: no approved words do (Open Question 20). A pasted transaction with no network is the P-74 row above.',
         scan_refused('R1', 3, 'off', 'the data to sign', P11, refusal(P16, P17_REQUEST), 'Offline wallet: step page, data refused', OFF),

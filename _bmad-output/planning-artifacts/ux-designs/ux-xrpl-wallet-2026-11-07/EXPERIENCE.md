@@ -414,6 +414,12 @@ never pushed below the fold:
   screens), then the identity line: the kind stamp (first), the wallet name,
   the Network and "Real funds" on Mainnet. No wallet heading block, no tab bar.
   Network stays on every route screen.
+- **No step list after signing on the offline phone** (owner 2026-11-15). Once the
+  Offline Wallet has signed (offline-starts step 5: the Kept transaction plate shows),
+  its own steps are over, so its progress page omits the Round guide: the page is the
+  primary key, the Kept transaction plate and nothing else. The same holds for the
+  P-61 confirm over it and for the frame before a lock. The Transmitter keeps its
+  guide until the outcome.
 - **Leaving and coming back.** "Back to Wallet" leaves the round view and **keeps the
   round on both phones** while the Wallet is unlocked: opening the tab where
   the round runs (New transaction or Sign on the Offline Wallet; Transmit or

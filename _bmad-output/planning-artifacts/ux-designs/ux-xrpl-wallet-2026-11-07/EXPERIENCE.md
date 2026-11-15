@@ -377,7 +377,7 @@ resend key.
 
 ## Round guide (owner feedback 2026-11-15, drafts)
 
-→ `mockups/key-round-guide.html` (the spine wins on conflict)
+→ `mockups/key-round-offline-starts.html`, `mockups/key-round-transmitter-starts.html`, index and draft list `mockups/key-round-guide.html` (the spine wins on conflict)
 
 Testing PR #66, the owner found that "Scan 1 of 3" did not say what to do or
 on which phone, and there was no way to copy or read the raw transaction. Four
@@ -412,15 +412,34 @@ never pushed below the fold:
 | a scan on this phone | "Scan the data to sign" · "Scan the signed transaction" (P-57 titles, approved) · "Scan the unsigned transaction" (P-68 words) |
 | Sign or Send on this phone | The step's words as the key: "Sign the transaction" · "Send the transaction" (P-68). Send on the progress page only opens the Transmit step page; the commit key there is unchanged |
 
-| Route | Step | Device | Words (P-68, draft) | Shown on |
+**This phone's next step, early.** A phone cannot know when the other phone
+finished its steps. So while the current step is on the other phone, the
+progress page also offers this phone's **next own step** as an `outline` key,
+with P-78 under it. Example: the Transmitter shows the Data to Sign (step 3,
+offline) and also offers "Scan the signed transaction" (step 5). When that
+scan reads, every step before it is marked Done.
+
+**Two flows, by who starts** (owner 2026-11-15). The guide, the mocks and the
+user's words follow who starts the round, because the two flows differ:
+
+- **The offline wallet starts** (P-79; Offline-builds route, 6 steps). The
+  offline wallet makes the transaction, asks the Transmitter only for what it
+  cannot know (Sequence, Fee, ledger index, key state), signs, and the
+  Transmitter sends. Three codes cross: request, Data to Sign, signed.
+- **The Transmitter starts** (P-79; Transmitter-builds route, 5 steps). The
+  synced Transmitter makes the whole unsigned transaction with live reads, the
+  offline wallet checks every field and signs, and the Transmitter sends. Two
+  codes cross: unsigned, signed.
+
+| Who starts | Step | Device | Words (P-68, draft) | Shown on |
 |---|---|---|---|---|
-| Offline-builds | 1 | Offline | "Make the transaction." | Review, Request shown |
+| The offline wallet | 1 | Offline | "Make the transaction." | Review, Request shown |
 | | 2 | Transmitter | "Scan the request." | Request shown (offline) |
 | | 3 | Offline | "Scan the data to sign." | Answered (Transmitter), Request shown after the answer (offline) |
 | | 4 | Offline | "Sign the transaction." | Signing review |
 | | 5 | Transmitter | "Scan the signed transaction." | Signed (offline), Transmit scanner after step 3 (Transmitter) |
 | | 6 | Transmitter | "Send the transaction." | Transmit step |
-| Transmitter-builds | 1 | Transmitter | "Make the transaction." | Review |
+| The Transmitter | 1 | Transmitter | "Make the transaction." | Review |
 | | 2 | Offline | "Scan the unsigned transaction." | Unsigned shown (Transmitter) |
 | | 3 | Offline | "Sign the transaction." | Signing review |
 | | 4 | Transmitter | "Scan the signed transaction." | Signed (offline), Unsigned shown after signing (Transmitter) |
@@ -488,6 +507,8 @@ them until the owner approves them.
 | P-75 | Step page header, first line (legend) | "Step {n} of {total} · {device}" ({device} is a P-68 tag). The second line is the step's P-68 words |
 | P-76 | Step page, last key | "Back to the steps" |
 | P-77 | Progress key when this phone shows a code | "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction". ("Show the request" is the approved P-37) |
+| P-78 | Under the outline key for this phone's next step, on the progress page | "Do this when the other wallet is ready." |
+| P-79 | Names of the two flows (mock titles; the guide plate may carry it as its title in place of P-66 — owner's call) | "The offline wallet starts" · "The Transmitter starts" |
 | P-74 | Above the field list, after a pasted transaction that names no network | Transmitter: "This transaction does not name a network. The app sends it on {Network}." · Offline: "This transaction does not name a network. The app signs it for {Network}." |
 | P-73 | Scan plate lines where none is approved | Transmit, before a scan: "Scan a code from the offline wallet." · Transmit, waiting for the signed code: "Scan the signed transaction from the offline wallet." · Offline Sign: "Scan the unsigned transaction from the Transmitter wallet." |
 
@@ -789,7 +810,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 | 7 | Was-online stamp + P-4; Text E on import | 1, 6 | key-create-kind-step, key-change-kind |
 | 8 | No Seed Method question for Offline; P-63 on a Passkey-Derived Seed Wallet's change key | 1 | key-create-kind-step, key-change-kind |
 | 24 | Animated QR on every QR plate; progress on every scan plate; P-64, P-65 | 3, 5 | key-route-transmitter-builds, key-round-guide |
-| 14, 17 (2026-11-15) | Round progress page and step pages; QR / Text switch and Copy on every hand-off plate; raw JSON in every paste field; P-66 to P-77 | 3, 5 | key-round-guide |
+| 14, 17 (2026-11-15) | Round progress page and step pages, by who starts; QR / Text switch and Copy on every hand-off plate; raw JSON in every paste field; P-66 to P-79 | 3, 5 | key-round-offline-starts, key-round-transmitter-starts, key-round-guide |
 | 9 | Transmit step, P-25/P-26, expiry | 3, 5 | both route mocks |
 | 10 | Before sending plate; show-before-sending screen; P-24 | 8 | key-transmit-show-before-sending |
 | 11 | Signed QR plate, no Send key, P-12 | 3 | key-route-offline-builds |
@@ -836,7 +857,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
    continuous scan, "Make the code larger", spoken status). A typed text form of a
    2 KB payload is not offered. Confirm.
 
-10. **Round guide drafts P-66 to P-77** (2026-11-15) need owner approval,
+10. **Round guide drafts P-66 to P-79** (2026-11-15) need owner approval,
     and the removal of "Scan n of 3" / "Scan n of 2" too.
 11. *Resolved 2026-11-15: progress page and step pages are separate, so the code has its own page.* **Guide length on a phone**. Six steps take about a third
     of a 390px screen above the QR. The mock keeps every step visible, as

@@ -57,7 +57,7 @@ components:
     padding: "0.75rem 1rem 1rem"
     note: "card-plate with an ol. Each step: number in {typography.data} muted, device word in {typography.legend} (0.6875rem, tracking 0.12em) in {colors.enamel-ink}, not muted: the device is the key fact of a step, so it departs from the muted Placard Legend on later rows; on the Now row it is a {components.kind-stamp}. Step words in body text, mark word (Done / Now) in {typography.legend}. No text in the guide is under 0.6875rem (11px). Done: {colors.enamel-ink-muted}. Now: {colors.enamel-recess} row with field-recess shadow, words semibold, mark as an ink-filled legend tag ({colors.enamel-ink} fill, {colors.enamel-chassis} legend; steel the same roles), because a key-coloured tag on the steel recess measured 1.16:1. Device tag on its own line above the words at every width, except on Done rows (2026-11-15 polish): the device word stays on every step, but on a Done row it is muted, weight 500, and sits inline before the step words, wrapping under them when the row is narrow, so the done part of the list stays calm. When the list is narrower than 14rem (320px at 200% text) the mark drops under the words instead of crushing them (container query). No new token; no colour carries meaning alone (the words Done / Now do)."
   round-chrome:
-    note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the wallet name (semibold 0.875rem) and the stamps (kind, Network label, Real funds on Mainnet), wrapping as one flex row; a scribe hairline under it. About a third of the shell's height. 2026-11-15 polish: in the identity line each stamp and the Network label is one unbreakable unit (no wrap inside 'Real funds'), tracking 0.08em, stamp padding 1px 5px, gaps 4px 6px, so name, kind, Network and Real funds fit on one row in a 390px phone (measured, both kinds); at 320px and 200% text they wrap a whole unit at a time and only the name may break."
+    note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the wallet name (semibold 0.875rem) and the stamps (kind, Network label, Real funds on Mainnet), wrapping as one flex row; a scribe hairline under it. About a third of the shell's height. 2026-11-15 polish: in the identity line each stamp and the Network label is one unbreakable unit (no wrap inside 'Real funds'), tracking 0.08em, stamp padding 1px 5px, gaps 4px 6px, so name, kind, Network and Real funds fit on one row in a 390px phone (measured, both kinds); at 320px and 200% text they wrap a whole unit at a time and only the name may break. Kind first (2026-11-15, critique 2 P3: the two phones looked alike): the kind stamp leads the line, before the name, at 0.8125rem legend (tracking 0.12em, padding 2px 7px) with a 2px ink edge; the same treatment for every kind, so only the word differs (Wallet kind is not a colour). The bigger stamp costs the one-row fit at 390px: 'Offline' fits on one row, 'Transmitter' puts Real funds on a second row (measured); units still wrap whole. The guide's Now-row device tag is unchanged."
   step-header:
     textColor: "{colors.enamel-ink}"
     note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. Device first (2026-11-15, critique P1-2): on a step the OTHER phone takes (this phone only shows a code), line 2 is P-69 'Use the {device} now.' as the handover line at 1.1875rem, and the step's words follow as line 3 in body text (0.9375rem, regular); on a step this phone takes (scan, sign, send) the step's words stay line 2. The bold line takes focus. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
@@ -224,6 +224,12 @@ QR frame. The QR's white plate keeps its square corners.
   round's progress page; each step has its own page with the step header
   (`{components.step-header}`), the plate, and an `outline` "Back to the steps"
   key. → `mockups/key-round-guide.html`.
+- **Codes section of the round mocks** (2026-11-15 polish, storyboard only).
+  One full set per flow page for the largest payload (the signed transaction:
+  SigningPubKey and TxnSignature make it the longest JSON on both routes),
+  with phone frames, filmstrip and the read frame; every other code shows
+  the same four views (QR, Text, animated, camera at 50 percent) as bare
+  plates at 260px, without the phone frame.
 - **Round outcome and failures** (2026-11-15, critique P1-4). The outcome is
   one plate: the shipped lamp-plus-word legend (Lamp-Plus-Word rule) as the
   heading, then a `dl` with Destination (full, groups of four), Amount and the
@@ -231,8 +237,15 @@ QR frame. The QR's white plate keeps its square corners.
   3px offset, the external-link icon at 60%, wrapping anywhere). A refusal or
   a lock notice is an inline Alert whose first line carries its own lamp disc
   (alert or caution) beside the words; no stamped label word. The P-61
-  confirm is a raised plate over the dimmed guide, `danger` Erase and
-  `outline` Keep it. No new token.
+  confirm is a raised plate over the dimmed guide, Erase in the saturated
+  `destructive` fill (the confirm key inside a destructive dialog, repo-root
+  Reservation Rule; 2026-11-15 polish, was `danger`; the existing gated pair
+  "destructive fill label": light 5.27:1, dark 6.40:1) and `outline` Keep it.
+  "Cancel this transaction", which only opens it, stays `danger`. *Polish
+  2026-11-15:* the outcome `dl` and the "Signed by this wallet" record use the
+  `{components.tx-field-list}` style (terms in the data face, no uppercase,
+  words unchanged; on the outcome the hash keeps the Data size, no protocol
+  hairline). No new token.
 - **Kept transaction plate after signing** (2026-11-15, critique 2 P2). It
   opens with what is in flight: a `dl` with Amount then the full Destination
   (groups of four), the tx-field-list terms and data face, one step smaller

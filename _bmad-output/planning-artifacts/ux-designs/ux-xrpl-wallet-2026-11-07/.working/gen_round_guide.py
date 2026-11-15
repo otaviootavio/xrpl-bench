@@ -94,6 +94,8 @@ EXTRA_CSS = """
 .ident .wname{margin-right:2px;font-weight:600;font-size:.875rem;overflow-wrap:anywhere}
 .ident .stamp,.ident .netlabel{white-space:nowrap;letter-spacing:.08em}
 .ident .stamp{padding:1px 5px}
+.ident .stamp.kind{font-size:.8125rem;letter-spacing:.12em;padding:2px 7px;border:2px solid var(--ink);color:var(--ink);line-height:1.25}
+.ident .wname{margin-left:2px}
 .phone{gap:16px}
 .now{display:flex;flex-direction:column;gap:10px}
 .stack{display:flex;flex-direction:column;gap:8px;align-items:stretch}
@@ -154,6 +156,8 @@ section.now{gap:16px}
 .checks{list-style:none;margin:0;padding:8px 10px;display:flex;flex-direction:column;gap:4px;background:var(--recess);border-radius:2px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14)}
 .checks li{overflow-wrap:anywhere}
 .netnote{margin:0;font-weight:600}
+.checking{margin:0;font-size:.9375rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.checking .data{font-weight:500}
 .txpage{display:flex;flex-direction:column;gap:12px}
 .txpage .keys{margin-top:4px}
 .viewfinder{position:relative;aspect-ratio:4/3;background:#0b0d0c;border-radius:2px;display:grid;place-items:center;box-shadow:inset 0 2px 5px -1px rgb(0 0 0/.55)}
@@ -164,6 +168,7 @@ section.now{gap:16px}
 .film{display:flex;flex-wrap:wrap;gap:8px}
 .film figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:1px dashed var(--scribe);border-radius:2px}
 .film figure.cur{border-style:solid;border-color:var(--edge)}
+.dev.mini{flex:0 1 260px}
 .film figcaption{font-size:.6875rem;color:var(--muted);font-family:"Azeret Mono",ui-monospace,monospace}
 .lamp.caution{color:var(--t-caution)}.lamp.caution::before{background:var(--caution);box-shadow:0 0 0 1px color-mix(in oklab,var(--ink) 22%,transparent),0 0 6px 0 var(--caution)}
 .outhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:inherit}
@@ -182,6 +187,7 @@ a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:
 .outbody .line{margin:0}
 .confirm{border-color:var(--edge);box-shadow:0 8px 24px -8px rgb(0 0 0/.45)}
 .confirm .q{margin:0;font-weight:600}
+.k.destructive{background:var(--alert);border-color:var(--alert);color:var(--alert-legend)}
 .dim{opacity:.45;pointer-events:none}
 ::selection{background:var(--key);color:var(--key-legend)}
 .vw{display:flex;flex-direction:column;gap:6px;background:var(--recess);border-radius:2px;padding:8px 10px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14)}
@@ -460,7 +466,6 @@ for _r in ('R1', 'R2'):
 assert left('R2', CUR['R2-near']) <= NEAR_END < left('R2', CUR['R2-t5'])
 P34_KEY = 'Do not sign'
 P38 = 'Make the unsigned transaction'
-CHECKING = 'Checking rPT1…AYe on Mainnet'
 well, = (ns['well'],)
 
 ACCOUNT = 'rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe'
@@ -482,7 +487,7 @@ def addr(a):
     reader gets the exact address."""
     return '<span class="grp">' + ''.join(f'<span>{a[i:i+4]}</span>' for i in range(0, len(a), 4)) + '</span>'
 
-def txfl(rows):
+def txfl(rows, roles=None):
     """The transaction field list on the signing review and the Transmit step page (critique 2
     P1, 2026-11-15). Field order and the full list are kept; the money facts are the loudest
     thing after the Network: Amount at the Scale Mark size, Destination (full, in groups of four)
@@ -491,6 +496,7 @@ def txfl(rows):
     in their ledger spelling (no uppercase), so 'LastLedgerSequence' reads as the ledger writes it."""
     role = {'Amount': 'money amt', 'Destination': 'money dest', 'Fee': 'proto first', 'Sequence': 'proto',
             'LastLedgerSequence': 'proto', 'Transaction hash': 'proto'}
+    role.update(roles or {})
     out = ''
     for t, v in rows:
         out += f'<div class="{role.get(t, "")}"><dt>{esc(t)}</dt><dd class="data">{v}</dd></div>'
@@ -563,7 +569,9 @@ def outcome_page(status='validated'):
         head = f'<h2 class="outhead" tabindex="-1"><span class="lamp {tone}">{esc(word)}</span></h2>'
         rows = [('Destination', addr(DEST)), ('Amount', '25 XRP'), ('Transaction hash', txlink(TXHASH))]
         line = f'<p class="line">{esc(UNKNOWN_OUTCOME)}</p>' if status == 'unknown' else ''
-    return f'<section class="plate outbody">{head}{line}{fl(rows)}</section>'
+    # Field-list style (critique 2 polish): ledger-spelled terms in the data face; the hash keeps
+    # the data size (no protocol hairline): on the outcome it is how the user checks the ledger.
+    return f'<section class="plate outbody">{head}{line}{txfl(rows, {"Transaction hash": ""})}</section>'
 
 def refusal(heading, reason=None):
     """A refusal on a scan step page: role=alert, an alert lamp beside the heading line, the
@@ -589,18 +597,21 @@ def kept_plate():
 
 def erase_confirm(route):
     """P-61 as approved. The kept transaction's Amount and Destination sit above the question,
-    so the user erases a transaction they can see."""
+    so the user erases a transaction they can see. Erase is the confirm key inside the
+    destructive dialog: the saturated `destructive` fill (repo-root DESIGN.md, Reservation Rule);
+    `danger` is only for 'Cancel this transaction', which opens it."""
     return (f'<section class="plate confirm" role="alertdialog" aria-labelledby="q-{route}">'
             + kept_summary() +
             f'<p class="q" id="q-{route}">{esc(P61_T.format(n=LLS[route]))}</p>'
-            + keys(k('Erase', 'danger'), k('Keep it', 'out')) + '</section>')
+            + keys(k('Erase', 'destructive'), k('Keep it', 'out')) + '</section>')
 
 def lock_notice():
     return (f'<div class="al caution notice" role="status"><p class="lampline caution">{esc(P58)}</p>'
             + keys(k(P58_KEY, 'out sm')) + '</div>')
 
 def signed_list(route):
-    rec = fl([('Sequence', '4127'), ('Transaction hash', TXHASH), ('Valid until ledger', LLS[route]), ('Signed at', TIME, False)])
+    # P-52 terms kept word for word; only the style moves to the field list (data face, no uppercase).
+    rec = txfl([('Sequence', '4127'), ('Transaction hash', TXHASH), ('Valid until ledger', LLS[route]), ('Signed at', TIME)], {'Sequence': '', 'Transaction hash': ''})
     return plate('Signed by this wallet', f'<div class="rec">{rec}</div><p class="cap2">{esc(P49)}</p>')
 
 def new_tx_empty():
@@ -622,7 +633,9 @@ def shell(who, body, exit_label, wallet, kind, net, tabs=None, active=None):
     compact line under it. A round page has no tab bar (focus mode)."""
     warn = '<span class="stamp warn">Real funds</span>' if net == 'Mainnet' else ''
     hdr = f'<div class="hdr"><span class="nameplate">XRPL Bench</span><span class="k out sm ic">{ARROW}{esc(exit_label)}</span></div>'
-    ident = (f'<div class="ident"><span class="wname">{esc(wallet)}</span><span class="stamp">{esc(kind)}</span>'
+    # Kind first (critique 2 P3): the kind stamp leads the identity line, larger and ink-edged,
+    # the same for every kind, so only its word tells the phones apart (Wallet kind is not a colour).
+    ident = (f'<div class="ident"><span class="stamp kind">{esc(kind)}</span><span class="wname">{esc(wallet)}</span>'
              f'<span class="netlabel">{esc(net)}</span>{warn}</div>')
     tb = ''
     if tabs:
@@ -643,7 +656,7 @@ rows_off = [
         fphone('Offline wallet: step page', stephead('R1', 2, 'tx', 'off') + handoff('Data to sign needed', NET, [P9], 11) + back(), active='New transaction', **OFF),
         phone('Transmitter wallet: Transmit', scan('a code', DRAFT['P-73-tx-idle']), active='Transmit', **TX)),
     row('<b>Step 2 (Transmitter).</b> The Transmitter scans the request, reads the ledger ("Checking … on Mainnet") and the checks pass. It now knows the round: its progress page opens at step 3, with "Show the data to sign" and, as the outline key, its own next step.',
-        fphone('Transmitter wallet: reading', plate('', f'<h2 class="title">{esc(CHECKING)}</h2><p class="idle">Reading the ledger…</p>'), active='Transmit', **TX),
+        fphone('Transmitter wallet: reading', plate('', f'<h2 class="checking">Checking <span class="data">{addr(ACCOUNT)}</span> on Mainnet</h2><p class="idle">Reading the ledger…</p>'), active='Transmit', **TX),
         fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
         fphone('Transmitter wallet: step page', stephead('R1', 3, 'off', 'tx') + handoff('Data to sign', NET, [P57_DATA], 12) + back(), active='Transmit', **TX)),
     row('<b>Step 3 (offline).</b> On the offline phone the user presses the outline key "Scan the data to sign" (or goes back and sees step 3 as Now). The scan step page reads the code, or the pasted JSON. The read finishes the step and returns to the progress page.',
@@ -654,7 +667,7 @@ rows_off = [
         fphone('Offline wallet: progress page', progress('R1', 4, 'off', 'Sign the transaction'), active='New transaction', **OFF),
         fphone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
         fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), active='New transaction', **OFF)),
-    row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction (Copy shows the approved P-24). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done. Before this read the Transmitter has no signed transaction, so it shows no time limit: a LastLedgerSequence it has not read is not shown.',
+    row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction (Copy shows the approved P-24; the QR view shows none, as the spine places it: Open Question 21). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done. Before this read the Transmitter has no signed transaction, so it shows no time limit: a LastLedgerSequence it has not read is not shown.',
         fphone('Offline wallet: step page', stephead('R1', 5, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2['R1']], 13, view='text', copied=True, signed=True, raw='signed-R1', route='R1') + back(), active='New transaction', **OFF),
         fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (scan)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='Transmit', **TX)),
@@ -689,7 +702,10 @@ rows_tx = [
 
 # ---------- how the round ends, and when something goes wrong (critique P1-4, 2026-11-15) ----------
 def scan_refused(route, n, dev, title, line, refusal_html, who, S, pasted=None):
-    body = scan(title, line, pasted=pasted) if pasted else scan_live(title, line)
+    """After a refused paste the scan plate is ready again (scan-plate rule: the scanner stays
+    ready): the field is cleared and the camera key is the primary again, so no filled key
+    offers the refused text a second time. After a refused camera read the camera stays on."""
+    body = scan(title, line) if pasted else scan_live(title, line)
     return fphone(who, stephead(route, n, dev) + body + refusal_html + back(), **S)
 
 rows_off += [
@@ -714,7 +730,7 @@ rows_tx += [
         fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
         fphone('Offline wallet: progress page, after the signed code', progress('R2', 4, 'off', DRAFT['P-77-signed']), **OFF),
         phone('Offline wallet: Signed', signed_list('R2'), tabs='offline', active='Signed', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
-    row('<b>When something goes wrong.</b> The offline phone refuses an unsigned transaction for another network (P-16 + P-17); the scanner stays on. The Unsigned text pasted on the Transmitter\'s own scan step is the approved P-36 Transmit line. Near the time limit (30 ledgers or fewer, [ASSUMPTION]) the lamp beside P-81 turns caution (the bar stays ink: a caution fill on enamel measured 1.61:1 against its track); the words and the number stay the same, so colour adds weight, not meaning; Send is unchanged. Expired and Unknown replace the guide, with no Send and no resend key; the way on is a new round from New transaction on the Transmitter, which the Expired page does not say (no approved words, Open Question 20). A lock on the offline phone keeps nothing: after the unlock the Sign scanner is ready and the Unsigned code can be scanned again. A pasted transaction with no network: see the P-74 row on the offline-starts page.',
+    row('<b>When something goes wrong.</b> The offline phone refuses an unsigned transaction for another network (P-16 + P-17); the scanner stays on. The Unsigned text pasted on the Transmitter\'s own scan step is the approved P-36 Transmit line; the paste field is cleared and the camera key is the primary again, so no filled key offers the refused text twice (it says "Scan" after a paste: Open Question 22). Near the time limit (30 ledgers or fewer, [ASSUMPTION]) the lamp beside P-81 turns caution (the bar stays ink: a caution fill on enamel measured 1.61:1 against its track); the words and the number stay the same, so colour adds weight, not meaning; Send is unchanged. Expired and Unknown replace the guide, with no Send and no resend key; the way on is a new round from New transaction on the Transmitter, which the Expired page does not say (no approved words, Open Question 20). A lock on the offline phone keeps nothing: after the unlock the Sign scanner is ready and the Unsigned code can be scanned again. A pasted transaction with no network: see the P-74 row on the offline-starts page.',
         scan_refused('R2', 2, 'off', 'the unsigned transaction', DRAFT['P-73-off-unsigned'], refusal(P16, P17_NETWORK.format(a='Testnet', b='Mainnet')), 'Offline wallet: step page, refused', OFF),
         scan_refused('R2', 4, 'tx', 'the signed transaction', DRAFT['P-73-tx-signed'], refusal(P36_UNSIGNED), 'Transmitter wallet: step page, Unsigned pasted', TX, pasted='unsigned'),
         fphone('Transmitter wallet: Transmit, near the time limit', transmit_page('R2', 5, current=CUR['R2-near']), **TX),
@@ -735,6 +751,18 @@ def code_row(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line
         fphone(f'{who_scan}: step page, camera on', stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 50) + back(), **R),
         fphone(f'{who_scan}: step page, code read', stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 100) + back(), **R))
 
+def code_row_compact(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line, raw, lines, seed, who_show, who_scan):
+    """A smaller code (critique 2 polish): the same four views as the full set (one QR code,
+    Text, animated with Pause / Next frame and P-64, the receiver at 50 percent), as bare plates
+    without the phone frame, step header or 'Back to the steps', which the full set shows once.
+    The filmstrip and the 'read' frame are not repeated."""
+    mini = lambda who, body: f'<div class="dev mini"><span class="who">{esc(who)}</span>{body}</div>'
+    return row(caption,
+        mini(f'{who_show}: QR code', handoff(title, NET, lines, seed, route=route)),
+        mini(f'{who_show}: Text', handoff(title, NET, lines, seed, view='text', raw=raw, route=route)),
+        mini(f'{who_show}: animated', handoff(title, NET, lines, seed, animated=True, route=route)),
+        mini(f'{who_scan}: camera on', scan_live(scan_title, scan_line, 50)))
+
 def codes_heading(text):
     return f'<h2 class="page" style="margin:8px 0 12px">{text}</h2>'
 
@@ -748,19 +776,23 @@ def write(fname, title, lead, rows):
     (OUT / fname).write_text(doc)
     print('wrote', OUT / fname)
 
+# The codes in every view (critique 2 polish): one full set, for the largest payload (the signed
+# transaction: SigningPubKey and TxnSignature make it the longest JSON on both routes), then each
+# other code compactly with the same four views.
+assert len(RAW['signed-R1']) > max(len(RAW['request']), len(RAW['data'])) and len(RAW['signed-R2']) > len(RAW['unsigned'])
 rows_off += [codes_heading('The codes in every view'),
-    code_row('<b>The request (step 2).</b> One QR code when it fits; the same data as Text (readable JSON); an animated QR code when it does not fit one code, with Pause / Next frame and the approved caption (P-64). The receiving step page with the camera on shows the progress (P-65), then the read.',
-             'R1', 2, 'off', 'tx', 'Data to sign needed', 'a code', DRAFT['P-73-tx-idle'], 'request', [P9], 21, 'Offline wallet', 'Transmitter wallet', 'Offline'),
-    code_row('<b>The data to sign (step 3).</b> Shown by the Transmitter, read by the offline wallet.',
-             'R1', 3, 'tx', 'off', 'Data to sign', 'the data to sign', P11, 'data', [P57_DATA], 22, 'Transmitter wallet', 'Offline wallet', 'Transmitter'),
-    code_row('<b>The signed transaction (step 5).</b> Shown by the offline wallet, read by the Transmitter.',
+    code_row('<b>The signed transaction (step 5), the full set.</b> The largest code of the round, so the animated QR code is the common case. Its step page as one QR code, as Text (readable JSON), as an animated QR code with Pause / Next frame and the approved caption (P-64); the frames it loops through (annotation); the receiving step page with the camera on (P-65 progress), then the read.',
              'R1', 5, 'off', 'tx', 'Signed transaction', 'the signed transaction', DRAFT['P-73-tx-signed'], 'signed-R1', [P12_1, P12_2['R1']], 23, 'Offline wallet', 'Transmitter wallet', 'Offline'),
+    code_row_compact('<b>The request (step 2).</b> The same four views, plates only: shown by the offline wallet, read by the Transmitter.',
+             'R1', 2, 'off', 'tx', 'Data to sign needed', 'a code', DRAFT['P-73-tx-idle'], 'request', [P9], 21, 'Offline wallet', 'Transmitter wallet'),
+    code_row_compact('<b>The data to sign (step 3).</b> Shown by the Transmitter, read by the offline wallet.',
+             'R1', 3, 'tx', 'off', 'Data to sign', 'the data to sign', P11, 'data', [P57_DATA], 22, 'Transmitter wallet', 'Offline wallet'),
 ]
 rows_tx += [codes_heading('The codes in every view'),
-    code_row('<b>The unsigned transaction (step 2).</b> Usually the largest payload, so the animated QR code is the common case here.',
-             'R2', 2, 'tx', 'off', 'Unsigned transaction', 'the unsigned transaction', DRAFT['P-73-off-unsigned'], 'unsigned', [P33], 24, 'Transmitter wallet', 'Offline wallet', 'Transmitter'),
-    code_row('<b>The signed transaction (step 4).</b> Shown by the offline wallet, read by the Transmitter.',
+    code_row('<b>The signed transaction (step 4), the full set.</b> The largest code of the round (SigningPubKey and TxnSignature), so the animated QR code is the common case. Every view as on the offline-starts page.',
              'R2', 4, 'off', 'tx', 'Signed transaction', 'the signed transaction', DRAFT['P-73-tx-signed'], 'signed-R2', [P12_1, P12_2['R2']], 25, 'Offline wallet', 'Transmitter wallet', 'Offline'),
+    code_row_compact('<b>The unsigned transaction (step 2).</b> The same four views, plates only: shown by the Transmitter, read by the offline wallet.',
+             'R2', 2, 'tx', 'off', 'Unsigned transaction', 'the unsigned transaction', DRAFT['P-73-off-unsigned'], 'unsigned', [P33], 24, 'Transmitter wallet', 'Offline wallet'),
 ]
 write('key-round-offline-starts.html', DRAFT['P-79-off'] + ' (Offline-builds, 6 steps)',
       'The offline wallet makes the transaction and asks the Transmitter only for what it cannot know (Sequence, Fee, ledger index). It signs; the Transmitter sends.', rows_off)

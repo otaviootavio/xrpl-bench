@@ -563,7 +563,7 @@ P1-4; mocks: the last rows of each flow page). No new words.
   consequence: "I know the result" · "Start the request again" together,
   "Cancel this transaction" apart under a hairline in `danger`. The page's one
   filled key is still "Show the signed transaction". "I know the
-  result" and "Cancel this transaction" ask first (P-61, `danger` Erase,
+  result" and "Cancel this transaction" ask first (P-61, `destructive` Erase,
   `outline` Keep it, the same Amount and Destination above the question);
   Erase ends the round and New transaction opens empty.
   "Start the request again" erases nothing. After Expired or Unknown it is
@@ -597,7 +597,17 @@ QR code, as Text, and as an animated QR code (Pause / Next frame, P-64
 caption), the frames it loops through (annotation only), and the receiving
 step page with the camera on (viewfinder, P-65 progress at 50 percent, the
 shipped "Stop the camera") and after the read ("The app read the code.").
-No new words.
+No new words. *Polish 2026-11-15:* only the largest code (the signed
+transaction) shows the full set; each other code shows the same four views
+(QR, Text, animated, camera at 50 percent) as plates only.
+
+**A refused paste** (2026-11-15 polish, scan-plate rule "the scanner stays
+ready"). After a pasted text is refused (P-16/P-17 or P-36), the paste field
+is cleared and the camera key is the primary key again; "Use the pasted
+text" goes, so no filled key offers the refused text a second time. The
+refusal stays under the plate (`role="alert"`) until the next read. After a
+refused camera read the camera stays on. `[ASSUMPTION]` The user pastes
+again from the other plate's Copy if they want to compare.
 
 **Raw text** (owner 2026-11-15). The Text view and every paste field use raw
 data, never the QR's `ur:` encoding. The QR keeps UR with fountain codes
@@ -847,7 +857,7 @@ Left is the offline phone, right is the daily phone. See
 |---|---|---|
 | 1 | New transaction → Payment: destination, tag, amount. Spendable, destination check and fee show P-1. **Review** | — |
 | 2 | Review → "Show the request": QR plate "Data to sign needed", Mainnet; guide step 2, "Use the Transmitter wallet now." | Transmit → scanner |
-| 3 | Waits; the scan plate for Data to Sign is ready below | Scans. "Checking r… on Mainnet". The destination exists, the tag is given, and reserve, spendable and fee cap pass, each shown in words. Guide step 3, "Use the Offline wallet now.", Data to Sign QR |
+| 3 | Waits; the scan plate for Data to Sign is ready below | Scans. "Checking {address} on Mainnet" with the full address in groups of four (polish 2026-11-15: never shortened, as on the money pages). The destination exists, the tag is given, and reserve, spendable and fee cap pass, each shown in words. Guide step 3, "Use the Offline wallet now.", Data to Sign QR |
 | 4 | Scans. Checks pass. **Signing review**: well "You are signing for **Mainnet**", the complete transaction, "Time limit: approximately 10 minutes" | Waits on Transmit |
 | 5 | **Sign** → Signing Check → signed QR, guide step 5, P-12; Kept transaction plate below | Scans the signed QR (guide step 5) → checks (P-25), the fields, and the orange **Send** |
 | 6 | — | Send → **Climax: "Validated"** with amount and hash |
@@ -1066,6 +1076,19 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
     round from New transaction on the Transmitter. No approved or shipped
     words point there from the Transmitter, so the mocks add none. Owner:
     words for a pointer (one per route), or keep the page as it is?
+21. **P-24 on the Signed plate's QR view** (critique 2 polish, 2026-11-15).
+    The QR code of a signed transaction is a bearer copy too: a camera that
+    sees it can send it until LastLedgerSequence. The spine places P-24 only
+    on show-before-sending, decline and after Copy (§Component Patterns, "QR
+    / Text switch and Copy"), so the mocks show it only after Copy and add
+    nothing to the QR view. Owner: also show P-24 on the Signed plate's QR
+    view (under P-12), or keep it after Copy only?
+22. **P-36 Transmit line after a paste** (critique 2 polish, 2026-11-15).
+    When the Unsigned text is pasted on the Transmitter, the approved refusal
+    says "Scan this code with the offline wallet. Do not scan it here." The
+    user pasted, not scanned. The mocks keep the approved words (and clear
+    the field, see "A refused paste"). Owner: keep, or words for the paste
+    case?
 
 ## Notes For The Build (today's code that must change)
 

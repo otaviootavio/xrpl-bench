@@ -407,9 +407,11 @@ never pushed below the fold:
 - **Focus mode** (owner 2026-11-15), on **both** the Offline Wallet and the
   Transmitter. The wallet's top area (nameplate, wallet heading, tab bar)
   takes too much height during a round. So the progress page and every step
-  page replace it with **one compact bar**: the shipped key "Back to Wallet",
-  then on the same row (wrapping on a narrow screen) the kind stamp (first,
-  2026-11-15 polish), the wallet name, the Network and "Real funds" on Mainnet. No nameplate, no tab bar.
+  page keep only the app's own header row and one identity line: the
+  nameplate on the left and "Back to Wallet" in the same right-hand slot as
+  "Wallets" (layout pass 2026-11-15, so the exit key never moves between
+  screens), then the identity line: the kind stamp (first), the wallet name,
+  the Network and "Real funds" on Mainnet. No wallet heading block, no tab bar.
   Network stays on every route screen.
 - **Leaving and coming back.** "Back to Wallet" leaves the round view and **keeps the
   round on both phones** while the Wallet is unlocked: opening the tab where

@@ -126,6 +126,7 @@ EXTRA_CSS = """
 .stephead.other .handover{font-size:1.1875rem}
 .stepwords{margin:0;font-size:.9375rem;line-height:1.35}
 .k.primary{min-height:3rem;font-size:.875rem;padding:10px 16px;display:flex;align-items:center;justify-content:center}
+.k.primary:not(.commit):not(.danger):not(.out){border:2px solid var(--ink);padding:9px 15px;box-shadow:inset 0 1px 0 0 rgb(255 255 255/.24),0 1px 3px 0 rgb(0 0 0/.4)}
 section.now{gap:16px}
 .then{display:flex;flex-direction:column;gap:10px}
 .ptitle{display:flex;flex-direction:column;gap:6px}
@@ -134,16 +135,17 @@ section.now{gap:16px}
 .tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .tools .k.sm{padding:4px 10px}
 .seg{display:inline-grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;border:1px solid var(--edge);border-radius:2px;background:var(--chassis);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14)}
-.seg span{font-weight:600;font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;padding:5px 10px;text-align:center;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:1px}
-.seg span.on{background:var(--key);border-color:var(--key);color:var(--key-legend);box-shadow:inset 0 1px 0 0 rgb(255 255 255/.18),0 1px 2px 0 rgb(0 0 0/.35)}
+.seg span{font-weight:600;font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;padding:5px 10px;text-align:center;color:var(--muted);background:transparent;border:1px solid transparent;border-radius:1px}
+.seg span.on{background:var(--key);border-color:var(--ink);color:var(--key-legend);font-weight:700;box-shadow:inset 0 1px 0 0 rgb(255 255 255/.24),inset 0 -2px 0 0 var(--ink),0 1px 2px 0 rgb(0 0 0/.35)}
 .k.out{background:transparent;box-shadow:0 1px 1px 0 rgb(0 0 0/.12)}
 .face{display:flex;flex-direction:column;gap:8px}
 .face .qr{align-self:center}
 .face .qr.fill{align-self:stretch;padding:0;background:#fff}
 .face .qr.fill svg{display:block;width:100%;height:auto;aspect-ratio:1}
 .raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
-.al.ws .lt{display:flex;align-items:flex-start;width:fit-content;max-width:100%;overflow-wrap:anywhere;font-size:.75rem;letter-spacing:.1em;line-height:1.35}
-.al.ws .lt::before{flex:none;margin-top:.4em}
+.al .lt{padding:4px 7px;margin-bottom:8px}
+.al.ws p{line-height:1.45}
+.al.ws p b{font-weight:600}
 .copyrow{display:flex}
 .phone .k{max-width:100%;overflow-wrap:anywhere}
 .phone .fl dt{overflow-wrap:anywhere}
@@ -408,12 +410,17 @@ def qr_fill(seed, label, modules=37):
     return svg
 
 def warning_sentence(words):
-    """An approved WARNING as the app shows it (WarningSentence.tsx): the first sentence is the
-    lit legend, the rest is the body, words unchanged. So WARNING appears once."""
-    i = words.find('. ') + 1
-    title, body = (words[:i], words[i + 1:]) if i > 0 else (words, '')
-    b = f'<p>{esc(body)}</p>' if body else ''
-    return f'<div class="al caution ws"><span class="lt">{esc(title)}</span>{b}</div>'
+    """An approved WARNING, words unchanged and WARNING once (2026-11-15 typeset, critique 3):
+    only the word 'WARNING:' is the lit legend (Annunciator Rule: a lit sentence is a washed
+    field); the rest is body text under it, its first sentence semibold. The app's
+    WarningSentence.tsx still lights the whole first sentence: see the spine build note."""
+    lead = 'WARNING: '
+    assert words.startswith(lead), words
+    rest = words[len(lead):]
+    i = rest.find('. ') + 1
+    first, more = (rest[:i], rest[i:]) if i > 0 else (rest, '')
+    return (f'<div class="al caution ws"><span class="lt">{esc(lead.strip())}</span>'
+            f'<p><b>{esc(first)}</b>{esc(more)}</p></div>')
 
 def scan(title, line, pasted=None):
     val = esc(RAW[pasted]) if pasted else ''

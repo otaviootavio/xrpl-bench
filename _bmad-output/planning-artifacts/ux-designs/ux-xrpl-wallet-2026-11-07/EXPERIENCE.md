@@ -931,8 +931,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 
 ## Open Questions
 
-1. **Proposed strings P-1 to P-65** need owner approval. Until then they are
-   drafts, and a build must not ship them.
+1. *Resolved 2026-11-08: the owner approved P-1 to P-65 exactly as written that day (see §Voice and Tone).* **Proposed strings P-1 to P-65**.
 2. *Resolved 2026-11-08.* Each kind is its own type of Wallet. On Offline and
    Transmitter Wallets, key changes are types in New transaction. The Online
    Wallet keeps its Keys plate.

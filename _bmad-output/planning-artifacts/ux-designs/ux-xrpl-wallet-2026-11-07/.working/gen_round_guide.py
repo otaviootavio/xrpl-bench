@@ -240,51 +240,59 @@ def outcome_page():
 
 OFF = dict(tabs='offline', wallet='Savings', kind='Offline')
 TX = dict(tabs='tx', wallet='Carrier', kind='Transmitter')
+stamps = ns['stamps']
+
+def fphone(who, body, active=None, tabs=None, wallet=None, kind=None, net='Mainnet'):
+    """Focus mode (owner 2026-11-15): a round page is a task screen with no tab bar.
+    The top keeps the wallet name, kind and Network; 'Back to Wallet' (shipped) leaves it."""
+    hdr = '<div class="hdr"><span class="nameplate">XRPL Bench</span><span class="k out sm">Back to Wallet</span></div>'
+    head = f'<div style="display:flex;flex-direction:column;gap:6px"><p class="wname">{esc(wallet)}</p>{stamps(kind, net)}</div>'
+    return f'<div class="dev"><span class="who">{esc(who)}</span><div class="phone">{hdr}{head}{body}</div></div>'
 
 rows_off = [
     row('<b>Step 1 → 2.</b> The offline wallet made and reviewed the payment (today\'s New transaction form). The progress page opens at step 2: the Transmitter must scan the request. Its key shows the request; the outline key is the next step on this phone, for when the Transmitter is ready. The Transmitter has no progress page yet.',
-        phone('Offline wallet: progress page', progress('R1', 2, 'off', P37, P57_SCAN_DATA, (P10_KEY,)), active='New transaction', **OFF),
-        phone('Offline wallet: step page', stephead('R1', 2, 'tx') + handoff('Data to sign needed', NET, [P9], 11) + back(), active='New transaction', **OFF),
+        fphone('Offline wallet: progress page', progress('R1', 2, 'off', P37, P57_SCAN_DATA, (P10_KEY,)), active='New transaction', **OFF),
+        fphone('Offline wallet: step page', stephead('R1', 2, 'tx') + handoff('Data to sign needed', NET, [P9], 11) + back(), active='New transaction', **OFF),
         phone('Transmitter wallet: Transmit', scan('a code', DRAFT['P-73-tx-idle']), active='Transmit', **TX)),
     row('<b>Step 2 (Transmitter).</b> The Transmitter scans the request, reads the ledger ("Checking … on Mainnet") and the checks pass. It now knows the round: its progress page opens at step 3, with "Show the data to sign" and, as the outline key, its own next step.',
-        phone('Transmitter wallet: reading', plate('', f'<h2 class="title">{esc(CHECKING)}</h2><p class="idle">Reading the ledger…</p>'), active='Transmit', **TX),
-        phone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
-        phone('Transmitter wallet: step page', stephead('R1', 3, 'off') + handoff('Data to sign', NET, [P57_DATA], 12) + back(), active='Transmit', **TX)),
+        fphone('Transmitter wallet: reading', plate('', f'<h2 class="title">{esc(CHECKING)}</h2><p class="idle">Reading the ledger…</p>'), active='Transmit', **TX),
+        fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
+        fphone('Transmitter wallet: step page', stephead('R1', 3, 'off') + handoff('Data to sign', NET, [P57_DATA], 12) + back(), active='Transmit', **TX)),
     row('<b>Step 3 (offline).</b> On the offline phone the user presses the outline key "Scan the data to sign" (or goes back and sees step 3 as Now). The scan step page reads the code, or the pasted JSON. The read finishes the step and returns to the progress page.',
-        phone('Offline wallet: progress page', progress('R1', 3, 'off', P57_SCAN_DATA), active='New transaction', **OFF),
-        phone('Offline wallet: step page (scan)', stephead('R1', 3, 'off') + scan('the data to sign', P11) + back(), active='New transaction', **OFF),
-        phone('Offline wallet: step page (paste)', stephead('R1', 3, 'off') + scan('the data to sign', P11, pasted='data') + back(), active='New transaction', **OFF)),
+        fphone('Offline wallet: progress page', progress('R1', 3, 'off', P57_SCAN_DATA), active='New transaction', **OFF),
+        fphone('Offline wallet: step page (scan)', stephead('R1', 3, 'off') + scan('the data to sign', P11) + back(), active='New transaction', **OFF),
+        fphone('Offline wallet: step page (paste)', stephead('R1', 3, 'off') + scan('the data to sign', P11, pasted='data') + back(), active='New transaction', **OFF)),
     row('<b>Step 4 (offline).</b> "Sign the transaction" opens the signing review as its step page: the well, the complete transaction, Sign and Do not sign. Signing returns to the progress page at step 5.',
-        phone('Offline wallet: progress page', progress('R1', 4, 'off', 'Sign the transaction'), active='New transaction', **OFF),
-        phone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
-        phone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed']), active='New transaction', **OFF)),
+        fphone('Offline wallet: progress page', progress('R1', 4, 'off', 'Sign the transaction'), active='New transaction', **OFF),
+        fphone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
+        fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed']), active='New transaction', **OFF)),
     row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction (Copy shows the approved P-24). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done.',
-        phone('Offline wallet: step page', stephead('R1', 5, 'tx') + handoff('Signed transaction', NET, [P12_1, P12_2], 13, view='text', copied=True, signed=True, raw='signed') + back(), active='New transaction', **OFF),
-        phone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
-        phone('Transmitter wallet: step page (scan)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='Transmit', **TX)),
+        fphone('Offline wallet: step page', stephead('R1', 5, 'tx') + handoff('Signed transaction', NET, [P12_1, P12_2], 13, view='text', copied=True, signed=True, raw='signed') + back(), active='New transaction', **OFF),
+        fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
+        fphone('Transmitter wallet: step page (scan)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='Transmit', **TX)),
     row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: checks, fields, the orange Send. The outcome replaces the guide.',
-        phone('Transmitter wallet: progress page', progress('R1', 6, 'tx', 'Send the transaction'), active='Transmit', **TX),
-        phone('Transmitter wallet: step page (Transmit)', stephead('R1', 6, 'tx') + plate('', '<h2 class="title">Signed transaction</h2>' + stamps_net(NET) + fl([('Signature', 'correct'), ('Account', 'rPT1…AYe, correct'), ('Amount', '25 XRP')]) + keys(k('Send', 'commit'))) + back(), active='Transmit', **TX),
-        phone('Transmitter wallet: outcome', outcome_page(), active='Transmit', **TX)),
+        fphone('Transmitter wallet: progress page', progress('R1', 6, 'tx', 'Send the transaction'), active='Transmit', **TX),
+        fphone('Transmitter wallet: step page (Transmit)', stephead('R1', 6, 'tx') + plate('', '<h2 class="title">Signed transaction</h2>' + stamps_net(NET) + fl([('Signature', 'correct'), ('Account', 'rPT1…AYe, correct'), ('Amount', '25 XRP')]) + keys(k('Send', 'commit'))) + back(), active='Transmit', **TX),
+        fphone('Transmitter wallet: outcome', outcome_page(), active='Transmit', **TX)),
 ]
 
 rows_tx = [
     row('<b>Step 1 → 2.</b> The synced Transmitter made the payment with live reads and pressed "Make the unsigned transaction" (P-38). Its progress page opens at step 2 on the offline wallet: "Show the unsigned transaction", and the outline key for its own next step. The offline phone, on its Sign tab, has no progress page until it scans.',
-        phone('Transmitter wallet: progress page', progress('R2', 2, 'tx', DRAFT['P-77-unsigned'], P57_SCAN_SIGNED), active='New transaction', **TX),
-        phone('Transmitter wallet: step page', stephead('R2', 2, 'off') + handoff('Unsigned transaction', NET, [P33], 14, animated=True) + back(), active='New transaction', **TX),
+        fphone('Transmitter wallet: progress page', progress('R2', 2, 'tx', DRAFT['P-77-unsigned'], P57_SCAN_SIGNED), active='New transaction', **TX),
+        fphone('Transmitter wallet: step page', stephead('R2', 2, 'off') + handoff('Unsigned transaction', NET, [P33], 14, animated=True) + back(), active='New transaction', **TX),
         phone('Offline wallet: Sign', plate('', f'<h2 class="title">{esc(P3)}</h2>') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), active='Sign', **OFF)),
     row('<b>Step 2 (offline).</b> The offline phone reads the unsigned transaction (here pasted as JSON with the extra <code>xrplBench</code> field). Now it knows the round: its progress page opens at step 3.',
-        phone('Offline wallet: step page (paste)', stephead('R2', 2, 'off') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned'], pasted='unsigned') + back(), active='Sign', **OFF),
-        phone('Offline wallet: progress page', progress('R2', 3, 'off', 'Sign the transaction'), active='Sign', **OFF),
-        phone('Transmitter wallet: step page, Text view', stephead('R2', 2, 'off') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned') + back(), active='New transaction', **TX)),
+        fphone('Offline wallet: step page (paste)', stephead('R2', 2, 'off') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned'], pasted='unsigned') + back(), active='Sign', **OFF),
+        fphone('Offline wallet: progress page', progress('R2', 3, 'off', 'Sign the transaction'), active='Sign', **OFF),
+        fphone('Transmitter wallet: step page, Text view', stephead('R2', 2, 'off') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned') + back(), active='New transaction', **TX)),
     row('<b>Step 3 (offline).</b> The signing review is the step page; the time limit is in ledgers on this route (P-13), with P-15 when it is longer than usual. Signing returns to the progress page at step 4: "Show the signed transaction".',
-        phone('Offline wallet: step page (signing review)', review_page('R2', 3, 'Time limit: 18 ledgers'), active='Sign', **OFF),
-        phone('Offline wallet: progress page', progress('R2', 4, 'off', DRAFT['P-77-signed']), active='Sign', **OFF),
-        phone('Offline wallet: step page', stephead('R2', 4, 'tx') + handoff('Signed transaction', NET, [P12_1, 'This transaction is valid until ledger 91204245. That is approximately 18 ledgers after 14:02.'], 15) + back(), active='Sign', **OFF)),
+        fphone('Offline wallet: step page (signing review)', review_page('R2', 3, 'Time limit: 18 ledgers'), active='Sign', **OFF),
+        fphone('Offline wallet: progress page', progress('R2', 4, 'off', DRAFT['P-77-signed']), active='Sign', **OFF),
+        fphone('Offline wallet: step page', stephead('R2', 4, 'tx') + handoff('Signed transaction', NET, [P12_1, 'This transaction is valid until ledger 91204245. That is approximately 18 ledgers after 14:02.'], 15) + back(), active='Sign', **OFF)),
     row('<b>Steps 4 and 5 (Transmitter).</b> The Transmitter, still at step 2, uses "Scan the signed transaction". The read marks steps 2 to 4 Done; "Send the transaction" opens the Transmit step page, then the outcome.',
-        phone('Transmitter wallet: step page (scan)', stephead('R2', 4, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='New transaction', **TX),
-        phone('Transmitter wallet: progress page', progress('R2', 5, 'tx', 'Send the transaction'), active='New transaction', **TX),
-        phone('Transmitter wallet: outcome', outcome_page(), active='New transaction', **TX)),
+        fphone('Transmitter wallet: step page (scan)', stephead('R2', 4, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='New transaction', **TX),
+        fphone('Transmitter wallet: progress page', progress('R2', 5, 'tx', 'Send the transaction'), active='New transaction', **TX),
+        fphone('Transmitter wallet: outcome', outcome_page(), active='New transaction', **TX)),
 ]
 
 def write(fname, title, lead, rows):
@@ -308,4 +316,4 @@ index_rows = [
         f'<div class="dev">{drafts_table()}</div>'),
 ]
 write('key-round-guide.html', 'Round guide: index and draft strings',
-      'Owner feedback 2026-11-15: the "Scan n of 3" caption is replaced by a step guide that names the device for every step; the round has a progress page and one page per step; every hand-off plate has a QR / Text switch and Copy; the flows are split by who starts.', index_rows)
+      'Owner feedback 2026-11-15: round pages are task screens with no tab bar (focus mode); the "Scan n of 3" caption is replaced by a step guide that names the device for every step; the round has a progress page and one page per step; every hand-off plate has a QR / Text switch and Copy; the flows are split by who starts.', index_rows)

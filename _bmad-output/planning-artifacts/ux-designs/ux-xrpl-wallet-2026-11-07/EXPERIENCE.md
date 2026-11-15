@@ -399,6 +399,22 @@ never pushed below the fold:
   hand-off plate (title, Network row, switch, QR or Text, Copy, its approved
   lines) **or** the scan plate **or** the signing review **or** the Transmit
   step → "Back to the steps" (P-76).
+- **Focus mode** (owner 2026-11-15). The progress page and every step page
+  are task screens with **no tab bar**, as the app's other task screens
+  (`WalletScreens`) already are. The top keeps the wallet name, kind stamp and
+  Network row (Network on every route screen), and the shipped key "Back to
+  Wallet" in the header. "Back to Wallet" leaves the round view; it does not
+  erase the round `[ASSUMPTION]`: the Offline Wallet's Kept transaction stays
+  while the Wallet is unlocked (as today), and opening New transaction again
+  shows the progress page. A Transmitter round that is not kept is dropped
+  on leave, as today's answer screen. The lock rules are unchanged. On a step
+  page, "Back to the steps" (bottom) returns to the progress page; "Back to
+  Wallet" (top) leaves the round.
+- **When a round starts.** The offline wallet: after its review ("Show the
+  request" key on the review moves into the round). The Transmitter: after it
+  makes the unsigned transaction, or after its Transmit scanner reads a
+  request. The offline wallet as the second phone: after its Sign scanner
+  reads an unsigned transaction. Before that, the normal tabbed screens show.
 - **Moving between them.** The progress key opens the step page. A step that
   finishes on this phone (a code read, a transaction signed) returns to the
   progress page, which then marks it Done. A page that shows a code does not

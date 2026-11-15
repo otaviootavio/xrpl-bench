@@ -200,7 +200,7 @@ a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:
 .outwell .outhead .lamp{align-items:baseline}
 .outwell .outhead .lamp::before{flex:none;transform:translateY(-1px)}
 .outwell .big{margin:8px 0 0;overflow-wrap:anywhere}
-.outwell .big .unit{font-family:"Barlow Semi Condensed",ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;font-weight:600;font-size:.75rem;letter-spacing:.14em;color:var(--readout-muted);margin-inline-start:.5em}
+.outwell .big .unit{font-family:"Barlow Semi Condensed",ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;font-weight:600;font-size:.75rem;letter-spacing:.14em;color:var(--readout-muted);margin-inline-start:.15em}
 .outbody .line{margin:0}
 .confirm{border-color:var(--scribe);border-radius:4px;box-shadow:0 8px 28px -8px rgb(0 0 0/.45)}
 .confirm .q{margin:0;font-weight:600}
@@ -667,7 +667,7 @@ def outcome_page(status='validated'):
         tone, word = '', VALIDATED
     head = f'<h2 class="outhead" tabindex="-1"><span class="lamp {tone}">{esc(word)}</span></h2>'
     well_html = (f'<div class="well outwell"><div class="wtop"><span class="wl">Amount</span>{head}</div>'
-                 f'<p class="big data">25<span class="unit">XRP</span></p></div>')
+                 f'<p class="big data">25 <span class="unit">XRP</span></p></div>')
     rows = [('Destination', addr(DEST)), ('DestinationTag', NONE)]
     if status != 'expired':
         rows.append(('Transaction hash', txlink(TXHASH)))

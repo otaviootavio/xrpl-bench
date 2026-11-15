@@ -223,7 +223,9 @@ QR frame. The QR's white plate keeps its square corners.
   "Done". It is read-only, so it looks like a list, not like keys. The
   progress page order is set by "Progress page reading order" above (filled
   key, hand-over line, outline key, then the guide; the next own step takes the
-  filled slot once the code was shown). It lives on the
+  filled slot once the code was shown, and the hand-over line then drops to
+  body weight, paired with the outline key; on offline step 5 the Kept
+  transaction plate sits above the guide). It lives on the
   round's progress page; each step has its own page with the step header
   (`{components.step-header}`), the plate, and an `outline` "Back to the steps"
   key. → `mockups/key-round-guide.html`.
@@ -244,8 +246,11 @@ QR frame. The QR's white plate keeps its square corners.
   "Amount" top left in readout-muted, the lamp plus its shipped word at the
   opposite corner as the heading (takes focus; the word in `--readout-ink`,
   0.75rem semibold tracked uppercase, the disc lit live or caution; on the
-  dark well the `--t-*` text tokens would not hold contrast, the repo Lamp's
-  one documented divergence), the corner row wraps (flex, not absolute) so
+  dark well the `--t-*` text tokens would not hold contrast; the repo Lamp's
+  one documented divergence uses `--readout-muted`, so readout ink here is a
+  step beyond that precedent and a second call site, chosen because the
+  outcome word is the screen's answer: it needs the owner's word before a
+  build), the corner row wraps (flex, not absolute) so
   Expired's sentence takes its own line at 320px/200%; then "25" at readout
   scale (clamp 2.25–3rem, data face) with "XRP" as a tracked legend on the
   baseline. Under the well: Destination (full, groups of four),

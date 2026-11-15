@@ -90,12 +90,11 @@ EXTRA_CSS = """
 .k.ic{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .hdr{padding-bottom:10px}
 .hdr .k{flex:none}
-.ident{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}
-.ident .wname{margin-right:2px;font-weight:600;font-size:.875rem;overflow-wrap:anywhere}
-.ident .stamp,.ident .netlabel{white-space:nowrap;letter-spacing:.08em}
-.ident .stamp{padding:1px 5px}
-.ident .stamp.kind{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:.8125rem;letter-spacing:.12em;padding:2px 7px;border:2px solid var(--ink);color:var(--ink);line-height:1.25}
-.ident .wname{margin-left:2px}
+.ident{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
+.ident .wname{font-weight:600;font-size:.875rem;overflow-wrap:anywhere}
+.ident .stamp,.ident .netlabel{white-space:nowrap;letter-spacing:.05em}
+.ident .stamp{padding:1px 4px}
+.ident .stamp.kind{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:.75rem;letter-spacing:.08em;padding:2px 5px;border:2px solid var(--ink);color:var(--ink);line-height:1.25}
 .phone{gap:16px}
 .now{display:flex;flex-direction:column;gap:10px}
 .stack{display:flex;flex-direction:column;gap:8px;align-items:stretch}
@@ -107,10 +106,10 @@ EXTRA_CSS = """
 .guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
 .guide li{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto;column-gap:8px;row-gap:2px;align-items:baseline;padding:6px 8px;border-radius:2px}
 .guide{container-type:inline-size}
-@container (max-width:14rem){.guide li{grid-template-columns:1.5rem minmax(0,1fr)}.guide li .mk{grid-column:2;justify-self:start}.guide li .mk:empty{display:none}}
+@container (max-width:14rem){.guide li{grid-template-columns:1.5rem minmax(0,1fr)}.guide li .mk{grid-column:2;justify-self:start}.guide li .mk:empty{display:none}.guide li .dv{letter-spacing:.04em}}
 .guide li .n{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .guide li .body{display:flex;flex-direction:column;gap:1px;min-width:0}
-.guide li .dv{font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
+.guide li .dv{overflow-wrap:anywhere;min-width:0;font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
 .guide li .lb{overflow-wrap:anywhere}
 .guide li .mk{font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .guide li.done{padding-top:3px;padding-bottom:3px}
@@ -119,7 +118,7 @@ EXTRA_CSS = """
 .guide li.done .dv{color:var(--muted);font-weight:500}
 .guide li.now{background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);padding-top:8px;padding-bottom:8px;margin:2px 0}
 .guide li.now .lb{font-weight:600}
-.guide li.now .dv{color:var(--ink);align-self:flex-start;max-width:100%;border:1px solid var(--edge);border-radius:1px;padding:1px 5px;line-height:1.3}
+.guide li.now .dv{color:var(--ink);align-self:flex-start;max-width:100%;box-sizing:border-box;border:1px solid var(--edge);border-radius:1px;padding:1px 5px;line-height:1.3}
 .guide li.now .mk{color:var(--chassis);background:var(--ink);padding:1px 6px;border-radius:1px}
 .roundkeys{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--scribe);padding-top:12px}
 .stephead{display:flex;flex-direction:column;gap:4px}
@@ -142,7 +141,10 @@ section.now{gap:16px}
 .face .qr{align-self:center}
 .face .qr.fill{align-self:stretch;padding:0;background:#fff}
 .face .qr.fill svg{display:block;width:100%;height:auto;aspect-ratio:1}
-.raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
+.raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px 0;border-bottom:8px solid transparent;box-sizing:border-box;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);margin:0;white-space:pre-wrap;max-height:calc(1.45em * 11 + 16px);overflow:auto}
+.raw .ln{display:block;line-break:anywhere;overflow-wrap:anywhere;padding-inline-start:calc(var(--i) + 2ch);text-indent:calc(-1 * (var(--i) + 2ch))}
+.raw .ln .tail{white-space:nowrap}
+.screenhead{margin:0;font-weight:600;font-size:1.0625rem;line-height:1.25;overflow-wrap:anywhere}
 .al .lt{padding:4px 7px;margin-bottom:8px}
 .al.ws p{line-height:1.45}
 .al.ws p b{font-weight:600}
@@ -180,15 +182,15 @@ h2.lampline{font-size:.9375rem}
 .lampline::before{content:"";width:8px;height:8px;border-radius:9999px;transform:translateY(-1px);background:var(--lc);box-shadow:0 0 0 1px color-mix(in oklab,var(--ink) 22%,transparent),0 0 6px 0 var(--lc)}
 .lampline.alert{--lc:var(--alert)}.lampline.caution{--lc:var(--caution)}
 .al.refusal,.al.notice{display:flex;flex-direction:column;gap:4px}
-.al.refusal .lampline{color:var(--t-alert)}
-.al.notice .lampline{color:var(--t-caution);font-weight:400}
+.al.refusal .lt,.al.notice .lt{align-self:flex-start;margin-bottom:4px}
+.al.refusal .rh{font-weight:600}
 .al .keys{margin-top:6px}
 a.txlink{color:var(--ink);text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px;overflow-wrap:anywhere}
 a.txlink .grp>span{text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px}
 a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:.6}
 .outbody{display:flex;flex-direction:column;gap:10px}
 .outbody .line{margin:0}
-.confirm{border-color:var(--edge);box-shadow:0 8px 24px -8px rgb(0 0 0/.45)}
+.confirm{border-color:var(--scribe);border-radius:4px;box-shadow:0 8px 28px -8px rgb(0 0 0/.45)}
 .confirm .q{margin:0;font-weight:600}
 .k.destructive{background:var(--alert);border-color:var(--alert);color:var(--alert-legend)}
 .dim{opacity:.45;pointer-events:none}
@@ -367,6 +369,20 @@ for _k in RAW:
     RAW[_k] = RAW[_k].replace('%LLS_R2%', LLS['R2']).replace('%LEDGER_INDEX%', str(LEDGER_INDEX))
 assert '%' not in ''.join(RAW.values())
 
+def raw_html(text):
+    """The Text view (critique 3 minor, 2026-11-15). One block per JSON line with a hanging
+    indent, so a wrapped value continues under itself, never at the box edge. A long value may
+    break anywhere inside it, but its last character stays joined to its closing quote and comma
+    (a nowrap span, no added character, so a selection is the exact JSON): no lone comma line."""
+    out = ''
+    for line in text.split('\n'):
+        ind = len(line) - len(line.lstrip(' '))
+        m = re.search(r'[^",\]\}\s][",\]\}]+$', line)
+        head, tail = (line[:m.start()], line[m.start():]) if m else (line, '')
+        t = f'<span class="tail">{esc(tail)}</span>' if tail else ''
+        out += f'<span class="ln" style="--i:{ind}ch">{esc(head)}{t}</span>'
+    return out
+
 def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, animated=False, extra='', raw='request', paused=False, route='R1'):
     seg = (f'<div class="seg" role="tablist" aria-label="{esc(title)}">'
            f'<span role="tab" class="{"on" if view == "qr" else ""}" aria-selected="{str(view == "qr").lower()}">{esc(DRAFT["P-70-qr"])}</span>'
@@ -377,7 +393,7 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
             face += keys(k('Continue' if paused else 'Pause', 'out sm'), k('Next frame', 'out sm'))
             face += f'<p class="cap2">{esc(P64_CAP)}</p>'
     else:
-        face = f'<pre class="raw" aria-label="Text of the code">{esc(RAW[raw])}</pre><p class="cap2">{esc(DRAFT["P-72"])}</p>'
+        face = f'<pre class="raw" tabindex="0" aria-label="Text of the code">{raw_html(RAW[raw])}</pre><p class="cap2">{esc(DRAFT["P-72"])}</p>'
     tools = f'<div class="tools">{seg}</div>'
     copy = f'<div class="copyrow"><span class="k out sm">{esc(DRAFT["P-71-key"])}</span></div>'
     st = ''
@@ -438,6 +454,13 @@ def scan_live(title, line, percent=None):
         words = P65_DONE if percent >= 100 else P65.format(n=percent)
         prog = (f'<div class="meter" aria-hidden="true"><i style="width:{percent}%"></i></div>'
                 f'<p class="prog" role="status">{esc(words)}</p>')
+    read = percent is not None and percent >= 100
+    # A complete read (critique 3 minor, 2026-11-15) is the instant before the progress page: the
+    # camera is off (no live view, no 'Stop the camera'), the meter is full and P-65's complete
+    # words are the one status. The page then returns to the progress page by itself.
+    if read:
+        inner = prog
+        return plate('', f'<h2 class="title">Scan {esc(title)}</h2><p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan scan-read">{inner}</div>')
     inner = (f'<div class="viewfinder" role="img" aria-label="Camera view"><span></span></div>{prog}'
              f'<span class="k out sm">{esc(STOP_CAMERA)}</span>')
     return plate('', f'<h2 class="title">Scan {esc(title)}</h2><p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan">{inner}</div>')
@@ -574,6 +597,7 @@ RESULT_NOT_READ = 'Result not read'          # TxStatusBadge, 'unknown', caution
 UNKNOWN_OUTCOME = ('Outcome unknown. The transaction reached a validated ledger, but its result could not be read. '
                    'Check it by its hash before trying again.')  # result-codes.ts UNKNOWN_OUTCOME_WORDS
 EXPIRED = 'Expired. Nothing was sent.'       # fixed string, transmit-words.ts EXPIRED_NOTHING_SENT
+ERROR_WORD, CAUTION_WORD = 'Error', 'Caution'  # shipped Annunciator state words, src/lib/notify.tsx
 P16 = 'The app did not sign the transaction.'
 P17_REQUEST = 'This data is for a different request.'
 P17_NETWORK = 'This transaction is for {a}. This wallet is for {b}.'
@@ -615,10 +639,13 @@ def outcome_page(status='validated'):
     return f'<section class="plate outbody">{head}{line}{txfl(rows, {"Transaction hash": ""})}</section>'
 
 def refusal(heading, reason=None):
-    """A refusal on a scan step page: role=alert, an alert lamp beside the heading line, the
-    reason under it. It sits under the scan plate; the scanner stays on; focus stays on it."""
+    """A refusal on a scan step page, in the repo Alert anatomy (critique 3 minor, 2026-11-15):
+    a short lit legend in the alert fill with its dot, the shipped state word 'Error'
+    (src/lib/notify.tsx), then the body in the alert text token: the approved heading semibold,
+    the reason under it, words unchanged. role=alert; under the scan plate; the scanner stays on."""
     r = f'<p>{esc(reason)}</p>' if reason else ''
-    return f'<div class="al alert refusal" role="alert"><p class="lampline alert">{esc(heading)}</p>{r}</div>'
+    return (f'<div class="al alert refusal" role="alert"><span class="lt">{esc(ERROR_WORD)}</span>'
+            f'<p class="rh">{esc(heading)}</p>{r}</div>')
 
 def kept_summary(hash_=True):
     """What is in flight, as field values only (critique 2 P2, 2026-11-15): Amount, then the
@@ -653,7 +680,7 @@ def erase_confirm(route):
             + keys(k('Erase', 'destructive'), k('Keep it', 'out')) + '</section>')
 
 def lock_notice():
-    return (f'<div class="al caution notice" role="status"><p class="lampline caution">{esc(P58)}</p>'
+    return (f'<div class="al caution notice" role="status"><span class="lt">{esc(CAUTION_WORD)}</span><p>{esc(P58)}</p>'
             + keys(k(P58_KEY, 'out sm')) + '</div>')
 
 def signed_list(route):
@@ -736,7 +763,7 @@ rows_tx = [
     row('<b>Step 1 → 2.</b> The synced Transmitter made the payment with live reads and pressed "Make the unsigned transaction" (P-38). Its progress page opens at step 2 on the offline wallet: "Show the unsigned transaction" is the filled key (not shown yet), and its own next step is the outline key. The Transmitter wrote the LastLedgerSequence (its ledger + 150), so from now on its progress page shows the time limit against the last validated ledger (P-51, the bar, P-81, P-80). The offline phone, on its Sign tab, has no progress page until it scans.',
         fphone('Transmitter wallet: progress page', progress('R2', 2, 'tx', DRAFT['P-77-unsigned'], P57_SCAN_SIGNED, window=CUR['R2-p2']), active='New transaction', **TX),
         fphone('Transmitter wallet: step page', stephead('R2', 2, 'off', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, animated=True) + back(), active='New transaction', **TX),
-        phone('Offline wallet: Sign', plate('', f'<h2 class="title">{esc(P3)}</h2>') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), active='Sign', **OFF)),
+        phone('Offline wallet: Sign', f'<h1 class="screenhead" tabindex="-1">{esc(P3)}</h1>' + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), active='Sign', **OFF)),
     row('<b>Step 2 (offline).</b> The offline phone reads the unsigned transaction (here pasted as JSON with the extra <code>xrplBench</code> field). Now it knows the round: its progress page opens at step 3.',
         fphone('Offline wallet: step page (paste)', stephead('R2', 2, 'off') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned'], pasted='unsigned') + back(), active='Sign', **OFF),
         fphone('Offline wallet: progress page', progress('R2', 3, 'off', 'Sign the transaction'), active='Sign', **OFF),
@@ -792,7 +819,7 @@ rows_tx += [
         fphone('Transmitter wallet: Transmit, near the time limit', transmit_page('R2', 5, current=CUR['R2-near']), **TX),
         fphone('Transmitter wallet: outcome, expired', outcome_page('expired'), **TX),
         fphone('Transmitter wallet: outcome, unknown', outcome_page('unknown'), **TX),
-        phone('Offline wallet: after a lock and unlock', plate('', f'<h2 class="title">{esc(P3)}</h2>') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), tabs='offline', active='Sign', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
+        phone('Offline wallet: after a lock and unlock', f'<h1 class="screenhead" tabindex="-1">{esc(P3)}</h1>' + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), tabs='offline', active='Sign', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
 ]
 
 def code_row(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line, raw, lines, seed, who_show, who_scan, kind_show):
@@ -805,7 +832,7 @@ def code_row(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line
         sp(handoff(title, NET, lines, seed, animated=True, route=route), 'step page, animated QR code'),
         filmstrip(seed),
         fphone(f'{who_scan}: step page, camera on', stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 50) + back(), **R),
-        fphone(f'{who_scan}: step page, code read', stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 100) + back(), **R))
+        fphone(f'{who_scan}: step page, code read (the instant before it returns to the progress page)', stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 100) + back(), **R))
 
 def code_row_compact(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line, raw, lines, seed, who_show, who_scan):
     """A smaller code (critique 2 polish): the same four views as the full set (one QR code,

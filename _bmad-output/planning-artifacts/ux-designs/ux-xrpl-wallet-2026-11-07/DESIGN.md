@@ -57,7 +57,7 @@ components:
     padding: "0.75rem 1rem 1rem"
     note: "card-plate with an ol. Each step: number in {typography.data} muted, device word in {typography.legend} (0.6875rem, tracking 0.12em) in {colors.enamel-ink}, not muted: the device is the key fact of a step, so it departs from the muted Placard Legend on later rows; on the Now row it is a {components.kind-stamp}. Step words in body text, mark word (Done / Now) in {typography.legend}. No text in the guide is under 0.6875rem (11px). Done: {colors.enamel-ink-muted}. Now: {colors.enamel-recess} row with field-recess shadow, words semibold, mark as an ink-filled legend tag ({colors.enamel-ink} fill, {colors.enamel-chassis} legend; steel the same roles), because a key-coloured tag on the steel recess measured 1.16:1. Device tag on its own line above the words at every width, except on Done rows (2026-11-15 polish): the device word stays on every step, but on a Done row it is muted, weight 500, and sits inline before the step words, wrapping under them when the row is narrow, so the done part of the list stays calm. When the list is narrower than 14rem (320px at 200% text) the mark drops under the words instead of crushing them (container query). No new token; no colour carries meaning alone (the words Done / Now do)."
   round-chrome:
-    note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the kind stamp, the wallet name (semibold 0.875rem), the Network label and Real funds on Mainnet, wrapping as one flex row; a scribe hairline under it. About a third of the shell's height. 2026-11-15 polish: in the identity line each stamp and the Network label is one unbreakable unit (no wrap inside 'Real funds'), tracking 0.08em, stamp padding 1px 5px, gaps 4px 6px, so kind, name, Network and Real funds fit on one row in a 390px phone for 'Offline' (the 'Transmitter' line wraps Real funds to a second row since the kind-first change below); at 320px and 200% text they wrap a whole unit at a time and only the name may break. Kind first (2026-11-15, critique 2 P3: the two phones looked alike): the kind stamp leads the line, before the name, at 0.8125rem legend (tracking 0.12em, padding 2px 7px) with a 2px ink edge; the same treatment for every kind, so only the word differs (Wallet kind is not a colour). Units still wrap whole; at 320px and 200% text the kind stamp may break inside its word only when it cannot fit. The guide's Now-row device tag is unchanged."
+    note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the kind stamp, the wallet name (semibold 0.875rem), the Network label and Real funds on Mainnet, wrapping as one flex row; a scribe hairline under it. About a third of the shell's height. 2026-11-15 polish: in the identity line each stamp and the Network label is one unbreakable unit (no wrap inside 'Real funds'), tracking 0.08em, stamp padding 1px 5px, gaps 4px 6px, so kind, name, Network and Real funds fit on one row in a 390px phone for 'Offline' (critique 3 minor, 2026-11-15: the 'Transmitter' line too, so both phones' bars have the same height; tracking 0.05em, stamp padding 1px 4px, gap 4px, the kind stamp at 0.75rem, tracking 0.08em, padding 2px 5px; a long wallet name still wraps); at 320px and 200% text they wrap a whole unit at a time and only the name may break. Kind first (2026-11-15, critique 2 P3: the two phones looked alike): the kind stamp leads the line, before the name, at 0.75rem legend (was 0.8125rem, tracking 0.12em, padding 2px 7px; reduced by critique 3 so the Transmitter line fits one row at 390px) with a 2px ink edge; the same treatment for every kind, so only the word differs (Wallet kind is not a colour). Units still wrap whole; at 320px and 200% text the kind stamp may break inside its word only when it cannot fit. The guide's Now-row device tag is unchanged."
   step-header:
     textColor: "{colors.enamel-ink}"
     note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. Device first (2026-11-15, critique P1-2): on a step the OTHER phone takes (this phone only shows a code), line 2 is P-69 'Use the {device} now.' as the handover line at 1.1875rem, and the step's words follow as line 3 in body text (0.9375rem, regular); on a step this phone takes (scan, sign, send) the step's words stay line 2. The bold line takes focus. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
@@ -80,13 +80,13 @@ components:
     typography: "{typography.data}"
     rounded: "{rounded.sm}"
     padding: "0.5rem 0.625rem"
-    note: "Recessed pre box with field-recess shadow, wraps anywhere, selectable, scrolls inside itself after about eleven lines. One line per frame for an animated code."
+    note: "Recessed pre box with field-recess shadow, selectable, focusable, scrolls inside itself after eleven lines. One line per frame for an animated code. Critique 3 minor, 2026-11-15: each JSON line wraps with a hanging indent (a wrapped value continues under itself), a long value breaks anywhere inside it, and its last character stays joined to its closing quote and comma, so no line holds a lone comma (no added character: a selection is the exact JSON). The box is exactly eleven lines tall with an 8px top padding and an 8px recess band at the foot that is not scroll area, so at rest it shows whole lines, never half a field."
   scan-plate:
     backgroundColor: "{colors.enamel-plate}"
     textColor: "{colors.enamel-ink}"
     rounded: "{rounded.md}"
     padding: "0.75rem 1rem 1rem"
-    note: "card-plate holding QrScanner (camera key and paste field, unchanged) and a line naming what is expected. 2026-11-15 polish: on a scan step page the camera key is the page's primary key (filled, wide, 3rem, as the progress page primary); with the camera on, 'Stop the camera' is the outline sm key. Once text is pasted, 'Use the pasted text' is the filled key and the camera key drops to outline sm, so the page never has two filled keys. After a refused paste (2026-11-15 polish) the field is cleared and the camera key is the primary again."
+    note: "card-plate holding QrScanner (camera key and paste field, unchanged) and a line naming what is expected. 2026-11-15 polish: on a scan step page the camera key is the page's primary key (filled, wide, 3rem, as the progress page primary); with the camera on, 'Stop the camera' is the outline sm key. Once text is pasted, 'Use the pasted text' is the filled key and the camera key drops to outline sm, so the page never has two filled keys. After a refused paste (2026-11-15 polish) the field is cleared and the camera key is the primary again. A complete read (critique 3 minor, 2026-11-15) is the instant before the progress page: the camera is off, so the view and 'Stop the camera' are gone; the full meter and P-65's complete words 'The app read the code.' are all the plate shows. On the offline Sign tab, P-3 is the screen's heading (semibold 1.0625rem, outside any plate, takes focus), so the screen has one plate, the scan plate; no empty placard plate above it."
   tx-field-list:
     typography: "{typography.data}"
     textColor: "{colors.enamel-ink}"
@@ -238,9 +238,18 @@ QR frame. The QR's white plate keeps its square corners.
   heading, then a `dl` with Destination (full, groups of four), Amount and the
   full Transaction hash as a link in the data face (underline in `--scribe`,
   3px offset, the external-link icon at 60%, wrapping anywhere). A refusal or
-  a lock notice is an inline Alert whose first line carries its own lamp disc
-  (alert or caution) beside the words; no stamped label word. The P-61
-  confirm is a raised plate over the dimmed guide, Erase in the saturated
+  a lock notice is an inline Alert in the repo-root Alert anatomy (critique 3
+  minor, 2026-11-15; was a lamp disc beside red text with no lit legend): a
+  short lit legend in the tone's fill with its dot, the shipped Annunciator
+  state word ("Error" for a refusal, "Caution" for the P-58 lock notice,
+  `src/lib/notify.tsx`), then the body in the tone's text token. In a
+  refusal the approved heading (P-16, P-36, P-55) is the body's first line,
+  semibold, and the reason (P-17, P-55's second sentence) follows it; words
+  unchanged. It still sits under the scan plate with `role="alert"`. The P-61
+  confirm is a plate over the dimmed guide in the repo's dialog elevation
+  (critique 3 minor: the Swung-out module shadow `0 8px 28px -8px rgb(0 0 0 /
+  0.45)`, a scribe edge and the 4px dialog corner, was a 24px blur with an
+  edge-colour border), Erase in the saturated
   `destructive` fill (the confirm key inside a destructive dialog, repo-root
   Reservation Rule; 2026-11-15 polish, was `danger`; the existing gated pair
   "destructive fill label": light 5.27:1, dark 6.40:1) and `outline` Keep it.

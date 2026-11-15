@@ -506,7 +506,11 @@ never pushed below the fold:
     caution (`[ASSUMPTION]`, words are P-81 as shown).
 - **Moving between them.** The progress key opens the step page. A step that
   finishes on this phone (a code read, a transaction signed) returns to the
-  progress page, which then marks it Done. A page that shows a code does not
+  progress page, which then marks it Done. A camera read (critique 3 minor,
+  2026-11-15) first stops the camera and shows P-65's complete words "The app
+  read the code." on the scan plate (`role="status"`, announced) with no
+  camera view and no "Stop the camera"; then the progress page opens and
+  focus goes to its primary key. A page that shows a code does not
   finish by itself (no auto-advance): the user presses "Back to the steps"
   when the other phone has read it. A refusal stays on its step page with the
   scanner on.
@@ -819,7 +823,8 @@ Everything in the inherited floor applies. In addition:
 - The wallet tab bar reflows (tabs wrap as whole labels to more rows) instead
   of keeping a fixed column count, so it never widens the page at 320px and
   200% text.
-- At 320px and 200% text, each step wraps under its device tag; nothing is cut.
+- At 320px and 200% text, each step wraps under its device tag; nothing is cut. The device tag wraps at its space and, only when one word cannot fit, inside the word; its tracking tightens in a narrow guide and the Now-row tag's edge and padding stay inside its column (critique 3 minor, 2026-11-15).
+- A refusal (P-16/P-17, P-36, P-55) is the repo Alert: the lit legend "Error" (shipped state word), then the approved words as its body; `role="alert"`, under the scan plate. On the offline Sign tab, P-3 is the screen heading and takes focus.
 - Validity window (2026-11-15): plain text read in place, never a live
   region (a ledger closes about every 4 seconds). The bar is `aria-hidden`;
   P-81 and P-80 carry it. One announcement when the lamp turns caution.
@@ -1135,6 +1140,16 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
     user pasted, not scanned. The mocks keep the approved words (and clear
     the field, see "A refused paste"). Owner: keep, or words for the paste
     case?
+23. **P-33's second sentence on the Unsigned step page** (critique 3 minor,
+    2026-11-15). The Transmitter's Unsigned plate says "Then scan the signed
+    code from the offline wallet.", but the scanner is not on that page: it
+    opens from the progress page key "Scan the signed transaction" (after
+    "Back to the steps"). Putting a scan key on the step page would give the
+    step page a second way forward and break "one filled key per page" and
+    the return-to-progress rule, so the mocks keep the page as it is and the
+    words unchanged. Owner: keep P-33 as approved, drop its second sentence
+    on the round step page (the progress page carries the next step), or
+    other words?
 
 ## Notes For The Build (today's code that must change)
 

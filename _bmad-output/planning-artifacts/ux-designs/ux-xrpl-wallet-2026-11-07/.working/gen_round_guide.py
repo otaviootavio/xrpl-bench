@@ -319,9 +319,10 @@ def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_
     # The Kept transaction plate (offline step 5) sits right under the primary key area, above
     # the guide (critique 4 P2, 2026-11-15): after Validated its "I know the result" is the real
     # next act, so it and the in-flight transaction are above the fold at 390x844.
-    # Owner 2026-11-15: once the offline phone has signed (the Kept transaction plate shows), its
-    # own steps are over; the step list is omitted there, so the page is the kept transaction only.
-    return top + vw + kept + ('' if kept else guide(route, now)) + tail + tail_html
+    # Owner 2026-11-15 (correction): keep them separated. The progress page always shows every
+    # step and this phone's keys; step-specific content (the Kept transaction summary, the result
+    # keys, the P-61 confirm) lives only on the step pages, in focus mode.
+    return top + vw + guide(route, now) + tail + tail_html
 
 def stephead(route, n, dev, here=None):
     """Step header. On a step this phone takes (scan, sign, send; `here` is None or equals
@@ -815,7 +816,7 @@ rows_off = [
     row('<b>Step 4 (offline).</b> "Sign the transaction" opens the signing review as its step page: the well, the complete transaction, Sign and Do not sign. Signing returns to the progress page at step 5: "Show the signed transaction" is the filled key, the hand-over line names the Transmitter, and this phone\'s last step, "Record the result." (step 7), is the outline key with P-78. The Kept transaction plate (summary and the P-18 line, no keys) follows; the step list is omitted, because the keys already carry what is left for this phone.',
         fphone('Offline wallet: progress page', progress('R1', 4, 'off', 'Sign the transaction'), active='New transaction', **OFF),
         fphone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
-        fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed'], DRAFT['P-83'], kept=kept_plate()), active='New transaction', **OFF)),
+        fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed'], DRAFT['P-83']), active='New transaction', **OFF)),
     row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction, with the full Transaction hash under the code in eight groups of eight (Copy shows the approved P-24; the QR view shows none, as the spine places it: Open Question 21). The Transmitter, still at step 3 because it cannot know, already showed the data to sign, so its filled key is now "Scan the signed transaction" (P-78 under it) and "Show the data to sign" is the outline key under the hand-over line. The read marks steps 3 to 5 Done. Before this read the Transmitter has no signed transaction, so it shows no time limit: a LastLedgerSequence it has not read is not shown.',
         fphone('Offline wallet: step page', stephead('R1', 5, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2['R1']], 13, view='text', copied=True, signed=True, raw='signed-R1', route='R1') + back(), active='New transaction', **OFF),
         fphone('Transmitter wallet: progress page, after the data was shown', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED, shown=True), active='Transmit', **TX),
@@ -869,11 +870,11 @@ def scan_refused(route, n, dev, title, line, refusal_html, who, S, pasted=None):
 rows_off += [
     row('<b>How the round ends: step 7 on the offline phone.</b> The Transmitter sent: the outcome replaces the guide (a readout well with the Amount at readout scale and the lamp and its word in its corner, then Destination in full, DestinationTag, the full hash as the explorer link), and P-69 "Use the Offline wallet now." under it names the last step. The offline phone cannot read the outcome; it ends its side with its own last step (owner 2026-11-15). It showed the signed code and came back, so "Record the result." is its filled key with P-78; "Show the signed transaction" is the outline key under the hand-over line. The step 7 page opens on the Kept transaction (Amount, full Destination, DestinationTag, the full hash in the same eight groups as the Transmitter\'s outcome, so the user matches the two phones), the P-18 line and P-85, then three keys by consequence. "The transaction was sent" (filled) erases the Build at once and New transaction opens empty: no confirm, because after Validated the Sequence is used. Nothing is logged for this step; the signing stays in "Signed by this wallet". These keys replace P-18\'s three keys (owner approval needed).',
         fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
-        fphone('Offline wallet: progress page, after the signed code was shown', progress('R1', 5, 'off', DRAFT['P-77-signed'], DRAFT['P-83'], kept=kept_plate(), shown=True), **OFF),
+        fphone('Offline wallet: progress page, after the signed code was shown', progress('R1', 5, 'off', DRAFT['P-77-signed'], DRAFT['P-83'], shown=True), **OFF),
         fphone('Offline wallet: step page (step 7)', result_page('R1'), **OFF),
         phone('Offline wallet: after "The transaction was sent"', new_tx_empty(), tabs='offline', active='New transaction', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
     row('<b>Step 7, the other two keys.</b> "The transaction was not sent" ends the round too, but it asks first (P-61, as approved, with Amount, Destination and DestinationTag above the question): the signed transaction can still be valid until its LastLedgerSequence, so erasing it is a decision. Erase → New transaction opens empty. "Start the request again" (approved P-18 words, the same act as before) erases nothing: the same Build, a new request ID, back to step 2; when the Data to Sign comes back, the retry checks (P-19 to P-22) decide. It is the way on after Expired or Unknown.',
-        fphone('Offline wallet: "The transaction was not sent" → confirm', erase_confirm('R1'), **OFF),
+        fphone('Offline wallet: step 7, "The transaction was not sent" → confirm', stephead('R1', 7, 'off') + erase_confirm('R1'), **OFF),
         phone('Offline wallet: after Erase', new_tx_empty(), tabs='offline', active='New transaction', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'}),
         fphone('Offline wallet: after "Start the request again" (step 2)', progress('R1', 2, 'off', P37, P57_SCAN_DATA, (P10_KEY,)), **OFF)),
     row('<b>When something goes wrong.</b> A refusal stays on its step page with the scanner on and the guide on the current step (P-16 + P-17, role=alert). Scanning too early (the request again, before the offline phone signed) is a wrong kind (P-36, shipped kind names). Expired and Unknown are outcomes: they replace the guide, there is no Send and no resend key; P-69 under each names the offline phone, whose step 7 is how to go on: after Unknown, P-85 (check the hash first), then "Start the request again" (Flow 4, the retry checks decide); after Expired, "Start the request again" or "The transaction was not sent". A pasted transaction with no network is the P-74 row above.',
@@ -882,7 +883,7 @@ rows_off += [
         fphone('Transmitter wallet: outcome, expired', outcome_page('expired'), **TX),
         fphone('Transmitter wallet: outcome, unknown', outcome_page('unknown'), **TX)),
     row('<b>A lock during the round.</b> One minute before an auto-lock the offline phone says so (P-58). A lock erases the kept Build and the request ID; after the unlock New transaction opens empty and the round is gone (the Signed list stays). The Transmitter keeps the round in memory only, so after its own lock the Transmit scanner is idle. No new words.',
-        fphone('Offline wallet: progress page, before the lock', lock_notice() + progress('R1', 5, 'off', DRAFT['P-77-signed'], DRAFT['P-83'], kept=kept_plate(), shown=True), **OFF),
+        fphone('Offline wallet: progress page, before the lock', lock_notice() + progress('R1', 5, 'off', DRAFT['P-77-signed'], DRAFT['P-83'], shown=True), **OFF),
         phone('Offline wallet: after the unlock', new_tx_empty(), tabs='offline', active='New transaction', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'}),
         phone('Transmitter wallet: after the unlock', scan('a code', DRAFT['P-73-tx-idle']), tabs='tx', active='Transmit', **{k_: v for k_, v in TX.items() if k_ != 'tabs'})),
 ]

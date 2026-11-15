@@ -106,6 +106,15 @@ EXTRA_CSS = """
 .raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
 .copied{font-size:.75rem;color:var(--t-live);margin:0}
 .backrow{padding-top:4px}
+.backrow.apart{margin-top:8px;padding-top:16px;border-top:1px solid var(--scribe)}
+.backrow.apart .k{display:inline-flex;width:auto}
+.grp>span{display:inline-block;margin-inline-end:.45em}
+.grp>span:last-child{margin-inline-end:0}
+.checks{list-style:none;margin:0;padding:8px 10px;display:flex;flex-direction:column;gap:4px;background:var(--recess);border-radius:2px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14)}
+.checks li{overflow-wrap:anywhere}
+.netnote{margin:0;font-weight:600}
+.txpage{display:flex;flex-direction:column;gap:12px}
+.txpage .keys{margin-top:4px}
 .viewfinder{position:relative;aspect-ratio:4/3;background:#0b0d0c;border-radius:2px;display:grid;place-items:center;box-shadow:inset 0 2px 5px -1px rgb(0 0 0/.55)}
 .viewfinder span{width:58%;aspect-ratio:1;border:2px solid rgb(255 255 255/.75);border-radius:2px}
 .meter{height:6px;background:var(--recess);border-radius:1px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.2);overflow:hidden}
@@ -164,7 +173,9 @@ def stephead(route, n, dev):
     return (f'<div class="stephead"><p class="legend">{esc(head)}</p>'
             f'<p class="handover" tabindex="-1">{esc(DRAFT[route][n - 1])}</p></div>')
 
-def back():
+def back(apart=False):
+    if apart:
+        return f'<div class="backrow apart"><span class="k out ic">{ARROW}{esc(DRAFT["P-76"])}</span></div>'
     return f'<div class="backrow"><span class="k out wide ic">{ARROW}{esc(DRAFT["P-76"])}</span></div>'
 
 RAW = {
@@ -281,16 +292,51 @@ def drafts_table():
 NET = 'Mainnet'
 
 P13_OFF = 'Time limit: approximately 10 minutes'
-P51 = 'Valid until ledger 91204377'
+P51 = 'Valid until ledger {n}'
 P34_KEY = 'Do not sign'
 P38 = 'Make the unsigned transaction'
 CHECKING = 'Checking rPT1…AYe on Mainnet'
 well, = (ns['well'],)
 
+ACCOUNT = 'rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe'
+DEST = 'rVffW5eKRkmfGde2MSmMYHjkvsdpQFHmC'
+TXHASH = '3F9A7B21D04E58C6A1F30B9D72E4C8156A0D93B7E2F14C68D5A07B3E91F4C2E1'
+assert len(TXHASH) == 64 and re.fullmatch(r'[0-9A-F]{64}', TXHASH) and TXHASH.startswith('3F9A') and TXHASH.endswith('C2E1')
+LLS = {'R1': '91204377', 'R2': '91204245'}
+HEXBLOB = ('12000022800000002400001020201B056FA5D9614000000017D7840068400000000000000C7321ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A7440'
+           '8D3F1A6C2B9E04D7F5A3C81E6B0D92F47A5C3E18B6D0F29A4C7E3B51D8F06A2C9E4B7D13F5A08C6E2D9B47F1A3C5E80B6D2F49A7C1E3B5D08F62A4C0C078144B2D2C4A6F0E7B9C1D3E5F708192A3B4C583140A1F5C9E2B47D60E3A8F1C2B5D9E4A706F8E')
+assert re.fullmatch(r'[0-9A-F]+', HEXBLOB) and len(HEXBLOB) % 2 == 0
+RAW['hex'] = HEXBLOB
+
+def addr(a):
+    """Full classic address, never truncated, set in groups of four like the shipped
+    AddressDisplay. The groups are spans with no text between them, so a copy or a screen
+    reader gets the exact address."""
+    return '<span class="grp">' + ''.join(f'<span>{a[i:i+4]}</span>' for i in range(0, len(a), 4)) + '</span>'
+
 def review_page(route, n, timelimit, extra=''):
-    return (stephead(route, n, 'off') + well(NET, [timelimit, P51])
-            + plate('', fl([('Account', 'rPT1…AYe'), ('TransactionType', 'Payment'), ('Destination', 'rVff…HmC'), ('Amount', '25 XRP'), ('Fee', '0.000012 XRP'), ('Sequence', '4127')]) + extra
+    lls = LLS[route]
+    return (stephead(route, n, 'off') + well(NET, [timelimit, P51.format(n=lls)])
+            + plate('', fl([('Account', addr(ACCOUNT)), ('TransactionType', 'Payment', False), ('Destination', addr(DEST)),
+                            ('Amount', '25 XRP'), ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls)]) + extra
                     + keys(k('Sign'), k(P34_KEY, 'out'))) + back())
+
+def transmit_page(route, n, hexed=False):
+    """The Transmit step page (P-25 checks, then the complete decoded fields as on the Online
+    show-before-sending screen, then the orange Send alone). One helper for both routes and
+    the pasted-hex case so they cannot drift. 'Back to the steps' sits apart below a hairline."""
+    lls = LLS[route]
+    note = f'<p class="netnote">{esc(DRAFT["P-74-tx"].format(net=NET))}</p>' if hexed else ''
+    checks = ('<ul class="checks" aria-label="Checks">'
+              '<li>Signature: correct</li>'
+              f'<li>Account: <span class="data">{addr(ACCOUNT)}</span>, correct</li>'
+              f'<li>Network: {NET}</li>'
+              f'<li>Time limit: valid until ledger <span class="data">{lls}</span></li></ul>')
+    fields = fl([('TransactionType', 'Payment', False), ('Destination', addr(DEST)), ('Amount', '25 XRP'),
+                 ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls), ('Transaction hash', TXHASH)])
+    body = (f'<div class="ptitle"><h2 class="title">Signed transaction</h2>{stamps_net(NET)}</div>'
+            + note + checks + fields + keys(k('Send', 'commit')))
+    return stephead(route, n, 'tx') + f'<section class="plate txpage">{body}</section>' + back(apart=True)
 
 def outcome_page():
     return plate('', '<h2 class="title">Validated</h2><p style="margin:0">25 XRP · 3F9A…C2E1</p>')
@@ -347,10 +393,13 @@ rows_off = [
         fphone('Offline wallet: step page', stephead('R1', 5, 'tx') + handoff('Signed transaction', NET, [P12_1, P12_2], 13, view='text', copied=True, signed=True, raw='signed') + back(), active='New transaction', **OFF),
         fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (scan)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='Transmit', **TX)),
-    row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: checks, fields, the orange Send. The outcome replaces the guide.',
+    row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: the P-25 checks, every decoded field (full Destination in groups of four, the full hash), then the orange Send alone. "Back to the steps" sits apart under a hairline, so it is not a second key under Send. The outcome replaces the guide.',
         fphone('Transmitter wallet: progress page', progress('R1', 6, 'tx', 'Send the transaction'), active='Transmit', **TX),
-        fphone('Transmitter wallet: step page (Transmit)', stephead('R1', 6, 'tx') + plate('', '<h2 class="title">Signed transaction</h2>' + stamps_net(NET) + fl([('Signature', 'correct'), ('Account', 'rPT1…AYe, correct'), ('Amount', '25 XRP')]) + keys(k('Send', 'commit'))) + back(), active='Transmit', **TX),
+        fphone('Transmitter wallet: step page (Transmit)', transmit_page('R1', 6), active='Transmit', **TX),
         fphone('Transmitter wallet: outcome', outcome_page(), active='Transmit', **TX)),
+    row('<b>Step 5 → 6, pasted hex.</b> The Transmit paste field also takes a hex <code>tx_blob</code> from another XRPL tool. A blob names no network, so the Transmitter takes it as its own Network and says so (P-74) above the checks; "Network: Mainnet" in the check list is that same Network. The checks, fields and Send are the same as from a code.',
+        fphone('Transmitter wallet: step page (paste hex)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed'], pasted='hex') + back(), active='Transmit', **TX),
+        fphone('Transmitter wallet: step page (Transmit, from hex)', transmit_page('R1', 6, hexed=True), active='Transmit', **TX)),
 ]
 
 rows_tx = [
@@ -366,9 +415,10 @@ rows_tx = [
         fphone('Offline wallet: step page (signing review)', review_page('R2', 3, 'Time limit: 18 ledgers'), active='Sign', **OFF),
         fphone('Offline wallet: progress page', progress('R2', 4, 'off', DRAFT['P-77-signed']), active='Sign', **OFF),
         fphone('Offline wallet: step page', stephead('R2', 4, 'tx') + handoff('Signed transaction', NET, [P12_1, 'This transaction is valid until ledger 91204245. That is approximately 18 ledgers after 14:02.'], 15) + back(), active='Sign', **OFF)),
-    row('<b>Steps 4 and 5 (Transmitter).</b> The Transmitter, still at step 2, uses "Scan the signed transaction". The read marks steps 2 to 4 Done; "Send the transaction" opens the Transmit step page, then the outcome.',
+    row('<b>Steps 4 and 5 (Transmitter).</b> The Transmitter, still at step 2, uses "Scan the signed transaction". The read marks steps 2 to 4 Done; "Send the transaction" opens the Transmit step page (the P-25 checks, every decoded field, the orange Send alone), then the outcome.',
         fphone('Transmitter wallet: step page (scan)', stephead('R2', 4, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='New transaction', **TX),
         fphone('Transmitter wallet: progress page', progress('R2', 5, 'tx', 'Send the transaction'), active='New transaction', **TX),
+        fphone('Transmitter wallet: step page (Transmit)', transmit_page('R2', 5), active='New transaction', **TX),
         fphone('Transmitter wallet: outcome', outcome_page(), active='New transaction', **TX)),
 ]
 

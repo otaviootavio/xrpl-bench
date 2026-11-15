@@ -60,7 +60,7 @@ components:
     note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the wallet name (semibold 0.875rem) and the stamps (kind, Network label, Real funds on Mainnet), wrapping as one flex row; a scribe hairline under it. About a third of the shell's height."
   step-header:
     textColor: "{colors.enamel-ink}"
-    note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end."
+    note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
   handover-line:
     textColor: "{colors.enamel-ink}"
     typography: "{typography.body}"
@@ -193,6 +193,7 @@ QR frame. The QR's white plate keeps its square corners.
   live state. Below the well's hairline rule, as scale marks: the window (P-13)
   and the valid-until ledger (P-51). The values are in the data face.
 - **Round pages, layout pass 2026-11-15.** What to do now leads; the list is the map below it; round-level keys sit apart. The exit key keeps one slot on every screen. See `{components.round-chrome}`, `{components.round-guide}`, `{components.step-header}`.
+- **Money fields on round pages** (2026-11-15, critique P0). The signing review and the Transmit step page show every address in full, never truncated, in the data face and in groups of four as the shipped serial plate (`AddressDisplay`, repo-root DESIGN.md); the groups are spans with no text between them, so a copy is the exact address. The Transmit step page is one plate: title and Network row, P-74 for a pasted hex blob, the P-25 check lines in a recess (values in the data face), then the complete decoded field list as on the Online show-before-sending screen (TransactionType, Destination, Amount, Fee, Sequence, LastLedgerSequence, Transaction hash in full), then the commit "Send" alone in its row. "Back to the steps" sits apart (see `{components.step-header}`). Both storyboards show this page.
 - **Round guide** (`{components.round-guide}`, 2026-11-15). A plate above the
   hand-off plate listing every step of the round with its device tag. The
   current step sits in a recess with the word "Now"; done steps are muted with

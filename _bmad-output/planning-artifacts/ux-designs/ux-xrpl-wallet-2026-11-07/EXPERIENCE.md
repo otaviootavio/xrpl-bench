@@ -421,6 +421,20 @@ never pushed below the fold:
   makes the unsigned transaction, or after its Transmit scanner reads a
   request. The offline wallet as the second phone: after its Sign scanner
   reads an unsigned transaction. Before that, the normal tabbed screens show.
+- **Money pages show everything** (2026-11-15, critique P0). The signing
+  review lists Account, TransactionType, Destination, Amount, Fee, Sequence
+  and LastLedgerSequence; Account and Destination are full addresses, never
+  shortened. The Transmit step page shows, in this order: P-74 (pasted hex or
+  JSON without `xrplBench` only), the P-25 check lines with the full account,
+  then TransactionType, Destination (full), Amount, Fee, Sequence,
+  LastLedgerSequence and the full Transaction hash, then the orange **Send**
+  alone. After a pasted hex blob, "Network: {Network}" in P-25 is the
+  Wallet's own Network, the one P-74 names. "Back to the steps" is set apart
+  below the plate so it is not a second key under Send. Both flows show the
+  Transmit step page (the Transmitter-starts storyboard had skipped it). In
+  the mocks one LastLedgerSequence holds per flow on the review, the well
+  (P-51) and the Transmit page: 91204377 (offline starts), 91204245
+  (Transmitter starts). No new string.
 - **Moving between them.** The progress key opens the step page. A step that
   finishes on this phone (a code read, a transaction signed) returns to the
   progress page, which then marks it Done. A page that shows a code does not

@@ -276,9 +276,9 @@ Behavioural. The visual specs are in `DESIGN.md`.
 | **Kind radios** | Quiz step 1 | Native radio group, legend "Online wallet or offline wallet?". **No default**: neither is checked on arrival, so the consequences are read before a choice. Choosing one shows its text in place below the group. Switching resets that text's acknowledgements. Network locks after step 1, as today. |
 | **Consequence block** | Texts A–E | Plain lines are a list. Each WARNING is a caution Alert. Where acknowledgement is required, a checkbox (P-6) follows each warning Alert and the step's forward key is `aria-disabled` with P-7 in visible text until every box is ticked. Nothing is collapsed or behind a "more" key. |
 | **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row. *Changed 2026-11-15:* no scan count; the **Round guide** above the plate says which step this is and which device to use. Under the Network row, a **QR / Text switch** (P-70) and a **Copy** key (P-71) on both views (see §Round guide). Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance: the device cannot know the other side scanned it. |
-| **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts the text that the other plate's Copy gives, all frames in one press. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
+| **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts raw data, in every scan flow: the JSON that the other plate's Copy gives (see §Round guide, "Raw text"). A pasted transaction that names no network is taken as this Wallet's Network, with P-74 before Sign or Send. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
 | **Round guide** (2026-11-15, drafts) | Every hand-off screen of a round, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming its device. Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Above the plate, the hand-over line P-69 when the current step is on the other device. |
-| **QR / Text switch and Copy** (2026-11-15, drafts) | Every QR hand-off plate (request, Data to Sign, Unsigned, Signed) | A two-tab switch (P-70), QR code first and selected on arrival. Text shows exactly what the paste field of the other wallet accepts: one `ur:` line for a still code, one line for each frame of an animated code. Copy (P-71) copies that text on both views; P-71's line shows in `role="status"` and stays. On the Signed plate, Copy also shows P-24 (approved, reused) as a caution under it, and it stays (owner 2026-11-15). |
+| **QR / Text switch and Copy** (2026-11-15, drafts) | Every QR hand-off plate (request, Data to Sign, Unsigned, Signed) | A two-tab switch (P-70), QR code first and selected on arrival. Text shows the payload as **raw data, never the QR's `ur:` encoding** (owner 2026-11-15): the transaction JSON for an Unsigned or Signed Transaction, readable JSON for a request or a Data to Sign. It is what every paste field accepts. Copy (P-71) copies that text on both views; P-71's line shows in `role="status"` and stays. On the Signed plate, Copy also shows P-24 (approved, reused) as a caution under it, and it stays (owner 2026-11-15). |
 | **Transmit scanner** | Transmitter | One scanner. A Data-to-Sign Request opens the answer screen. A Signed Transaction opens the Transmit step. An Unsigned Transaction gets "Scan this with the offline wallet, not here." |
 | **Read-placeholder** | Offline New transaction forms | In the exact slot of the online reading: legend unchanged, value replaced by P-1 in body text. Never "0", "—", a skeleton, or a cached figure. |
 | **Signing review** | Offline, both routes, before the Signing Check | The fixed string "You are signing for {Network}" is the screen's heading (`h2`, one text node, set in the well) and takes focus on arrival. Then the field list of the **complete** transaction (Account, which is the Signs-for Account, then the signing key, type, Destination, tag, Amount, Fee, Sequence, LastLedgerSequence, flags in words), then warnings, then keys **Sign** (default) and **Do not sign** (P-34). For a master key off or a Change to an online wallet, the typed phrase sits above Sign. Sign starts the Wallet's Signing Check. |
@@ -413,10 +413,28 @@ answer. That is true and needs no new words.
 words). On a refusal (P-16/P-17, P-26, P-36, P-55) the guide stays on the
 current step; the refusal says what to do.
 
-**Raw text.** Text is the payload exactly as the paste field reads it. It is
-selectable, in the data face, in a recessed box that scrolls inside itself
-after about eleven lines. For an animated code there is one line per frame,
-and Copy copies all of them.
+**Raw text** (owner 2026-11-15). The Text view and every paste field use raw
+data, never the QR's `ur:` encoding. The QR keeps UR with fountain codes
+(OS-FR-24); only the text form changes.
+
+| Payload | Text view and paste form | Network in the text? |
+|---|---|---|
+| Request (Offline → Transmitter) | Readable JSON: the transaction fields, the request ID, the Build hash, the Account, the Network | Yes |
+| Data to Sign (Transmitter → Offline) | Readable JSON: Sequence, Fee, ledger index, key state, request ID, Build hash, the Network | Yes |
+| Unsigned Transaction (Transmitter-builds) | The transaction JSON, as XRPL tools write it | No |
+| Signed Transaction | The transaction JSON with `SigningPubKey` and `TxnSignature` | No |
+
+- The JSON is formatted (one field a line), selectable, in the data face, in a
+  recessed box that scrolls inside itself after about eleven lines. Copy copies
+  it all.
+- Pasted JSON passes the same checks as a scanned code (exact shape, Network,
+  Account, fee cap, refusals P-16/P-17, P-26, P-36). A wrong kind is P-36.
+- **No network in the text.** A pasted Unsigned or Signed Transaction does not
+  name a network (Mainnet, Testnet and Devnet blobs carry no `NetworkID`). The
+  receiving Wallet takes it as its own Network and says so in P-74, above the
+  field list, before Sign or Send. The commit key stays as today.
+- The Transmitter turns pasted Signed JSON into the blob it sends; the hash
+  shown is the hash of that blob.
 
 ### Proposed strings, 2026-11-15 (drafts, NOT approved; ASD-STE100)
 
@@ -431,7 +449,8 @@ them until the owner approves them.
 | P-69 | Hand-over line above the plate (takes focus on a new state) | "Use the {device} now." ({device} is a P-68 tag) |
 | P-70 | QR / Text switch | "QR code" · "Text" |
 | P-71 | Copy key, and its line after a copy | Key "Copy the text". Line: "The app copied the text." |
-| P-72 | Text view, under the text | "This is the text of the code. If you cannot scan the code, paste this text in the other wallet." |
+| P-72 | Text view, under the text | "This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet." |
+| P-74 | Above the field list, after a pasted transaction that names no network | Transmitter: "This transaction does not name a network. The app sends it on {Network}." · Offline: "This transaction does not name a network. The app signs it for {Network}." |
 | P-73 | Scan plate lines where none is approved | Transmit, before a scan: "Scan a code from the offline wallet." · Transmit, waiting for the signed code: "Scan the signed transaction from the offline wallet." · Offline Sign: "Scan the unsigned transaction from the Transmitter wallet." |
 
 **Approved words this change removes (owner approval needed to remove them):**
@@ -728,7 +747,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 | 7 | Was-online stamp + P-4; Text E on import | 1, 6 | key-create-kind-step, key-change-kind |
 | 8 | No Seed Method question for Offline; P-63 on a Passkey-Derived Seed Wallet's change key | 1 | key-create-kind-step, key-change-kind |
 | 24 | Animated QR on every QR plate; progress on every scan plate; P-64, P-65 | 3, 5 | key-route-transmitter-builds, key-round-guide |
-| 14, 17 (2026-11-15) | Round guide; QR / Text switch and Copy on every hand-off plate; P-66 to P-73 | 3, 5 | key-round-guide |
+| 14, 17 (2026-11-15) | Round guide; QR / Text switch and Copy on every hand-off plate; raw JSON in every paste field; P-66 to P-74 | 3, 5 | key-round-guide |
 | 9 | Transmit step, P-25/P-26, expiry | 3, 5 | both route mocks |
 | 10 | Before sending plate; show-before-sending screen; P-24 | 8 | key-transmit-show-before-sending |
 | 11 | Signed QR plate, no Send key, P-12 | 3 | key-route-offline-builds |
@@ -775,7 +794,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
    continuous scan, "Make the code larger", spoken status). A typed text form of a
    2 KB payload is not offered. Confirm.
 
-10. **Round guide drafts P-66 to P-73** (2026-11-15) need owner approval,
+10. **Round guide drafts P-66 to P-74** (2026-11-15) need owner approval,
     and the removal of "Scan n of 3" / "Scan n of 2" too.
 11. **Guide length on a phone** `[ASSUMPTION]`. Six steps take about a third
     of a 390px screen above the QR. The mock keeps every step visible, as
@@ -784,6 +803,15 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 12. **Copy across an air gap** `[NOTE FOR UX]`. A copy stays on the phone
     that made it. Copy is for reading and for shared-clipboard setups, not a
     new route across the gap (see Open Question 9).
+13. **Pasted Unsigned JSON has no ledger index** `[NOTE FOR UX]`. The QR
+    envelope carries the ledger index the Transmitter saw, which the offline
+    review uses for the window in time (P-13) and for P-15. Pasted JSON has
+    only `LastLedgerSequence`, so the review can say "valid until ledger {n}"
+    but not how long that is. Options: keep the duration out for pasted JSON,
+    or refuse pasted Unsigned JSON. Words for either are the owner's call.
+14. **Signed hex on paste** `[ASSUMPTION]`. The owner chose JSON for the
+    Signed text. Other XRPL tools usually give a hex `tx_blob`; accepting hex
+    too in the Transmit paste field would need no new words. Confirm.
 
 ## Notes For The Build (today's code that must change)
 

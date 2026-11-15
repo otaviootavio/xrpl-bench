@@ -45,7 +45,9 @@ DRAFT = {
     'P-70-text': 'Text',
     'P-71-key': 'Copy the text',
     'P-71-done': 'The app copied the text.',
-    'P-72': 'This is the text of the code. If you cannot scan the code, paste this text in the other wallet.',
+    'P-72': 'This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet.',
+    'P-74-tx': 'This transaction does not name a network. The app sends it on {net}.',
+    'P-74-off': 'This transaction does not name a network. The app signs it for {net}.',
     'P-73-tx-idle': 'Scan a code from the offline wallet.',
     'P-73-tx-signed': 'Scan the signed transaction from the offline wallet.',
     'P-73-off-unsigned': 'Scan the unsigned transaction from the Transmitter wallet.',
@@ -90,10 +92,54 @@ def handover(dev):
     name = DRAFT['P-68-' + dev]
     return f'<p class="handover" tabindex="-1">{esc(DRAFT["P-69"].format(device=name))}</p>'
 
-RAW_STILL = 'ur:bytes/hdeymejtswhhylkepmykhhtsytsnoyoyaxaedsuttydmmhhpktpmsrjtgwdpfnsboxgwlbaawzuefywkdplrsrjynbvygabwjldapfcsdwkbrkch'
-RAW_ANIM = '\n'.join(f'ur:bytes/{i}-4/lpad{"a" * (i % 3)}axcywenbpljkhdcahkadaemejtswhhylkepmykhhtsytsnoyoyaxaedsuttydmmhh' for i in range(1, 5))
+RAW = {
+ 'request': """{
+  "kind": "request",
+  "network": "mainnet",
+  "requestId": "5c1e9a40",
+  "buildHash": "9f2c…41ab",
+  "account": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+  "tx": {
+    "TransactionType": "Payment",
+    "Destination": "rVffW5eKRkmfGde2MSmMYHjkvsdpQFHmC",
+    "Amount": "25000000"
+  }
+}""",
+ 'data': """{
+  "kind": "data-to-sign",
+  "network": "mainnet",
+  "requestId": "5c1e9a40",
+  "buildHash": "9f2c…41ab",
+  "sequence": 4127,
+  "fee": "12",
+  "ledgerIndex": 91204227,
+  "regularKey": null,
+  "masterKey": "on"
+}""",
+ 'unsigned': """{
+  "TransactionType": "Payment",
+  "Account": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+  "Destination": "rVffW5eKRkmfGde2MSmMYHjkvsdpQFHmC",
+  "Amount": "25000000",
+  "Fee": "12",
+  "Sequence": 4127,
+  "LastLedgerSequence": 91204245,
+  "SigningPubKey": ""
+}""",
+ 'signed': """{
+  "TransactionType": "Payment",
+  "Account": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+  "Destination": "rVffW5eKRkmfGde2MSmMYHjkvsdpQFHmC",
+  "Amount": "25000000",
+  "Fee": "12",
+  "Sequence": 4127,
+  "LastLedgerSequence": 91204377,
+  "SigningPubKey": "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
+  "TxnSignature": "8D3F…0C07"
+}""",
+}
 
-def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, animated=False, extra=''):
+def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, animated=False, extra='', raw='request'):
     seg = (f'<div class="seg" role="tablist" aria-label="{esc(title)}">'
            f'<span role="tab" class="{"on" if view == "qr" else ""}" aria-selected="{str(view == "qr").lower()}">{esc(DRAFT["P-70-qr"])}</span>'
            f'<span role="tab" class="{"on" if view == "text" else ""}" aria-selected="{str(view == "text").lower()}">{esc(DRAFT["P-70-text"])}</span></div>')
@@ -102,7 +148,7 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
         if animated:
             face += keys(k('Pause', 'out sm'), k('Next frame', 'out sm'))
     else:
-        face = f'<pre class="raw" aria-label="Text of the code">{esc(RAW_ANIM if animated else RAW_STILL)}</pre><p class="cap2">{esc(DRAFT["P-72"])}</p>'
+        face = f'<pre class="raw" aria-label="Text of the code">{esc(RAW[raw])}</pre><p class="cap2">{esc(DRAFT["P-72"])}</p>'
     cp = keys(k(DRAFT['P-71-key'], 'out sm'))
     if copied:
         cp += f'<p class="copied" role="status">{esc(DRAFT["P-71-done"])}</p>'
@@ -111,10 +157,10 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
     ls = ''.join(f'<p class="cap2" style="color:var(--ink)">{esc(x)}</p>' for x in lines)
     return plate('', f'<h2 class="title">{esc(title)}</h2>{stamps_net(net)}{seg}{face}{cp}{ls}{extra}')
 
-def scan(title, line, pasted=False):
-    val = esc(RAW_STILL) if pasted else ''
+def scan(title, line, pasted=None):
+    val = esc(RAW[pasted]) if pasted else ''
     inner = (f'<span class="k out sm">Scan {esc(title)} with the camera</span>'
-             f'<div class="field"><span class="legend">Or paste the text of {esc(title)}</span><div class="in" style="font-family:Azeret Mono,monospace;font-size:.7rem;overflow-wrap:anywhere">{val}</div></div>'
+             f'<div class="field"><span class="legend">Or paste the text of {esc(title)}</span><div class="in" style="font-family:Azeret Mono,monospace;font-size:.7rem;overflow-wrap:anywhere;white-space:pre-wrap">{val}</div></div>'
              + (keys(k('Use the pasted text', 'sm')) if pasted else ''))
     return plate('', f'<h2 class="title">Scan {esc(title)}</h2><p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan">{inner}</div>')
 
@@ -139,25 +185,30 @@ rows = [
         phone('Transmitter wallet (daily phone)', scan('a code', DRAFT['P-73-tx-idle']), tabs='tx', active='Transmit', wallet='Carrier', kind='Transmitter')),
     row('<b>Route 1, step 3.</b> The Transmitter checked the request and shows the data to sign. Here the Text view is open: the same payload as text, and Copy. On the offline phone, the text is pasted in place of a scan.',
         phone('Transmitter wallet (daily phone)', guide('R1', 3) + handover('off')
-              + handoff('Data to sign', NET, [P57_DATA], 12, view='text'), tabs='tx', active='Transmit', wallet='Carrier', kind='Transmitter'),
-        phone('Offline wallet (old phone)', guide('R1', 3) + scan('the data to sign', P11, pasted=True), tabs='offline', active='New transaction', wallet='Savings', kind='Offline')),
+              + handoff('Data to sign', NET, [P57_DATA], 12, view='text', raw='data'), tabs='tx', active='Transmit', wallet='Carrier', kind='Transmitter'),
+        phone('Offline wallet (old phone)', guide('R1', 3) + scan('the data to sign', P11, pasted='data'), tabs='offline', active='New transaction', wallet='Savings', kind='Offline')),
     row('<b>Route 1, step 5.</b> Signed. Copy was pressed on the signed transaction: the app says it copied the text and shows the approved warning P-24, which stays on screen.',
         phone('Offline wallet (old phone)', guide('R1', 5) + handover('tx')
-              + handoff('Signed transaction', NET, [P12_1, P12_2], 13, view='text', copied=True, signed=True), tabs='offline', active='New transaction', wallet='Savings', kind='Offline'),
+              + handoff('Signed transaction', NET, [P12_1, P12_2], 13, view='text', copied=True, signed=True, raw='signed'), tabs='offline', active='New transaction', wallet='Savings', kind='Offline'),
         phone('Transmitter wallet (daily phone)', guide('R1', 5) + scan('the signed transaction', DRAFT['P-73-tx-signed']), tabs='tx', active='Transmit', wallet='Carrier', kind='Transmitter')),
     row('<b>Route 2, step 2.</b> The Transmitter made the unsigned transaction. It is large, so the code is animated; Pause and Next frame stay. The offline phone shows no guide until it scans, because it cannot know the route before.',
         phone('Transmitter wallet (daily phone)', guide('R2', 2) + handover('off')
               + handoff('Unsigned transaction', NET, [P33], 14, animated=True), tabs='tx', active='New transaction', wallet='Carrier', kind='Transmitter'),
         phone('Offline wallet (old phone)', plate('', f'<h2 class="title">{esc(P3)}</h2>') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), tabs='offline', active='Sign', wallet='Savings', kind='Offline')),
-    row('<b>Route 2, step 2, Text view of an animated code.</b> One line for each frame. Copy copies every line, and the paste field reads them in one press.',
-        phone('Transmitter wallet (daily phone)', guide('R2', 2) + handover('off')
-              + handoff('Unsigned transaction', NET, [P33], 14, view='text', animated=True), tabs='tx', active='New transaction', wallet='Carrier', kind='Transmitter'),
+    row('<b>Pasted raw transaction on Transmit.</b> The Signed JSON was pasted, not scanned. It names no network, so the Transmitter says it uses its own (P-74) above the field list, then Send as today. The Text view of the Unsigned plate shows the transaction JSON.',
+        phone('Transmitter wallet (daily phone)', guide('R1', 6)
+              + plate('', f'<h2 class="title">Signed transaction</h2>{stamps_net(NET)}'
+                      + alert('caution', 'Caution', esc(DRAFT['P-74-tx'].format(net=NET)))
+                      + fl([('TransactionType', 'Payment'), ('Account', 'rPT1…AYe'), ('Destination', 'rVff…HmC'), ('Amount', '25 XRP'), ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', '91204377')])
+                      + keys(k('Send', 'commit'))), tabs='tx', active='Transmit', wallet='Carrier', kind='Transmitter'),
+        phone('Transmitter wallet, Route 2 (daily phone)', guide('R2', 2) + handover('off')
+              + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned'), tabs='tx', active='New transaction', wallet='Carrier', kind='Transmitter'),
         f'<div class="dev">{drafts_table()}</div>'),
 ]
 
 intro = ('Owner feedback 2026-11-15 (PR #66 testing): the "Scan n of 3" caption is replaced by a step guide that names the device '
-         'for every step, and every hand-off plate gets a QR / Text switch and a Copy key. <b>Every string in the guide, the switch '
-         'and Copy is a DRAFT (P-66 to P-72) and is not approved.</b> Approved strings are copied unchanged. The spine '
+         'for every step, and every hand-off plate gets a QR / Text switch and a Copy key. Text and every paste field use raw JSON, never the QR encoding. <b>Every string in the guide, the switch '
+         'and Copy is a DRAFT (P-66 to P-74) and is not approved.</b> Approved strings are copied unchanged. The spine '
          '(../EXPERIENCE.md, "Round guide") wins on conflict.')
 doc = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
        f'<title>Round guide</title><style>{ns["CSS"]}{EXTRA_CSS}</style></head><body><h1 class="page">Round guide and raw text (drafts)</h1>'

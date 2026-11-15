@@ -49,7 +49,7 @@ components:
     textColor: "{colors.enamel-ink}"
     rounded: "{rounded.md}"
     padding: "0.75rem 1rem 1rem"
-    note: "card-plate holding: placard title, Network stamp row, the QR / Text switch, the white QR plate (QrCode, bg-white, unchanged) or the raw-text box, the Copy key, and the plate's lines. No scan count caption (2026-11-15: the round-guide replaces it)."
+    note: "card-plate holding: placard title, Network stamp row, the QR / Text switch, the white QR plate (QrCode, bg-white, unchanged) or the raw-text box, the Copy key, and the plate's lines. No scan count caption (2026-11-15: the round-guide replaces it). Size on a round step page (2026-11-15, critique 2 P2): the white QR plate fills the plate's content width, square (about 280px in a 340px phone, 214px at a 320px screen; was about 155px), with a one-module quiet zone inside the image (the shipped margin 1) and no extra padding; module edges crisp (crispEdges in the mock; the build draws the PNG at least that wide and shows it at 100% width, the imgStyle mechanism of P-59). Pause / Next frame and the P-64 caption stay under it, left-aligned with the plate. The mock's annotation filmstrip stays small (storyboard chrome, not a screen)."
   round-guide:
     backgroundColor: "{colors.enamel-plate}"
     textColor: "{colors.enamel-ink}"
@@ -164,7 +164,10 @@ Inherited ladder; no new spacing token.
   same order at 320px and on a desk.
 - **A QR plate puts the code first in its plate**, under the title and Network
   row, centred, drawn at `qrDrawSize()`. Explanatory lines go under the code,
-  never beside it, so the code stays large at 320px.
+  never beside it, so the code stays large at 320px. On a round step page
+  (2026-11-15) the code fills the plate's content width: `qrDrawSizeForVersion`
+  draws at least 220px and `max-w-full` only shrinks it, so the step page needs a
+  width-filling image style (as P-59's `imgStyle`), drawn at least that wide.
 - **Each Wallet type has its own screens** (EXPERIENCE.md, "Screens by
   type"). They share the function-selector primitive and the panel
   vocabulary, and nothing else: no type shows another type's screen with its

@@ -137,6 +137,8 @@ section.now{gap:16px}
 .k.out{background:transparent;box-shadow:0 1px 1px 0 rgb(0 0 0/.12)}
 .face{display:flex;flex-direction:column;gap:8px}
 .face .qr{align-self:center}
+.face .qr.fill{align-self:stretch;padding:0;background:#fff}
+.face .qr.fill svg{display:block;width:100%;height:auto;aspect-ratio:1}
 .raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
 .al.ws .lt{display:flex;align-items:flex-start;width:fit-content;max-width:100%;overflow-wrap:anywhere;font-size:.75rem;letter-spacing:.1em;line-height:1.35}
 .al.ws .lt::before{flex:none;margin-top:.4em}
@@ -343,7 +345,7 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
            f'<span role="tab" class="{"on" if view == "qr" else ""}" aria-selected="{str(view == "qr").lower()}">{esc(DRAFT["P-70-qr"])}</span>'
            f'<span role="tab" class="{"on" if view == "text" else ""}" aria-selected="{str(view == "text").lower()}">{esc(DRAFT["P-70-text"])}</span></div>')
     if view == 'qr':
-        face = qr(seed, f'QR code: {title.lower()} for {net}')
+        face = qr_fill(seed, f'QR code: {title.lower()} for {net}')
         if animated:
             face += keys(k('Continue' if paused else 'Pause', 'out sm'), k('Next frame', 'out sm'))
             face += f'<p class="cap2">{esc(P64_CAP)}</p>'
@@ -359,6 +361,22 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
     ls = ''.join(f'<p class="cap2" style="color:var(--ink)">{esc(x)}</p>' for x in lines)
     head = f'<div class="ptitle"><h2 class="title">{esc(title)}</h2>{stamps_net(net)}</div>'
     return plate('', f'{head}{tools}<div class="face">{face}{ls}</div>{copy}{st}{extra}')
+
+def qr_fill(seed, label, modules=37):
+    """The step page's code (critique 2 P2, 2026-11-15): the white plate fills the hand-off
+    plate's content width (about 280px in a 340px phone, 250px at 320px), square. The quiet zone
+    is one module inside the SVG (viewBox), as the shipped QrCode / PayloadQr draw it (margin 1),
+    so the plate has no padding of its own. crispEdges keeps the module edges sharp when the
+    width is not a whole number of pixels per module. 37 modules (version 5) stands for a dense
+    frame. The filmstrip and the viewfinder keep their small sizes (they never use this)."""
+    px = 5
+    s = modules * px
+    svg = qr(seed, label, modules=modules, px=px)
+    svg = svg.replace('<div class="qr">', '<div class="qr fill">').replace(
+        f'width="{s}" height="{s}" viewBox="0 0 {s} {s}"',
+        f'viewBox="{-px} {-px} {s + 2 * px} {s + 2 * px}" shape-rendering="crispEdges"')
+    assert 'class="qr fill"' in svg and 'crispEdges' in svg
+    return svg
 
 def warning_sentence(words):
     """An approved WARNING as the app shows it (WarningSentence.tsx): the first sentence is the

@@ -55,9 +55,9 @@ components:
     textColor: "{colors.enamel-ink}"
     rounded: "{rounded.md}"
     padding: "0.75rem 1rem 1rem"
-    note: "card-plate with an ol. Each step: number in {typography.data} muted, device word in {typography.legend} (0.6875rem, tracking 0.12em) in {colors.enamel-ink}, not muted: the device is the key fact of a step, so it departs from the muted Placard Legend on later rows; on the Now row it is a {components.kind-stamp}. Step words in body text, mark word (Done / Now) in {typography.legend}. No text in the guide is under 0.6875rem (11px). Done: {colors.enamel-ink-muted}. Now: {colors.enamel-recess} row with field-recess shadow, words semibold, mark as an ink-filled legend tag ({colors.enamel-ink} fill, {colors.enamel-chassis} legend; steel the same roles), because a key-coloured tag on the steel recess measured 1.16:1. Device tag on its own line above the words at every width. When the list is narrower than 14rem (320px at 200% text) the mark drops under the words instead of crushing them (container query). No new token; no colour carries meaning alone (the words Done / Now do)."
+    note: "card-plate with an ol. Each step: number in {typography.data} muted, device word in {typography.legend} (0.6875rem, tracking 0.12em) in {colors.enamel-ink}, not muted: the device is the key fact of a step, so it departs from the muted Placard Legend on later rows; on the Now row it is a {components.kind-stamp}. Step words in body text, mark word (Done / Now) in {typography.legend}. No text in the guide is under 0.6875rem (11px). Done: {colors.enamel-ink-muted}. Now: {colors.enamel-recess} row with field-recess shadow, words semibold, mark as an ink-filled legend tag ({colors.enamel-ink} fill, {colors.enamel-chassis} legend; steel the same roles), because a key-coloured tag on the steel recess measured 1.16:1. Device tag on its own line above the words at every width, except on Done rows (2026-11-15 polish): the device word stays on every step, but on a Done row it is muted, weight 500, and sits inline before the step words, wrapping under them when the row is narrow, so the done part of the list stays calm. When the list is narrower than 14rem (320px at 200% text) the mark drops under the words instead of crushing them (container query). No new token; no colour carries meaning alone (the words Done / Now do)."
   round-chrome:
-    note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the wallet name (semibold 0.875rem) and the stamps (kind, Network label, Real funds on Mainnet), wrapping as one flex row; a scribe hairline under it. About a third of the shell's height."
+    note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the wallet name (semibold 0.875rem) and the stamps (kind, Network label, Real funds on Mainnet), wrapping as one flex row; a scribe hairline under it. About a third of the shell's height. 2026-11-15 polish: in the identity line each stamp and the Network label is one unbreakable unit (no wrap inside 'Real funds'), tracking 0.08em, stamp padding 1px 5px, gaps 4px 6px, so name, kind, Network and Real funds fit on one row in a 390px phone (measured, both kinds); at 320px and 200% text they wrap a whole unit at a time and only the name may break."
   step-header:
     textColor: "{colors.enamel-ink}"
     note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. Device first (2026-11-15, critique P1-2): on a step the OTHER phone takes (this phone only shows a code), line 2 is P-69 'Use the {device} now.' as the handover line at 1.1875rem, and the step's words follow as line 3 in body text (0.9375rem, regular); on a step this phone takes (scan, sign, send) the step's words stay line 2. The bold line takes focus. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
@@ -80,7 +80,7 @@ components:
     textColor: "{colors.enamel-ink}"
     rounded: "{rounded.md}"
     padding: "0.75rem 1rem 1rem"
-    note: "card-plate holding QrScanner (camera key and paste field, unchanged) and a line naming what is expected."
+    note: "card-plate holding QrScanner (camera key and paste field, unchanged) and a line naming what is expected. 2026-11-15 polish: on a scan step page the camera key is the page's primary key (filled, wide, 3rem, as the progress page primary); with the camera on, 'Stop the camera' is the outline sm key. Once text is pasted, 'Use the pasted text' is the filled key and the camera key drops to outline sm, so the page never has two filled keys."
   tx-field-list:
     typography: "{typography.data}"
     textColor: "{colors.enamel-ink}"
@@ -217,8 +217,16 @@ QR frame. The QR's white plate keeps its square corners.
 - **QR hand-off plate** (`{components.qr-handoff-plate}`). Title (the payload's
   name), a row with the Network label and its stamp, the QR / Text switch
   (`{components.view-switch}`), the code or the raw text
-  (`{components.raw-text}`), an `outline` Copy key, then the lines. *Changed
-  2026-11-15:* no scan count caption. On the signed plate the lines are
+  (`{components.raw-text}`), the lines, then an `outline` Copy key. *Changed
+  2026-11-15:* no scan count caption. *Polish 2026-11-15:* the switch stays
+  above the code (it changes what the face shows, and keeps one place in both
+  views), and Copy moves under the code and its lines, with P-71's status and,
+  on the signed plate, P-24 under it, so the QR comes right after the switch.
+  P-24 shows as the app shows an approved WARNING (`WarningSentence`): the
+  first sentence is the lit caution legend, the rest the body, so the word
+  WARNING appears once (no extra "Warning" label). In the round mocks a key
+  and a field-list term may break inside a word only when it cannot fit
+  (320px, 200% text: "LastLedgerSequence", "Cancel this transaction"). On the signed plate the lines are
   the not-sent and valid-until lines (OS-FR-11). An animated code (OS-FR-24)
   keeps the same white plate and size. Below it are an `outline` Pause key and
   a Next frame key, and the P-64 caption. Nothing else moves on the screen.

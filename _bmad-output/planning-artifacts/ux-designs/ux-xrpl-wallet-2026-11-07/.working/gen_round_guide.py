@@ -87,8 +87,10 @@ EXTRA_CSS = """
 .k.ic{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .hdr{padding-bottom:10px}
 .hdr .k{flex:none}
-.ident{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
-.ident .wname{margin-right:2px}
+.ident{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0}
+.ident .wname{margin-right:2px;font-weight:600;font-size:.875rem;overflow-wrap:anywhere}
+.ident .stamp,.ident .netlabel{white-space:nowrap;letter-spacing:.08em}
+.ident .stamp{padding:1px 5px}
 .phone{gap:16px}
 .now{display:flex;flex-direction:column;gap:10px}
 .stack{display:flex;flex-direction:column;gap:8px;align-items:stretch}
@@ -108,7 +110,8 @@ EXTRA_CSS = """
 .guide li .mk{font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .guide li.done{padding-top:3px;padding-bottom:3px}
 .guide li.done .lb{color:var(--muted);font-size:.8125rem}
-.guide li.done .dv{display:none}
+.guide li.done .body{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}
+.guide li.done .dv{color:var(--muted);font-weight:500}
 .guide li.now{background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);padding-top:8px;padding-bottom:8px;margin:2px 0}
 .guide li.now .lb{font-weight:600}
 .guide li.now .dv{color:var(--ink);align-self:flex-start;max-width:100%;border:1px solid var(--edge);border-radius:1px;padding:1px 5px;line-height:1.3}
@@ -121,6 +124,8 @@ EXTRA_CSS = """
 section.now{gap:16px}
 .then{display:flex;flex-direction:column;gap:10px}
 .ptitle{display:flex;flex-direction:column;gap:6px}
+.tabs.flow{display:flex;flex-wrap:wrap}
+.tabs.flow span{flex:1 1 auto;min-width:0}
 .tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .tools .k.sm{padding:4px 10px}
 .seg{display:inline-grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;border:1px solid var(--edge);border-radius:2px;background:var(--chassis);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14)}
@@ -130,6 +135,11 @@ section.now{gap:16px}
 .face{display:flex;flex-direction:column;gap:8px}
 .face .qr{align-self:center}
 .raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
+.al.ws .lt{display:flex;align-items:flex-start;width:fit-content;max-width:100%;overflow-wrap:anywhere;font-size:.75rem;letter-spacing:.1em;line-height:1.35}
+.al.ws .lt::before{flex:none;margin-top:.4em}
+.copyrow{display:flex}
+.phone .k{max-width:100%;overflow-wrap:anywhere}
+.phone .fl dt{overflow-wrap:anywhere}
 .copied{font-size:.75rem;color:var(--t-live);margin:0}
 .backrow{padding-top:4px}
 .backrow.apart{margin-top:8px;padding-top:16px;border-top:1px solid var(--scribe)}
@@ -312,19 +322,29 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
             face += f'<p class="cap2">{esc(P64_CAP)}</p>'
     else:
         face = f'<pre class="raw" aria-label="Text of the code">{esc(RAW[raw])}</pre><p class="cap2">{esc(DRAFT["P-72"])}</p>'
-    tools = f'<div class="tools">{seg}<span class="k out sm">{esc(DRAFT["P-71-key"])}</span></div>'
+    tools = f'<div class="tools">{seg}</div>'
+    copy = f'<div class="copyrow"><span class="k out sm">{esc(DRAFT["P-71-key"])}</span></div>'
     st = ''
     if copied:
         st += f'<p class="copied" role="status">{esc(DRAFT["P-71-done"])}</p>'
         if signed:
-            st += alert('caution', 'Warning', esc(P24[route]))
+            st += warning_sentence(P24[route])
     ls = ''.join(f'<p class="cap2" style="color:var(--ink)">{esc(x)}</p>' for x in lines)
     head = f'<div class="ptitle"><h2 class="title">{esc(title)}</h2>{stamps_net(net)}</div>'
-    return plate('', f'{head}{tools}{st}<div class="face">{face}{ls}</div>{extra}')
+    return plate('', f'{head}{tools}<div class="face">{face}{ls}</div>{copy}{st}{extra}')
+
+def warning_sentence(words):
+    """An approved WARNING as the app shows it (WarningSentence.tsx): the first sentence is the
+    lit legend, the rest is the body, words unchanged. So WARNING appears once."""
+    i = words.find('. ') + 1
+    title, body = (words[:i], words[i + 1:]) if i > 0 else (words, '')
+    b = f'<p>{esc(body)}</p>' if body else ''
+    return f'<div class="al caution ws"><span class="lt">{esc(title)}</span>{b}</div>'
 
 def scan(title, line, pasted=None):
     val = esc(RAW[pasted]) if pasted else ''
-    inner = (f'<span class="k out sm">Scan {esc(title)} with the camera</span>'
+    cam = 'k out sm' if pasted else 'k wide primary'
+    inner = (f'<span class="{cam}">Scan {esc(title)} with the camera</span>'
              f'<div class="field"><span class="legend">Or paste the text of {esc(title)}</span><div class="in" style="font-family:Azeret Mono,monospace;font-size:.75rem;overflow-wrap:anywhere;white-space:pre-wrap">{val}</div></div>'
              + (keys(k('Use the pasted text', 'sm')) if pasted else ''))
     return plate('', f'<h2 class="title">Scan {esc(title)}</h2><p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan">{inner}</div>')
@@ -500,8 +520,7 @@ def shell(who, body, exit_label, wallet, kind, net, tabs=None, active=None):
     tb = ''
     if tabs:
         t = TABS[tabs]
-        cols = 3 if len(t) >= 5 else len(t)
-        tb = f'<div class="tabs" style="grid-template-columns:repeat({cols},1fr)">' + ''.join(
+        tb = '<div class="tabs flow">' + ''.join(
             f'<span class="{"on" if x == active else ""}">{x}</span>' for x in t) + '</div>'
     return f'<div class="dev"><span class="who">{esc(who)}</span><div class="phone">{hdr}{ident}{tb}{body}</div></div>'
 

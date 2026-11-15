@@ -703,6 +703,12 @@ Everything in the inherited floor applies. In addition:
 - The QR / Text switch is a two-tab `tablist`; arrow keys move between the
   tabs. The text box is focusable and scrolls by keyboard.
 - P-71's line and P-24 after Copy are `role="status"`; focus stays on Copy.
+- Polish 2026-11-15: in reading order the switch comes before the code and
+  Copy after the code and its lines, so the status lines and P-24 follow the
+  key that caused them. A scan step page has one primary key, the camera key.
+- The wallet tab bar reflows (tabs wrap as whole labels to more rows) instead
+  of keeping a fixed column count, so it never widens the page at 320px and
+  200% text.
 - At 320px and 200% text, each step wraps under its device tag; nothing is cut.
 
 ### Animated QR (WCAG 2.2.2, 2.3.1)
@@ -978,6 +984,22 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
     about 1 minute) needs words that are not approved ("1 minute", and a
     rule for windows under one minute). The mocks keep "18 ledgers" until the
     owner decides.
+16. **P-12 in the Text view** (polish 2026-11-15). On the signed plate, P-12
+    says "To send it, scan this code with the Transmitter wallet." In the
+    Text view no code is visible. The words are approved, so the mocks keep
+    them. Owner: keep, or give the Text view its own line?
+17. **"Data to sign needed" and "Data to sign"** (polish 2026-11-15). The
+    request plate's title and the next code's name differ by one word, which
+    can read as the same thing. Owner: keep, or rename one?
+18. **Step words repeated on the scan page** (polish 2026-11-15). The scan
+    step page can say the step up to four times: the header ("Scan the signed
+    transaction."), the plate title, the plate line (P-73) and the camera key.
+    Owner: drop the plate title or the line on a step page?
+19. **Draft P-73 and approved P-42** (polish 2026-11-15). The draft idle line
+    "Scan a code from the offline wallet." is almost the first sentence of
+    P-42 ("Scan a code from your offline wallet. The code can be a request
+    for data to sign or a signed transaction."). Owner: use P-42 on the
+    Transmit tab and drop P-73-tx-idle, or keep the shorter draft?
 
 ## Notes For The Build (today's code that must change)
 

@@ -2,7 +2,7 @@
 name: XRPL Bench — Offline Signing (delta)
 description: Visual delta for Wallet kinds, the Transmitter Wallet, the two QR routes, the Transmit step and the key warnings. Inherits the repo-root DESIGN.md (The Bench Panel) and the 2026-10-19 chooser delta in full; adds no colour, face or radius token.
 status: final
-updated: 2026-11-07
+updated: 2026-11-15
 inherits:
   - DESIGN.md (repo root)
   - _bmad-output/planning-artifacts/ux-designs/ux-xrpl-wallet-2026-10-19/DESIGN.md
@@ -49,7 +49,27 @@ components:
     textColor: "{colors.enamel-ink}"
     rounded: "{rounded.md}"
     padding: "0.75rem 1rem 1rem"
-    note: "card-plate holding: placard title, Network stamp row, the white QR plate (QrCode, bg-white, unchanged), the scan count caption, and the plate's lines."
+    note: "card-plate holding: placard title, Network stamp row, the QR / Text switch, the white QR plate (QrCode, bg-white, unchanged) or the raw-text box, the Copy key, and the plate's lines. No scan count caption (2026-11-15: the round-guide replaces it)."
+  round-guide:
+    backgroundColor: "{colors.enamel-plate}"
+    textColor: "{colors.enamel-ink}"
+    rounded: "{rounded.md}"
+    padding: "0.75rem 1rem 1rem"
+    note: "card-plate with an ol. Each step: number in {typography.data} muted, device tag as {components.kind-stamp} (smaller legend), step words in body text, mark word in {typography.legend}. Done: {colors.enamel-ink-muted}. Now: {colors.enamel-recess} row with field-recess shadow, words semibold, mark as a key-coloured legend tag ({colors.enamel-key} / {colors.enamel-key-legend}). Device tag on its own line above the words at every width. No new token; no colour carries meaning alone (the words Done / Now do)."
+  handover-line:
+    textColor: "{colors.enamel-ink}"
+    typography: "{typography.body}"
+    note: "One sentence (P-69) between the guide and the plate, semibold, 1rem. Not a readout and not a lamp: Barbell Rule kept."
+  view-switch:
+    rounded: "{rounded.sm}"
+    note: "Two-tab segmented switch (the in-repo Tabs, two items), control-edge border. Selected: {colors.enamel-key} / {colors.enamel-key-legend}; other: plate / ink. Legend type. Sits under the Network row, left-aligned."
+  raw-text:
+    backgroundColor: "{colors.enamel-recess}"
+    textColor: "{colors.enamel-ink}"
+    typography: "{typography.data}"
+    rounded: "{rounded.sm}"
+    padding: "0.5rem 0.625rem"
+    note: "Recessed pre box with field-recess shadow, wraps anywhere, selectable, scrolls inside itself after about eleven lines. One line per frame for an animated code."
   scan-plate:
     backgroundColor: "{colors.enamel-plate}"
     textColor: "{colors.enamel-ink}"
@@ -167,9 +187,17 @@ QR frame. The QR's white plate keeps its square corners.
   well, legend "Network" top left, no lamp: the offline device cannot know a
   live state. Below the well's hairline rule, as scale marks: the window (P-13)
   and the valid-until ledger (P-51). The values are in the data face.
+- **Round guide** (`{components.round-guide}`, 2026-11-15). A plate above the
+  hand-off plate listing every step of the round with its device tag. The
+  current step sits in a recess with the word "Now"; done steps are muted with
+  "Done". It is read-only, so it looks like a list, not like keys. The
+  hand-over line (`{components.handover-line}`) follows it when the step is on
+  the other device. → `mockups/key-round-guide.html`.
 - **QR hand-off plate** (`{components.qr-handoff-plate}`). Title (the payload's
-  name), a row with the Network label and its stamp, the code, the scan count
-  caption ("Scan 1 of 3"), then the lines. On the signed plate the lines are
+  name), a row with the Network label and its stamp, the QR / Text switch
+  (`{components.view-switch}`), the code or the raw text
+  (`{components.raw-text}`), an `outline` Copy key, then the lines. *Changed
+  2026-11-15:* no scan count caption. On the signed plate the lines are
   the not-sent and valid-until lines (OS-FR-11). An animated code (OS-FR-24)
   keeps the same white plate and size. Below it are an `outline` Pause key and
   a Next frame key, and the P-64 caption. Nothing else moves on the screen.

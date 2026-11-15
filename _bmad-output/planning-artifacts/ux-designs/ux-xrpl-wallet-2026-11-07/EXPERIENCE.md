@@ -1,7 +1,7 @@
 ---
 name: XRPL Bench — Offline Signing, Experience Spine
 status: final
-updated: 2026-11-07
+updated: 2026-11-15
 sources:
   - _bmad-output/specs/spec-offline-signing/SPEC.md               # the contract; CAP-n
   - _bmad-output/specs/spec-offline-signing/consequence-texts.md  # approved words, verbatim
@@ -275,8 +275,10 @@ Behavioural. The visual specs are in `DESIGN.md`.
 |---|---|---|
 | **Kind radios** | Quiz step 1 | Native radio group, legend "Online wallet or offline wallet?". **No default**: neither is checked on arrival, so the consequences are read before a choice. Choosing one shows its text in place below the group. Switching resets that text's acknowledgements. Network locks after step 1, as today. |
 | **Consequence block** | Texts A–E | Plain lines are a list. Each WARNING is a caution Alert. Where acknowledgement is required, a checkbox (P-6) follows each warning Alert and the step's forward key is `aria-disabled` with P-7 in visible text until every box is ticked. Nothing is collapsed or behind a "more" key. |
-| **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row, and shows the scan count ("Scan 1 of 3"). Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance: the device cannot know the other side scanned it. |
-| **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
+| **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row. *Changed 2026-11-15:* no scan count; the **Round guide** above the plate says which step this is and which device to use. Under the Network row, a **QR / Text switch** (P-70) and a **Copy** key (P-71) on both views (see §Round guide). Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance: the device cannot know the other side scanned it. |
+| **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts the text that the other plate's Copy gives, all frames in one press. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
+| **Round guide** (2026-11-15, drafts) | Every hand-off screen of a round, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming its device. Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Above the plate, the hand-over line P-69 when the current step is on the other device. |
+| **QR / Text switch and Copy** (2026-11-15, drafts) | Every QR hand-off plate (request, Data to Sign, Unsigned, Signed) | A two-tab switch (P-70), QR code first and selected on arrival. Text shows exactly what the paste field of the other wallet accepts: one `ur:` line for a still code, one line for each frame of an animated code. Copy (P-71) copies that text on both views; P-71's line shows in `role="status"` and stays. On the Signed plate, Copy also shows P-24 (approved, reused) as a caution under it, and it stays (owner 2026-11-15). |
 | **Transmit scanner** | Transmitter | One scanner. A Data-to-Sign Request opens the answer screen. A Signed Transaction opens the Transmit step. An Unsigned Transaction gets "Scan this with the offline wallet, not here." |
 | **Read-placeholder** | Offline New transaction forms | In the exact slot of the online reading: legend unchanged, value replaced by P-1 in body text. Never "0", "—", a skeleton, or a cached figure. |
 | **Signing review** | Offline, both routes, before the Signing Check | The fixed string "You are signing for {Network}" is the screen's heading (`h2`, one text node, set in the well) and takes focus on arrival. Then the field list of the **complete** transaction (Account, which is the Signs-for Account, then the signing key, type, Destination, tag, Amount, Fee, Sequence, LastLedgerSequence, flags in words), then warnings, then keys **Sign** (default) and **Do not sign** (P-34). For a master key off or a Change to an online wallet, the typed phrase sits above Sign. Sign starts the Wallet's Signing Check. |
@@ -298,10 +300,10 @@ Behavioural. The visual specs are in `DESIGN.md`.
 |---|---|---|
 | Building | New transaction: the type, then its form with read-placeholders | Review |
 | Reviewed | Online-style review plate, any Same Build notice (P-19), key "Show the request" `[ASSUMPTION P-37]` | Show the request |
-| **Request shown** | Request QR plate ("Data to sign needed", Scan 1 of 3, P-9, P-10) and the Data-to-Sign scan plate under it (Scan 2 of 3, P-11). The Build fields are read-only. | Data to Sign scanned; Change the transaction (back to Building with a new request ID) |
+| **Request shown** | Round guide at step 2 with P-69 (Transmitter), request QR plate ("Data to sign needed", P-9, P-10) and the Data-to-Sign scan plate under it (P-11). The Build fields are read-only. | Data to Sign scanned; Change the transaction (back to Building with a new request ID) |
 | Data refused | Refusal Alert (P-16/P-17) under the scan plate. The request QR stays. | Another scan |
 | **Signing review** | Signing-network well, complete field list, P-13, P-14 when tripped, W1–W5 when they apply | Sign → Signing Check; Do not sign → Request shown |
-| **Signed** | Signed QR plate (Scan 3 of 3, P-12) and the Kept transaction plate (P-18). No Send key anywhere. | I know the result / Cancel → Building (empty); Start the request again → Request shown |
+| **Signed** | Round guide at step 5 with P-69 (Transmitter), signed QR plate (P-12) and the Kept transaction plate (P-18). No Send key anywhere. | I know the result / Cancel → Building (empty); Start the request again → Request shown |
 | Locked at any point | The kept Build and request ID are erased. On the next unlock the tab opens empty. The signed list stays. | — |
 
 ### Retry (OS-FR-16)
@@ -331,7 +333,7 @@ is accepted.
 | Read failed | P-28. No QR. "Read again" |
 | A check refuses | The online Send words for that check (destination, tag required, reserve, spendable, trust line, frozen line, fee cap). No QR |
 | Key change | Key state plate: Regular Key, Master key (On / Off / P-29), Signer list. W5 if a Regular Key is set; W4 with "Test the Regular Key" if the request turns the master key off. Then the QR |
-| Answered | Check results as a list (each "passed" in words), then Data to Sign QR plate (Scan 2 of 3), Network row |
+| Answered | Check results as a list (each "passed" in words), then the Round guide at step 3 with P-69 (Offline), then the Data to Sign QR plate, Network row |
 | Wrong Network, or Synced to another address | P-55. No QR |
 
 ### Transmitter-builds round (OS-UJ-2), both devices
@@ -341,11 +343,11 @@ is accepted.
 | State | Synced Transmitter | Offline Wallet |
 |---|---|---|
 | Building | New transaction: the type, then its online form with live reads. Review key P-38 | Sign screen (P-3), scanner ready |
-| Unsigned shown | Unsigned QR plate (Scan 1 of 2, P-33) and the signed-QR scanner below it (Scan 2 of 2) | Scans. A wrong kind gets P-36 |
+| Unsigned shown | Round guide at step 2 with P-69 (Offline), Unsigned QR plate (P-33) and the signed-QR scanner below it | Scans. A wrong kind gets P-36 |
 | Refused on the offline side | Still waiting | P-16/P-17 under the scanner, nothing signed, scanner ready |
 | Signing review | Waiting | As the Offline-builds review, plus P-13 in ledgers, P-15 when longer than usual, P-53 under risky rows, W1/W3 where they apply |
 | Do not sign | Waiting; the user goes back on this device by hand | P-34, back to the Sign screen |
-| Signed | Scans → Transmit step (checks, fields, Send) | Signed QR (Scan 2 of 2). The signing joins "Signed by this wallet", and Same Build detection applies on later Builds of this Wallet. No kept Build: the Build is the Transmitter's |
+| Signed | Scans → Transmit step (checks, fields, Send) | Round guide at step 4 with P-69 (Transmitter), signed QR. The signing joins "Signed by this wallet", and Same Build detection applies on later Builds of this Wallet. No kept Build: the Build is the Transmitter's |
 | Window passed | "Expired. Nothing was sent." The Unsigned plate offers to make it again with new values | — |
 | Transmitter locked, or Sync removed, mid-round | The Unsigned Transaction is dropped. A signed QR scanned later still enters the Transmit step; with no Sync and no answered request, the expected Account is confirmed on screen (P-27) | — |
 | Offline locked mid-round | — | Nothing is kept. The Unsigned QR can be scanned again after unlock |
@@ -373,16 +375,91 @@ Outcomes: validated, claimed, failed and unknown, worded as today. Expired is
 P-26 under its heading line. A possibly-applied transaction is never offered a
 resend key.
 
+## Round guide (owner feedback 2026-11-15, drafts)
+
+→ `mockups/key-round-guide.html` (the spine wins on conflict)
+
+Testing PR #66, the owner found that "Scan 1 of 3" did not say what to do or
+on which phone, and there was no way to copy or read the raw transaction. Four
+decisions (memlog, 2026-11-15): a step guide that names the device on every
+step; a QR / Text switch and Copy on every hand-off plate; the same on the
+Signed plate with P-24; drafts first, approval after.
+
+**Order on a hand-off screen:** Round guide plate → hand-over line (P-69,
+only when the current step is on the other device) → the QR hand-off plate
+(title, Network row, switch, QR or Text, Copy, its approved lines, its keys)
+→ the scan plate for the answer, when this device waits for one.
+
+| Route | Step | Device | Words (P-68, draft) | Shown on |
+|---|---|---|---|---|
+| Offline-builds | 1 | Offline | "Make the transaction." | Review, Request shown |
+| | 2 | Transmitter | "Scan the request." | Request shown (offline) |
+| | 3 | Offline | "Scan the data to sign." | Answered (Transmitter), Request shown after the answer (offline) |
+| | 4 | Offline | "Sign the transaction." | Signing review |
+| | 5 | Transmitter | "Scan the signed transaction." | Signed (offline), Transmit scanner after step 3 (Transmitter) |
+| | 6 | Transmitter | "Send the transaction." | Transmit step |
+| Transmitter-builds | 1 | Transmitter | "Make the transaction." | Review |
+| | 2 | Offline | "Scan the unsigned transaction." | Unsigned shown (Transmitter) |
+| | 3 | Offline | "Sign the transaction." | Signing review |
+| | 4 | Transmitter | "Scan the signed transaction." | Signed (offline), Unsigned shown after signing (Transmitter) |
+| | 5 | Transmitter | "Send the transaction." | Transmit step |
+
+A device does not know when the other device scanned its code, so the guide
+moves on a device only when that device acts (it scans, signs or sends). The
+showing device keeps "Now" on the other device's step until it scans the
+answer. That is true and needs no new words.
+
+**Outcomes.** After Send, the outcome replaces the guide (today's outcome
+words). On a refusal (P-16/P-17, P-26, P-36, P-55) the guide stays on the
+current step; the refusal says what to do.
+
+**Raw text.** Text is the payload exactly as the paste field reads it. It is
+selectable, in the data face, in a recessed box that scrolls inside itself
+after about eleven lines. For an animated code there is one line per frame,
+and Copy copies all of them.
+
+### Proposed strings, 2026-11-15 (drafts, NOT approved; ASD-STE100)
+
+Not covered by the 2026-11-08 approval of P-1 to P-65. A build must not ship
+them until the owner approves them.
+
+| Id | Surface, position | Draft |
+|---|---|---|
+| P-66 | Round guide plate title | "Steps" |
+| P-67 | Round guide marks (visible words, never colour alone) | "Done" · "Now". Screen readers also hear "Step {n} of {total}." before each step |
+| P-68 | Round guide device tags and step words | Tags: "Offline wallet" · "Transmitter wallet". Steps: the table above |
+| P-69 | Hand-over line above the plate (takes focus on a new state) | "Use the {device} now." ({device} is a P-68 tag) |
+| P-70 | QR / Text switch | "QR code" · "Text" |
+| P-71 | Copy key, and its line after a copy | Key "Copy the text". Line: "The app copied the text." |
+| P-72 | Text view, under the text | "This is the text of the code. If you cannot scan the code, paste this text in the other wallet." |
+| P-73 | Scan plate lines where none is approved | Transmit, before a scan: "Scan a code from the offline wallet." · Transmit, waiting for the signed code: "Scan the signed transaction from the offline wallet." · Offline Sign: "Scan the unsigned transaction from the Transmitter wallet." |
+
+**Approved words this change removes (owner approval needed to remove them):**
+"Scan 1 of 3", "Scan 2 of 3", "Scan 3 of 3" (approved 2026-11-10) and the
+Transmitter-builds "Scan 1 of 2" / "Scan 2 of 2". **Approved words reused in a
+new place:** P-24 under Copy on the Signed plate (see issue #68 on reuse). No
+approved string is reworded.
+
 ## Interaction Primitives
 
 - **Scan, don't type.** Every hand-off between devices is a scan. The paste
-  field is the fallback where there is no camera, never the main path.
+  field is the fallback where there is no camera, never the main path. The
+  Text view and Copy (2026-11-15) serve that fallback and let the user read
+  the payload. Across a true air gap a copy stays on the phone that made it,
+  so Copy on the offline phone helps only when both wallets are on devices
+  that share a clipboard (for example two windows on one computer, for a test).
   OS-SM-1: three scans and no field typed twice.
-- **Scan count.** The Offline-builds route counts 1 to 3: the request (offline
-  shows, Transmitter scans), the Data to Sign (Transmitter shows, offline
-  scans) and the signed QR (offline shows, Transmitter scans). The
-  Transmitter-builds route counts 1 to 2. Both devices show the same number
-  for the same code.
+- **Round guide** (*replaces "Scan count", owner 2026-11-15*). The
+  Offline-builds route has 6 steps and the Transmitter-builds route 5 (P-68
+  lists). Both devices show the same list with the same step marked, so the
+  user can look from one phone to the other and see the same place. A device
+  that cannot know the round yet (the Transmitter's Transmit tab before it
+  scans a request; the Offline Sign tab before it scans an Unsigned
+  Transaction) shows no guide.
+- **Flexible, not strict.** The guide never blocks: camera or paste, QR or
+  Text, and the existing restart keys (P-10, "Start the request again", Do not
+  sign) stay where they are. The guide follows the round's state; it has no
+  keys of its own.
 - **No auto-advance on a shown QR.** A device that shows a code waits for the
   user, who presses nothing and moves to the other device. The next step on
   the showing device starts when it scans the answer.
@@ -437,6 +514,18 @@ Everything in the inherited floor applies. In addition:
 | P-34 / P-24 decline line / P-24 after Copy | `role="status"` | Unchanged |
 | Retry case (a) | — | Its caution's heading |
 | Kind radio changed after ticks | `role="status"`: P-60 | Unchanged |
+
+### Round guide and raw text (2026-11-15)
+
+- The guide is an ordered list (`ol`) with the current step marked
+  `aria-current="step"`. "Done" and "Now" are visible words, and each step
+  carries "Step {n} of {total}." for screen readers.
+- The hand-over line (P-69) takes focus when a new state shows it, in place of
+  the plate title in §Announcements, so the first thing heard names the device.
+- The QR / Text switch is a two-tab `tablist`; arrow keys move between the
+  tabs. The text box is focusable and scrolls by keyboard.
+- P-71's line and P-24 after Copy are `role="status"`; focus stays on Copy.
+- At 320px and 200% text, each step wraps under its device tag; nothing is cut.
 
 ### Animated QR (WCAG 2.2.2, 2.3.1)
 
@@ -516,10 +605,10 @@ Left is the offline phone, right is the daily phone. See
 | # | Offline Wallet (old phone) | Transmitter Wallet (daily phone) |
 |---|---|---|
 | 1 | New transaction → Payment: destination, tag, amount. Spendable, destination check and fee show P-1. **Review** | — |
-| 2 | Review → "Show the request": QR plate "Data to sign needed", Mainnet, Scan 1 of 3 | Transmit → scanner |
-| 3 | Waits; the scan plate for Data to Sign is ready below (Scan 2 of 3) | Scans. "Checking r… on Mainnet". The destination exists, the tag is given, and reserve, spendable and fee cap pass, each shown in words. Data to Sign QR, Scan 2 of 3 |
+| 2 | Review → "Show the request": QR plate "Data to sign needed", Mainnet; guide step 2, "Use the Transmitter wallet now." | Transmit → scanner |
+| 3 | Waits; the scan plate for Data to Sign is ready below | Scans. "Checking r… on Mainnet". The destination exists, the tag is given, and reserve, spendable and fee cap pass, each shown in words. Guide step 3, "Use the Offline wallet now.", Data to Sign QR |
 | 4 | Scans. Checks pass. **Signing review**: well "You are signing for **Mainnet**", the complete transaction, "Time limit: approximately 10 minutes" | Waits on Transmit |
-| 5 | **Sign** → Signing Check → signed QR, Scan 3 of 3, P-12; Kept transaction plate below | Scans the signed QR (Scan 3 of 3) → checks (P-25), the fields, and the orange **Send** |
+| 5 | **Sign** → Signing Check → signed QR, guide step 5, P-12; Kept transaction plate below | Scans the signed QR (guide step 5) → checks (P-25), the fields, and the orange **Send** |
 | 6 | — | Send → **Climax: "Validated"** with amount and hash |
 | 7 | He presses "I know the result". The Build is cleared. | — |
 
@@ -555,13 +644,13 @@ See `mockups/key-route-transmitter-builds.html`.
    reads. Its final
    review key is **Make the unsigned transaction** `[ASSUMPTION P-38]` (default
    key, not commit).
-2. Unsigned QR plate, Scan 1 of 2, P-33. The signed-QR scanner is below.
+2. Unsigned QR plate with the guide at step 2, "Use the Offline wallet now.", P-33. The signed-QR scanner is below.
 3. Old phone → Sign ("Sign a transaction from your Transmitter", P-3) →
    scans.
 4. Signing review: the well shows **Mainnet**, every field and flag in words,
    and "Time limit: 18 ledgers". Risky rows carry their caution (for example
    `SendMax` as "At most … can leave your account").
-5. Sign → signed QR, Scan 2 of 2. The daily phone scans it → Transmit step
+5. Sign → signed QR, guide step 4. The daily phone scans it → Transmit step
    checks → **Send** → **Climax: "Validated"**.
 
 Edge: the Unsigned Transaction is for Testnet → "The app did not sign the
@@ -638,7 +727,8 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 | 6 | Text D screen, irreversible confirm, P-35 | 6 | key-change-kind |
 | 7 | Was-online stamp + P-4; Text E on import | 1, 6 | key-create-kind-step, key-change-kind |
 | 8 | No Seed Method question for Offline; P-63 on a Passkey-Derived Seed Wallet's change key | 1 | key-create-kind-step, key-change-kind |
-| 24 | Animated QR on every QR plate; progress on every scan plate; P-64, P-65 | 3, 5 | key-route-transmitter-builds |
+| 24 | Animated QR on every QR plate; progress on every scan plate; P-64, P-65 | 3, 5 | key-route-transmitter-builds, key-round-guide |
+| 14, 17 (2026-11-15) | Round guide; QR / Text switch and Copy on every hand-off plate; P-66 to P-73 | 3, 5 | key-round-guide |
 | 9 | Transmit step, P-25/P-26, expiry | 3, 5 | both route mocks |
 | 10 | Before sending plate; show-before-sending screen; P-24 | 8 | key-transmit-show-before-sending |
 | 11 | Signed QR plate, no Send key, P-12 | 3 | key-route-offline-builds |
@@ -684,6 +774,16 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
    states it as a known limit and makes the camera path as easy as it can (a
    continuous scan, "Make the code larger", spoken status). A typed text form of a
    2 KB payload is not offered. Confirm.
+
+10. **Round guide drafts P-66 to P-73** (2026-11-15) need owner approval,
+    and the removal of "Scan n of 3" / "Scan n of 2" too.
+11. **Guide length on a phone** `[ASSUMPTION]`. Six steps take about a third
+    of a 390px screen above the QR. The mock keeps every step visible, as
+    chosen. If the QR falls below the fold too often, a later option is to
+    show the done steps as one line ("Done: 1 to 3") — new words, owner's call.
+12. **Copy across an air gap** `[NOTE FOR UX]`. A copy stays on the phone
+    that made it. Copy is for reading and for shared-clipboard setups, not a
+    new route across the gap (see Open Question 9).
 
 ## Notes For The Build (today's code that must change)
 

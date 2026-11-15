@@ -503,6 +503,43 @@ answer. That is true and needs no new words.
 words). On a refusal (P-16/P-17, P-26, P-36, P-55) the guide stays on the
 current step; the refusal says what to do.
 
+**How a round ends, and when something goes wrong** (2026-11-15, critique
+P1-4; mocks: the last rows of each flow page). No new words.
+
+- **The outcome page** (Validated, Unknown, Expired). It replaces the guide:
+  no guide, no "Back to the steps". The heading is the lamp plus its shipped
+  word (`TxStatusBadge`: "Validated", live; "Result not read", caution, then
+  the shipped "Outcome unknown. …" line) and takes focus. Expired's heading is
+  the fixed "Expired. Nothing was sent." with a caution lamp. Then
+  Destination (full, groups of four), Amount, and the **full** Transaction
+  hash as the explorer link (`txExplorerUrl`; the shipped `TxLink` shortens
+  it, the round outcome does not, because it is how the user checks the
+  ledger). Expired shows no hash link: nothing is on the ledger (as
+  `TransmitStep`). The one key forward is the bar's shipped "Back to Wallet";
+  it is not repeated at the bottom (no second key with the same name). No
+  resend key on any outcome.
+- **The offline phone, the offline wallet starts.** It cannot know the
+  outcome, so it stays at step 5 with the Kept transaction plate (P-18, keys
+  in P-18 order) under the guide; every step-5 frame shows it. "I know the
+  result" and "Cancel this transaction" ask first (P-61, `danger` Erase,
+  `outline` Keep it); Erase ends the round and New transaction opens empty.
+  "Start the request again" erases nothing. After Expired or Unknown it is
+  the way on (Flow 4).
+- **The offline phone, the Transmitter starts.** No kept Build. It stays at
+  step 4; the signing is in "Signed by this wallet" (Sequence, hash, valid
+  until ledger, signed at).
+- **Failures on a step page.** A refusal sits under the scan plate with the
+  camera still on, `role="alert"`, an alert lamp beside P-16 and the P-17
+  reason under it. Scanning too early (the request read again on the
+  Transmitter's signed-transaction step) is P-36 with the shipped kind names
+  (`PAYLOAD_NAMES`: "This code is a data-to-sign request. This screen needs a
+  signed transaction."). The Unsigned pasted on the Transmitter is P-36's
+  Transmit line. A lock: P-58 one minute before (offline starts only, it
+  names the kept transaction); after the unlock the round is gone (New
+  transaction empty; on the Transmitter-starts offline phone the Sign scanner
+  is ready again; the Transmitter's Transmit scanner is idle). No network in
+  a pasted transaction: the P-74 row.
+
 **Every code in three views** (mocks, 2026-11-15). Each flow page ends with
 "The codes in every view": for every code that crosses, its step page as one
 QR code, as Text, and as an animated QR code (Pause / Next frame, P-64

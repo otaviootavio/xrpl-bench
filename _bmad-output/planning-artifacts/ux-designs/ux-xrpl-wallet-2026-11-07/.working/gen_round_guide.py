@@ -147,6 +147,24 @@ section.now{gap:16px}
 .film figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border:1px dashed var(--scribe);border-radius:2px}
 .film figure.cur{border-style:solid;border-color:var(--edge)}
 .film figcaption{font-size:.6875rem;color:var(--muted);font-family:"Azeret Mono",ui-monospace,monospace}
+.lamp.caution{color:var(--t-caution)}.lamp.caution::before{background:var(--caution);box-shadow:0 0 0 1px color-mix(in oklab,var(--ink) 22%,transparent),0 0 6px 0 var(--caution)}
+.outhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;font-size:inherit}
+.outhead .lamp{font-size:.8125rem}
+.lampline{display:grid;grid-template-columns:8px 1fr;column-gap:8px;align-items:baseline;margin:0;font-size:.875rem;line-height:1.375;font-weight:600;overflow-wrap:anywhere}
+h2.lampline{font-size:.9375rem}
+.lampline::before{content:"";width:8px;height:8px;border-radius:9999px;transform:translateY(-1px);background:var(--lc);box-shadow:0 0 0 1px color-mix(in oklab,var(--ink) 22%,transparent),0 0 6px 0 var(--lc)}
+.lampline.alert{--lc:var(--alert)}.lampline.caution{--lc:var(--caution)}
+.al.refusal,.al.notice{display:flex;flex-direction:column;gap:4px}
+.al.refusal .lampline{color:var(--t-alert)}
+.al.notice .lampline{color:var(--t-caution);font-weight:400}
+.al .keys{margin-top:6px}
+a.txlink{color:var(--ink);text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px;overflow-wrap:anywhere;word-break:break-all}
+a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:.6}
+.outbody{display:flex;flex-direction:column;gap:10px}
+.outbody .line{margin:0}
+.confirm{border-color:var(--edge);box-shadow:0 8px 24px -8px rgb(0 0 0/.45)}
+.confirm .q{margin:0;font-weight:600}
+.dim{opacity:.45;pointer-events:none}
 ::selection{background:var(--key);color:var(--key-legend)}
 """
 
@@ -175,7 +193,7 @@ P37 = 'Show the request'
 P57_SCAN_DATA = 'Scan the data to sign'
 P57_SCAN_SIGNED = 'Scan the signed transaction'
 
-def progress(route, now, dev_here, key_text, next_key=None, extra_keys=()):
+def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_html=''):
     """The progress page reads top to bottom as the order of operations (critique P1-2,
     2026-11-15): this phone's primary key first (it opens the step page that shows the code,
     or this phone's own step), then the hand-over line when the step is on the other phone,
@@ -195,7 +213,7 @@ def progress(route, now, dev_here, key_text, next_key=None, extra_keys=()):
     tail = ''
     if extra_keys:
         tail = '<div class="roundkeys">' + ''.join(f'<span class="k out sm">{esc(x)}</span>' for x in extra_keys) + '</div>'
-    return top + guide(route, now) + tail
+    return top + guide(route, now) + tail + tail_html
 
 def stephead(route, n, dev, here=None):
     """Step header. On a step this phone takes (scan, sign, send; `here` is None or equals
@@ -388,8 +406,75 @@ def transmit_page(route, n, hexed=False):
             + note + checks + fields + keys(k('Send', 'commit')))
     return stephead(route, n, 'tx') + f'<section class="plate txpage">{body}</section>' + back(apart=True)
 
-def outcome_page():
-    return plate('', f'<h2 class="title">Validated</h2><p style="margin:0">25 XRP · {TXHASH[:4]}…{TXHASH[-4:]}</p>')
+# ---------- shipped outcome and lock words (copied from src; never reworded) ----------
+VALIDATED = 'Validated'                      # TxStatusBadge, tesSUCCESS, live lamp
+RESULT_NOT_READ = 'Result not read'          # TxStatusBadge, 'unknown', caution lamp
+UNKNOWN_OUTCOME = ('Outcome unknown. The transaction reached a validated ledger, but its result could not be read. '
+                   'Check it by its hash before trying again.')  # result-codes.ts UNKNOWN_OUTCOME_WORDS
+EXPIRED = 'Expired. Nothing was sent.'       # fixed string, transmit-words.ts EXPIRED_NOTHING_SENT
+P16 = 'The app did not sign the transaction.'
+P17_REQUEST = 'This data is for a different request.'
+P17_NETWORK = 'This transaction is for {a}. This wallet is for {b}.'
+P36 = 'This code is a {a}. This screen needs a {b}.'   # filled with offline-round.ts PAYLOAD_NAMES
+P36_UNSIGNED = 'Scan this code with the offline wallet. Do not scan it here.'
+PAYLOAD = {'r': 'data-to-sign request', 'd': 'data to sign', 's': 'signed transaction', 'u': 'unsigned transaction'}
+P18_TITLE = 'Kept transaction'
+P18_LINE = 'This device keeps the transaction until you record the result. A lock erases the transaction.'
+P18_KEYS = ('I know the result', 'Start the request again', 'Cancel this transaction')  # P-18 order
+P61_T = 'Erase the kept transaction? The signed transaction is valid until ledger {n}.'
+P58 = 'This wallet locks in 1 minute. A lock erases the kept transaction.'
+P58_KEY = 'Keep it unlocked'
+P49 = 'The app does not keep signed transactions. This list has no secret.'
+EXPLORER_TX = 'https://livenet.xrpl.org/transactions/'   # networks.ts txExplorerUrl, Mainnet
+EXT = ('<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+       'stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>')
+
+def txlink(h):
+    """The full hash as the explorer link (TxLink's affordance: data face, external-link icon),
+    never shortened on an outcome: it is the one thing the user checks the ledger with."""
+    return f'<a class="txlink data" href="{EXPLORER_TX}{h}" target="_blank" rel="noreferrer noopener">{h}{EXT}</a>'
+
+def outcome_page(status='validated'):
+    """The outcome replaces the guide (no guide, no 'Back to the steps'). The heading is the
+    lamp plus its shipped word and takes focus. Destination in full, Amount, and the full hash
+    as the explorer link. Expired names no hash link: nothing is on the ledger (as TransmitStep).
+    The one key forward is the bar's shipped 'Back to Wallet'; it is not repeated at the bottom."""
+    if status == 'expired':
+        head = f'<h2 class="lampline caution" tabindex="-1">{esc(EXPIRED)}</h2>'
+        rows = [('Destination', addr(DEST)), ('Amount', '25 XRP')]
+        line = ''
+    else:
+        tone, word = ('', VALIDATED) if status == 'validated' else ('caution', RESULT_NOT_READ)
+        head = f'<h2 class="outhead" tabindex="-1"><span class="lamp {tone}">{esc(word)}</span></h2>'
+        rows = [('Destination', addr(DEST)), ('Amount', '25 XRP'), ('Transaction hash', txlink(TXHASH))]
+        line = f'<p class="line">{esc(UNKNOWN_OUTCOME)}</p>' if status == 'unknown' else ''
+    return f'<section class="plate outbody">{head}{line}{fl(rows)}</section>'
+
+def refusal(heading, reason=None):
+    """A refusal on a scan step page: role=alert, an alert lamp beside the heading line, the
+    reason under it. It sits under the scan plate; the scanner stays on; focus stays on it."""
+    r = f'<p>{esc(reason)}</p>' if reason else ''
+    return f'<div class="al alert refusal" role="alert"><p class="lampline alert">{esc(heading)}</p>{r}</div>'
+
+def kept_plate():
+    return plate(P18_TITLE, f'<p style="margin:0">{esc(P18_LINE)}</p>' + keys(*(k(x, 'out') for x in P18_KEYS)))
+
+def erase_confirm(route):
+    return (f'<section class="plate confirm" role="alertdialog" aria-labelledby="q-{route}">'
+            f'<p class="q" id="q-{route}">{esc(P61_T.format(n=LLS[route]))}</p>'
+            + keys(k('Erase', 'danger'), k('Keep it', 'out')) + '</section>')
+
+def lock_notice():
+    return (f'<div class="al caution notice" role="status"><p class="lampline caution">{esc(P58)}</p>'
+            + keys(k(P58_KEY, 'out sm')) + '</div>')
+
+def signed_list(route):
+    rec = fl([('Sequence', '4127'), ('Transaction hash', TXHASH), ('Valid until ledger', LLS[route]), ('Signed at', TIME, False)])
+    return plate('Signed by this wallet', f'<div class="rec">{rec}</div><p class="cap2">{esc(P49)}</p>')
+
+def new_tx_empty():
+    types = ''.join(f'<span class="k out sm">{t}</span>' for t in ('Payment', 'Trust line', 'Regular Key', 'Master key'))
+    return plate('New transaction', f'<div class="keys" role="radiogroup" aria-label="Type">{types}</div>')
 
 OFF = dict(tabs='offline', wallet='Savings', kind='Offline')
 TX = dict(tabs='tx', wallet='Carrier', kind='Transmitter')
@@ -438,7 +523,7 @@ rows_off = [
     row('<b>Step 4 (offline).</b> "Sign the transaction" opens the signing review as its step page: the well, the complete transaction, Sign and Do not sign. Signing returns to the progress page at step 5.',
         fphone('Offline wallet: progress page', progress('R1', 4, 'off', 'Sign the transaction'), active='New transaction', **OFF),
         fphone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
-        fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed']), active='New transaction', **OFF)),
+        fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), active='New transaction', **OFF)),
     row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction (Copy shows the approved P-24). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done.',
         fphone('Offline wallet: step page', stephead('R1', 5, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2['R1']], 13, view='text', copied=True, signed=True, raw='signed-R1', route='R1') + back(), active='New transaction', **OFF),
         fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
@@ -470,6 +555,41 @@ rows_tx = [
         fphone('Transmitter wallet: progress page', progress('R2', 5, 'tx', 'Send the transaction'), active='New transaction', **TX),
         fphone('Transmitter wallet: step page (Transmit)', transmit_page('R2', 5), active='New transaction', **TX),
         fphone('Transmitter wallet: outcome', outcome_page(), active='New transaction', **TX)),
+]
+
+# ---------- how the round ends, and when something goes wrong (critique P1-4, 2026-11-15) ----------
+def scan_refused(route, n, dev, title, line, refusal_html, who, S, pasted=None):
+    body = scan(title, line, pasted=pasted) if pasted else scan_live(title, line)
+    return fphone(who, stephead(route, n, dev) + body + refusal_html + back(), **S)
+
+rows_off += [
+    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide (the lamp and its word, Destination in full, Amount, the full hash as the explorer link; the bar\'s "Back to Wallet" is the one key forward). The offline phone cannot know this: it stays at step 5 with the Kept transaction plate (P-18) under the guide. "I know the result" (or "Cancel this transaction") asks first (P-61); Erase ends the round and New transaction opens empty. "Start the request again" erases nothing: it shows the request again with a new request ID.',
+        fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
+        fphone('Offline wallet: progress page, after the signed code', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), **OFF),
+        fphone('Offline wallet: I know the result → confirm', f'<div class="dim" aria-hidden="true">{guide("R1", 5)}</div>' + erase_confirm('R1'), **OFF),
+        phone('Offline wallet: after Erase', new_tx_empty(), tabs='offline', active='New transaction', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
+    row('<b>When something goes wrong.</b> A refusal stays on its step page with the scanner on and the guide on the current step (P-16 + P-17, role=alert). Scanning too early (the request again, before the offline phone signed) is a wrong kind (P-36, shipped kind names). Expired and Unknown are outcomes: they replace the guide, there is no Send and no resend key; the offline phone\'s Kept transaction (above) is how to go on ("Start the request again", Flow 4). A pasted transaction with no network is the P-74 row above.',
+        scan_refused('R1', 3, 'off', 'the data to sign', P11, refusal(P16, P17_REQUEST), 'Offline wallet: step page, data refused', OFF),
+        scan_refused('R1', 5, 'tx', 'the signed transaction', DRAFT['P-73-tx-signed'], refusal(P36.format(a=PAYLOAD['r'], b=PAYLOAD['s'])), 'Transmitter wallet: step page, scanned too early', TX),
+        fphone('Transmitter wallet: outcome, expired', outcome_page('expired'), **TX),
+        fphone('Transmitter wallet: outcome, unknown', outcome_page('unknown'), **TX)),
+    row('<b>A lock during the round.</b> One minute before an auto-lock the offline phone says so (P-58). A lock erases the kept Build and the request ID; after the unlock New transaction opens empty and the round is gone (the Signed list stays). The Transmitter keeps the round in memory only, so after its own lock the Transmit scanner is idle. No new words.',
+        fphone('Offline wallet: progress page, before the lock', lock_notice() + progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), **OFF),
+        phone('Offline wallet: after the unlock', new_tx_empty(), tabs='offline', active='New transaction', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'}),
+        phone('Transmitter wallet: after the unlock', scan('a code', DRAFT['P-73-tx-idle']), tabs='tx', active='Transmit', **{k_: v for k_, v in TX.items() if k_ != 'tabs'})),
+]
+
+rows_tx += [
+    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide. The offline phone has no kept Build on this flow (the Build is the Transmitter\'s): it stays at step 4, and the signing joins "Signed by this wallet" (Sequence, hash, valid until ledger, signed at; no secret). A later Build of the same transaction is found there (P-19).',
+        fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
+        fphone('Offline wallet: progress page, after the signed code', progress('R2', 4, 'off', DRAFT['P-77-signed']), **OFF),
+        phone('Offline wallet: Signed', signed_list('R2'), tabs='offline', active='Signed', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
+    row('<b>When something goes wrong.</b> The offline phone refuses an unsigned transaction for another network (P-16 + P-17); the scanner stays on. The Unsigned text pasted on the Transmitter\'s own scan step is the approved P-36 Transmit line. Expired and Unknown replace the guide, with no Send and no resend key. A lock on the offline phone keeps nothing: after the unlock the Sign scanner is ready and the Unsigned code can be scanned again. A pasted transaction with no network: see the P-74 row on the offline-starts page.',
+        scan_refused('R2', 2, 'off', 'the unsigned transaction', DRAFT['P-73-off-unsigned'], refusal(P16, P17_NETWORK.format(a='Testnet', b='Mainnet')), 'Offline wallet: step page, refused', OFF),
+        scan_refused('R2', 4, 'tx', 'the signed transaction', DRAFT['P-73-tx-signed'], refusal(P36_UNSIGNED), 'Transmitter wallet: step page, Unsigned pasted', TX, pasted='unsigned'),
+        fphone('Transmitter wallet: outcome, expired', outcome_page('expired'), **TX),
+        fphone('Transmitter wallet: outcome, unknown', outcome_page('unknown'), **TX),
+        phone('Offline wallet: after a lock and unlock', plate('', f'<h2 class="title">{esc(P3)}</h2>') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), tabs='offline', active='Sign', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
 ]
 
 def code_row(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line, raw, lines, seed, who_show, who_scan, kind_show):

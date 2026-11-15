@@ -204,6 +204,15 @@ QR frame. The QR's white plate keeps its square corners.
   round's progress page; each step has its own page with the step header
   (`{components.step-header}`), the plate, and an `outline` "Back to the steps"
   key. → `mockups/key-round-guide.html`.
+- **Round outcome and failures** (2026-11-15, critique P1-4). The outcome is
+  one plate: the shipped lamp-plus-word legend (Lamp-Plus-Word rule) as the
+  heading, then a `dl` with Destination (full, groups of four), Amount and the
+  full Transaction hash as a link in the data face (underline in `--scribe`,
+  3px offset, the external-link icon at 60%, wrapping anywhere). A refusal or
+  a lock notice is an inline Alert whose first line carries its own lamp disc
+  (alert or caution) beside the words; no stamped label word. The P-61
+  confirm is a raised plate over the dimmed guide, `danger` Erase and
+  `outline` Keep it. No new token.
 - **QR hand-off plate** (`{components.qr-handoff-plate}`). Title (the payload's
   name), a row with the Network label and its stamp, the QR / Text switch
   (`{components.view-switch}`), the code or the raw text

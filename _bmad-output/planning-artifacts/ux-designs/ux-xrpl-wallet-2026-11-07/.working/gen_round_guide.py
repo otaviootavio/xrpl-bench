@@ -199,6 +199,11 @@ dl.fl.txf dt{font-family:"Azeret Mono",ui-monospace,monospace;font-weight:400;fo
 .txf .dest dd{font-size:.9375rem}
 .txf .proto dd{font-size:.75rem}
 .txf .proto.first{border-top:1px solid var(--scribe);padding-top:8px;margin-top:4px}
+.kept-sum{margin-bottom:2px}
+.kept-sum .amt dd{font-size:1rem}
+.kept-sum .dest dd{font-size:.875rem}
+.keptcancel{border-top:1px solid var(--scribe);margin-top:16px;padding-top:12px;display:flex}
+.confirm .kept-sum{margin-bottom:0}
 .signkeys{display:flex;flex-direction:column;align-items:flex-start;gap:28px;margin-top:12px}
 """
 
@@ -548,11 +553,27 @@ def refusal(heading, reason=None):
     r = f'<p>{esc(reason)}</p>' if reason else ''
     return f'<div class="al alert refusal" role="alert"><p class="lampline alert">{esc(heading)}</p>{r}</div>'
 
+def kept_summary():
+    """What is in flight, as field values only (critique 2 P2, 2026-11-15): Amount, then the
+    full Destination in groups of four, in the data face, with the txf money sizes. No sentence."""
+    return txfl([('Amount', '25 XRP'), ('Destination', addr(DEST))]).replace('class="fl txf"', 'class="fl txf kept-sum"')
+
 def kept_plate():
-    return plate(P18_TITLE, f'<p style="margin:0">{esc(P18_LINE)}</p>' + keys(*(k(x, 'out') for x in P18_KEYS)))
+    """P-18 in its approved key order, grouped by consequence: the two keys that keep the round
+    safe in one row, then 'Cancel this transaction' alone under a scribe hairline in the
+    `danger` treatment (it opens the P-61 erase confirm; Reservation Rule: a control that
+    opens a destructive confirm is danger, never a fill). The primary key stays the progress
+    page's 'Show the signed transaction'."""
+    know, again, cancel = P18_KEYS
+    return plate(P18_TITLE, kept_summary() + f'<p style="margin:0">{esc(P18_LINE)}</p>'
+                 + keys(k(know, 'out'), k(again, 'out'))
+                 + f'<div class="keptcancel">{k(cancel, "danger")}</div>')
 
 def erase_confirm(route):
+    """P-61 as approved. The kept transaction's Amount and Destination sit above the question,
+    so the user erases a transaction they can see."""
     return (f'<section class="plate confirm" role="alertdialog" aria-labelledby="q-{route}">'
+            + kept_summary() +
             f'<p class="q" id="q-{route}">{esc(P61_T.format(n=LLS[route]))}</p>'
             + keys(k('Erase', 'danger'), k('Keep it', 'out')) + '</section>')
 
@@ -654,12 +675,12 @@ def scan_refused(route, n, dev, title, line, refusal_html, who, S, pasted=None):
     return fphone(who, stephead(route, n, dev) + body + refusal_html + back(), **S)
 
 rows_off += [
-    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide (the lamp and its word, Destination in full, Amount, the full hash as the explorer link; the bar\'s "Back to Wallet" is the one key forward). The offline phone cannot know this: it stays at step 5 with the Kept transaction plate (P-18) under the guide. "I know the result" (or "Cancel this transaction") asks first (P-61); Erase ends the round and New transaction opens empty. "Start the request again" erases nothing: it shows the request again with a new request ID.',
+    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide (the lamp and its word, Destination in full, Amount, the full hash as the explorer link; the bar\'s "Back to Wallet" is the one key forward). The offline phone cannot know this: it stays at step 5 with the Kept transaction plate (P-18) under the guide. The plate opens with what is in flight, as field values: Amount, then the full Destination in groups of four. Its keys keep the P-18 order but are grouped by consequence: "I know the result" and "Start the request again" in one row; "Cancel this transaction" alone under a hairline, in the danger style (it opens an erase). The page\'s one filled key is still "Show the signed transaction". After the Transmitter shows Validated, the last act here is "I know the result": it asks first (P-61, as approved, with the same Amount and Destination above the question); Erase ends the round and New transaction opens empty. "Start the request again" erases nothing: it shows the request again with a new request ID.',
         fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
         fphone('Offline wallet: progress page, after the signed code', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), **OFF),
         fphone('Offline wallet: I know the result → confirm', f'<div class="dim" aria-hidden="true">{guide("R1", 5)}</div>' + erase_confirm('R1'), **OFF),
         phone('Offline wallet: after Erase', new_tx_empty(), tabs='offline', active='New transaction', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
-    row('<b>When something goes wrong.</b> A refusal stays on its step page with the scanner on and the guide on the current step (P-16 + P-17, role=alert). Scanning too early (the request again, before the offline phone signed) is a wrong kind (P-36, shipped kind names). Expired and Unknown are outcomes: they replace the guide, there is no Send and no resend key; the offline phone\'s Kept transaction (above) is how to go on ("Start the request again", Flow 4). A pasted transaction with no network is the P-74 row above.',
+    row('<b>When something goes wrong.</b> A refusal stays on its step page with the scanner on and the guide on the current step (P-16 + P-17, role=alert). Scanning too early (the request again, before the offline phone signed) is a wrong kind (P-36, shipped kind names). Expired and Unknown are outcomes: they replace the guide, there is no Send and no resend key; the offline phone\'s Kept transaction (above) is how to go on ("Start the request again", Flow 4). The Expired page itself does not point there: no approved words do (Open Question 20). A pasted transaction with no network is the P-74 row above.',
         scan_refused('R1', 3, 'off', 'the data to sign', P11, refusal(P16, P17_REQUEST), 'Offline wallet: step page, data refused', OFF),
         scan_refused('R1', 5, 'tx', 'the signed transaction', DRAFT['P-73-tx-signed'], refusal(P36.format(a=PAYLOAD['r'], b=PAYLOAD['s'])), 'Transmitter wallet: step page, scanned too early', TX),
         fphone('Transmitter wallet: outcome, expired', outcome_page('expired'), **TX),
@@ -675,7 +696,7 @@ rows_tx += [
         fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
         fphone('Offline wallet: progress page, after the signed code', progress('R2', 4, 'off', DRAFT['P-77-signed']), **OFF),
         phone('Offline wallet: Signed', signed_list('R2'), tabs='offline', active='Signed', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
-    row('<b>When something goes wrong.</b> The offline phone refuses an unsigned transaction for another network (P-16 + P-17); the scanner stays on. The Unsigned text pasted on the Transmitter\'s own scan step is the approved P-36 Transmit line. Near the time limit (30 ledgers or fewer, [ASSUMPTION]) the lamp beside P-81 turns caution (the bar stays ink: a caution fill on enamel measured 1.61:1 against its track); the words and the number stay the same, so colour adds weight, not meaning; Send is unchanged. Expired and Unknown replace the guide, with no Send and no resend key. A lock on the offline phone keeps nothing: after the unlock the Sign scanner is ready and the Unsigned code can be scanned again. A pasted transaction with no network: see the P-74 row on the offline-starts page.',
+    row('<b>When something goes wrong.</b> The offline phone refuses an unsigned transaction for another network (P-16 + P-17); the scanner stays on. The Unsigned text pasted on the Transmitter\'s own scan step is the approved P-36 Transmit line. Near the time limit (30 ledgers or fewer, [ASSUMPTION]) the lamp beside P-81 turns caution (the bar stays ink: a caution fill on enamel measured 1.61:1 against its track); the words and the number stay the same, so colour adds weight, not meaning; Send is unchanged. Expired and Unknown replace the guide, with no Send and no resend key; the way on is a new round from New transaction on the Transmitter, which the Expired page does not say (no approved words, Open Question 20). A lock on the offline phone keeps nothing: after the unlock the Sign scanner is ready and the Unsigned code can be scanned again. A pasted transaction with no network: see the P-74 row on the offline-starts page.',
         scan_refused('R2', 2, 'off', 'the unsigned transaction', DRAFT['P-73-off-unsigned'], refusal(P16, P17_NETWORK.format(a='Testnet', b='Mainnet')), 'Offline wallet: step page, refused', OFF),
         scan_refused('R2', 4, 'tx', 'the signed transaction', DRAFT['P-73-tx-signed'], refusal(P36_UNSIGNED), 'Transmitter wallet: step page, Unsigned pasted', TX, pasted='unsigned'),
         fphone('Transmitter wallet: Transmit, near the time limit', transmit_page('R2', 5, current=CUR['R2-near']), **TX),

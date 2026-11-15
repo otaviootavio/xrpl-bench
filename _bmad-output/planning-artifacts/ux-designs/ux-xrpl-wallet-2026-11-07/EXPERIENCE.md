@@ -557,11 +557,25 @@ P1-4; mocks: the last rows of each flow page). No new words.
   resend key on any outcome.
 - **The offline phone, the offline wallet starts.** It cannot know the
   outcome, so it stays at step 5 with the Kept transaction plate (P-18, keys
-  in P-18 order) under the guide; every step-5 frame shows it. "I know the
+  in P-18 order) under the guide; every step-5 frame shows it. The plate
+  opens with what is in flight, as field values only: Amount, then the full
+  Destination in groups of four (critique 2 P2). Its keys are grouped by
+  consequence: "I know the result" · "Start the request again" together,
+  "Cancel this transaction" apart under a hairline in `danger`. The page's one
+  filled key is still "Show the signed transaction". "I know the
   result" and "Cancel this transaction" ask first (P-61, `danger` Erase,
-  `outline` Keep it); Erase ends the round and New transaction opens empty.
+  `outline` Keep it, the same Amount and Destination above the question);
+  Erase ends the round and New transaction opens empty.
   "Start the request again" erases nothing. After Expired or Unknown it is
   the way on (Flow 4).
+- **The happy-path ending keeps P-61** (2026-11-15). After the Transmitter
+  shows Validated, the last act on the offline phone is "I know the result"
+  → P-61. No success-worded confirm is drafted: the offline phone cannot know
+  the outcome, so words like "sent" would state a fact this device never
+  read; Erase is the true act (the Build goes, and with it "Start the request
+  again"), and "valid until ledger {n}" is the one fact that still matters if
+  the user marks the wrong result. With Amount and Destination above the
+  question, the user sees which transaction they erase.
 - **The offline phone, the Transmitter starts.** No kept Build. It stays at
   step 4; the signing is in "Signed by this wallet" (Sequence, hash, valid
   until ledger, signed at).
@@ -1044,6 +1058,14 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
     P-42 ("Scan a code from your offline wallet. The code can be a request
     for data to sign or a signed transaction."). Owner: use P-42 on the
     Transmit tab and drop P-73-tx-idle, or keep the shorter draft?
+20. **No next step on the Transmitter's Expired page** (critique 2 P2,
+    2026-11-15). The page shows "Expired. Nothing was sent.", Destination and
+    Amount, and the bar's "Back to Wallet". The way on is on another phone or
+    screen: on the offline-starts route, "Start the request again" on the
+    offline phone's Kept transaction; on the Transmitter-starts route, a new
+    round from New transaction on the Transmitter. No approved or shipped
+    words point there from the Transmitter, so the mocks add none. Owner:
+    words for a pointer (one per route), or keep the page as it is?
 
 ## Notes For The Build (today's code that must change)
 

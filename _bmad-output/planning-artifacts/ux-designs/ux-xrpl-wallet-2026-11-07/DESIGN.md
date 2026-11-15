@@ -230,6 +230,16 @@ QR frame. The QR's white plate keeps its square corners.
   (alert or caution) beside the words; no stamped label word. The P-61
   confirm is a raised plate over the dimmed guide, `danger` Erase and
   `outline` Keep it. No new token.
+- **Kept transaction plate after signing** (2026-11-15, critique 2 P2). It
+  opens with what is in flight: a `dl` with Amount then the full Destination
+  (groups of four), the tx-field-list terms and data face, one step smaller
+  than on the review (1rem / 0.875rem). Then the P-18 line. Keys in P-18 order,
+  grouped by consequence: "I know the result" and "Start the request again" as
+  `outline` in one row; "Cancel this transaction" alone under a scribe
+  hairline (16px above, 12px below), `danger` (it opens the P-61 erase:
+  Reservation Rule). The progress page's one filled key stays "Show the
+  signed transaction". The P-61 confirm repeats the same Amount and
+  Destination above its question. No new token.
 - **QR hand-off plate** (`{components.qr-handoff-plate}`). Title (the payload's
   name), a row with the Network label and its stamp, the QR / Text switch
   (`{components.view-switch}`), the code or the raw text

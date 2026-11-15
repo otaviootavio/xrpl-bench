@@ -57,7 +57,7 @@ context:
 - New `src/lib/unsigned-judge.ts` -- allow-list judge, risky rows, window, cross-route Build hash.
 - `src/lib/offline-round.ts` -- `buildHashOf` reused; `signUnsignedOffline` (sign the judged tx).
 - `src/lib/answer-request.ts` -- shared `preflight(wallet, account, tx)` used by the answer and the build; token Payment pre-flight.
-- New `src/lib/transmitter-build.ts` -- the Transmitter's Build union, `makeUnsigned`.
+- New `src/lib/transmitter-build.ts` -- the Transmitter's Build union, `makeUnsigned` (LLS = validated index + `OFFLINE_LEDGER_WINDOW`, 150; owner 2026-11-15).
 - `src/lib/offline-round-words.ts` + test -- P-13 ledgers, P-15, P-17 rest, P-33, P-38, P-48 line, P-53, W1, W3, P-30.
 - `src/lib/transmit-step.ts` + `src/components/wallet/TransmitStep.tsx` -- the signed-code part of Transmit (ready, send, views), shared by Transmit and New transaction.
 - `src/components/wallet/HandoffPlate.tsx` -- optional `payload` for the QR alt when the heading is not the title.
@@ -90,6 +90,8 @@ context:
 - **State.** Both screens keep their round in component state. A tab switch, a lock or a Sync change drops it (Radix unmounts inactive tabs). EXPERIENCE allows this ("Nothing is kept", "The Unsigned Transaction is dropped"). Re-signing the same Unsigned code gives the same blob (deterministic signatures).
 
 ## Spec Change Log
+
+- **owner 2026-11-15: window 150 ledgers.** On this route the Unsigned Transaction's LastLedgerSequence is the validated index + 150 (`OFFLINE_LEDGER_WINDOW`), the same as Offline-builds, because two animated QR scans and a full review do not fit in the online send's 20 ledgers (about 1 minute). Confirmed, not changed: `makeUnsigned` has set `values.ledgerIndex + OFFLINE_LEDGER_WINDOW` since `ddd932b`, and it ignores autofill's own window. Online sends keep `LEDGER_WINDOW = 20` in `writes.ts`, which is already pinned on the decoded blob ("sets LastLedgerSequence to the validated ledger read after the open, plus 20"). The "about 20" impression matches the UX mock `key-round-transmitter-starts.html`, whose example shows LastLedgerSequence 91204245 against ledgerIndex 91204227 (18 ledgers). The mock is not changed here. Tests added: `transmitter-build.test.ts`, which decodes the made code (LLS = index + 150) and judges it with no P-15; `offline-sign.test.tsx`, which shows P-15 at 151 (no P-15 at exactly 150 is already pinned). There is no make-side UInt32 guard: the offline judge refuses an index above `MAX_RECEIVED_LEDGER_INDEX`, and a refusal on the Transmitter would need words that are not approved.
 
 ## Review Triage Log
 
@@ -133,6 +135,8 @@ There is no other write, so P-62's "Other transactions" would open nothing: it i
 **Words not approved (left out):** a title for the Unsigned plate (P-33 heads it, as story 6 headed its plates with their lines before titles were approved); "Scan 1 of 2" / "Scan 2 of 2"; a word for an empty "Other transactions". `{duration}` in P-12 on this route is the window in minutes ("N minutes", ~4 s a ledger, the ratio of story 6's "10 minutes" for 150 ledgers); `{flag in words}` in P-53 is the ledger's flag name (P-52 keeps ledger names).
 
 ## Verification
+
+**Window re-check (owner 2026-11-15).** Gates on this tree: `bun run lint` · `bun run build` · `bun run test` (175 files, 2762 tests) · `bun run check:contrast`, all green. Browser: `bun run dev -- --port 5231 --strictPort`, `.playwright-mcp/s9-window150.js`, two fresh contexts on Testnet, accounts A and B. A 1-drop Payment was made on T. The validated index read independently was 22354550 before the make and 22354551 after. The Unsigned QR, decoded from its pixels, read `ledger_index` 22354551 and LastLedgerSequence 22354701 (+150). O's review showed "Time limit: 150 ledgers" and "Valid until ledger 22354701", with no P-15. O signed it ("approximately 10 minutes"), and T transmitted it: VALIDATED `61068A9622E71C9383EEB710B990A7ACED0728943DA5EE7687473555D1E5E1DB`. The dev server was stopped.
 
 **Gates (2026-11-14, final tree, the commit that adds this line):** `bun run lint` · `bun run build` · `bun run test` (174 files, 2748 tests; baseline 169 / 2631) · `bun run check:contrast`. All green.
 

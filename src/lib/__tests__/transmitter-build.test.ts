@@ -38,7 +38,7 @@ vi.mock('@/lib/xrpl/reads', async (importOriginal) => {
 })
 
 import { makeUnsigned } from '../transmitter-build'
-import { judgeUnsigned } from '../unsigned-judge'
+import { judgeUnsigned, windowOf } from '../unsigned-judge'
 
 const ACCOUNT = 'rG31cLyErnqeVj2eomEjBZtq7PYaupGYzL'
 const DEST = 'rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe'
@@ -105,6 +105,20 @@ describe('a Synced Transmitter makes an Unsigned Transaction (OS-FR-17)', () => 
     })
     // What it makes, the Offline Wallet can show and sign.
     expect(judgeUnsigned(r.text, { network: 'testnet', address: ACCOUNT }).ok).toBe(true)
+  })
+
+  it('the made code is a 150-ledger window and the Offline Wallet shows no P-15 for it (owner 2026-11-15, OS-FR-17, OS-FR-18)', async () => {
+    const r = await made({ type: 'payment', destination: DEST, amountDrops: '2000000' })
+    if (r.status !== 'made') throw new Error(r.status)
+    // Read back from the encoded text, not from the object makeUnsigned returned.
+    const decoded = decodeUnsignedForSigning(r.text)
+    if (!decoded.ok) throw new Error('not decoded')
+    expect(decoded.value.tx.LastLedgerSequence).toBe(decoded.value.ledger_index + 150)
+    const judged = judgeUnsigned(r.text, { network: 'testnet', address: ACCOUNT })
+    if (!judged.ok) throw new Error(judged.reason)
+    expect(judged.window).toBe(150)
+    const now = Date.now()
+    expect(windowOf(judged, { index: 5000, at: now }, now, 'testnet')).toEqual({ ledgers: 150, longer: false })
   })
 
   it('a token Payment: online Send\'s issued Payment, judged acceptable offline', async () => {

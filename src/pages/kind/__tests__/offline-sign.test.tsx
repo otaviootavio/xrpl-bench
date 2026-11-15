@@ -152,6 +152,15 @@ describe('Offline Sign screen: the signing review (OS-FR-18)', () => {
     expect(h.getXrplClient).not.toHaveBeenCalled()
   })
 
+  it('P-15 from one ledger above the usual 150, at the current index (OS-FR-18)', async () => {
+    h.seen = { index: INDEX, at: Date.now() }
+    mount()
+    paste(unsigned({ ...payment, LastLedgerSequence: INDEX + 151 }))
+    await screen.findByRole('heading', { name: fill(W.SIGNING_FOR, 'Testnet') })
+    expect(screen.getByText(fill(W.TIME_LIMIT_LEDGERS, 151))).toBeTruthy()
+    expect(screen.getByText(fill(W.LONGER_THAN_USUAL, 151))).toBeTruthy()
+  })
+
   it('P-15 for a window longer than usual; P-14 for an index below the highest seen', async () => {
     h.seen = { index: INDEX + 1000, at: Date.now() }
     mount()

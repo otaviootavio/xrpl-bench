@@ -277,7 +277,7 @@ Behavioural. The visual specs are in `DESIGN.md`.
 | **Consequence block** | Texts A–E | Plain lines are a list. Each WARNING is a caution Alert. Where acknowledgement is required, a checkbox (P-6) follows each warning Alert and the step's forward key is `aria-disabled` with P-7 in visible text until every box is ticked. Nothing is collapsed or behind a "more" key. |
 | **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row. *Changed 2026-11-15:* no scan count; the **Round guide** above the plate says which step this is and which device to use. Under the Network row, a **QR / Text switch** (P-70) and a **Copy** key (P-71) on both views (see §Round guide). Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance: the device cannot know the other side scanned it. |
 | **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts raw data, in every scan flow: the JSON that the other plate's Copy gives (see §Round guide, "Raw text"). A pasted transaction that names no network is taken as this Wallet's Network, with P-74 before Sign or Send. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
-| **Round guide** (2026-11-15, drafts) | Every hand-off screen of a round, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming its device. Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Above the plate, the hand-over line P-69 when the current step is on the other device. |
+| **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming its device. Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Under it, the hand-over line P-69 when the current step is on the other device, then one key for this phone's step. Each step has its own page with a short header (P-75) and "Back to the steps" (P-76). |
 | **QR / Text switch and Copy** (2026-11-15, drafts) | Every QR hand-off plate (request, Data to Sign, Unsigned, Signed) | A two-tab switch (P-70), QR code first and selected on arrival. Text shows the payload as **raw data, never the QR's `ur:` encoding** (owner 2026-11-15): the transaction JSON for an Unsigned or Signed Transaction, readable JSON for a request or a Data to Sign. It is what every paste field accepts. Copy (P-71) copies that text on both views; P-71's line shows in `role="status"` and stays. On the Signed plate, Copy also shows P-24 (approved, reused) as a caution under it, and it stays (owner 2026-11-15). |
 | **Transmit scanner** | Transmitter | One scanner. A Data-to-Sign Request opens the answer screen. A Signed Transaction opens the Transmit step. An Unsigned Transaction gets "Scan this with the offline wallet, not here." |
 | **Read-placeholder** | Offline New transaction forms | In the exact slot of the online reading: legend unchanged, value replaced by P-1 in body text. Never "0", "—", a skeleton, or a cached figure. |
@@ -385,10 +385,32 @@ decisions (memlog, 2026-11-15): a step guide that names the device on every
 step; a QR / Text switch and Copy on every hand-off plate; the same on the
 Signed plate with P-24; drafts first, approval after.
 
-**Order on a hand-off screen:** Round guide plate → hand-over line (P-69,
-only when the current step is on the other device) → the QR hand-off plate
-(title, Network row, switch, QR or Text, Copy, its approved lines, its keys)
-→ the scan plate for the answer, when this device waits for one.
+**Two kinds of page** (owner 2026-11-15). The round is split so the code is
+never pushed below the fold:
+
+- **Progress page.** The round's main page, in the tab where the round runs
+  (New transaction on the Offline Wallet; Transmit or New transaction on the
+  Transmitter). Order: the Round guide plate → the hand-over line (P-69, only
+  when the current step is on the other device) → **one key** for what this
+  phone does now → the round-level keys (P-10 "Change the transaction", the
+  Kept transaction plate P-18 with "Start the request again", as today).
+- **Step page.** One page for each step this phone takes part in. Order: the
+  step header (P-75 line, then the step's words, which take focus) → the QR
+  hand-off plate (title, Network row, switch, QR or Text, Copy, its approved
+  lines) **or** the scan plate **or** the signing review **or** the Transmit
+  step → "Back to the steps" (P-76).
+- **Moving between them.** The progress key opens the step page. A step that
+  finishes on this phone (a code read, a transaction signed) returns to the
+  progress page, which then marks it Done. A page that shows a code does not
+  finish by itself (no auto-advance): the user presses "Back to the steps"
+  when the other phone has read it. A refusal stays on its step page with the
+  scanner on.
+
+| The current step is… | Progress key on this phone |
+|---|---|
+| on the other phone, and this phone shows its code | "Show the request" (P-37, approved) · "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction" (P-77) |
+| a scan on this phone | "Scan the data to sign" · "Scan the signed transaction" (P-57 titles, approved) · "Scan the unsigned transaction" (P-68 words) |
+| Sign or Send on this phone | The step's words as the key: "Sign the transaction" · "Send the transaction" (P-68). Send on the progress page only opens the Transmit step page; the commit key there is unchanged |
 
 | Route | Step | Device | Words (P-68, draft) | Shown on |
 |---|---|---|---|---|
@@ -463,6 +485,9 @@ them until the owner approves them.
 | P-70 | QR / Text switch | "QR code" · "Text" |
 | P-71 | Copy key, and its line after a copy | Key "Copy the text". Line: "The app copied the text." |
 | P-72 | Text view, under the text | "This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet." |
+| P-75 | Step page header, first line (legend) | "Step {n} of {total} · {device}" ({device} is a P-68 tag). The second line is the step's P-68 words |
+| P-76 | Step page, last key | "Back to the steps" |
+| P-77 | Progress key when this phone shows a code | "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction". ("Show the request" is the approved P-37) |
 | P-74 | Above the field list, after a pasted transaction that names no network | Transmitter: "This transaction does not name a network. The app sends it on {Network}." · Offline: "This transaction does not name a network. The app signs it for {Network}." |
 | P-73 | Scan plate lines where none is approved | Transmit, before a scan: "Scan a code from the offline wallet." · Transmit, waiting for the signed code: "Scan the signed transaction from the offline wallet." · Offline Sign: "Scan the unsigned transaction from the Transmitter wallet." |
 
@@ -552,8 +577,12 @@ Everything in the inherited floor applies. In addition:
 - The guide is an ordered list (`ol`) with the current step marked
   `aria-current="step"`. "Done" and "Now" are visible words, and each step
   carries "Step {n} of {total}." for screen readers.
-- The hand-over line (P-69) takes focus when a new state shows it, in place of
-  the plate title in §Announcements, so the first thing heard names the device.
+- On the progress page, focus goes to the hand-over line (P-69) when it shows,
+  else to the current step's key. On a step page, focus goes to the step's
+  words in the header, in place of the plate title in §Announcements, so the
+  first thing heard names the step and the device.
+- One press more per hand-off than before (open the step page, then back) is
+  the cost of the split; no step is ever reached only by a gesture.
 - The QR / Text switch is a two-tab `tablist`; arrow keys move between the
   tabs. The text box is focusable and scrolls by keyboard.
 - P-71's line and P-24 after Copy are `role="status"`; focus stays on Copy.
@@ -760,7 +789,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 | 7 | Was-online stamp + P-4; Text E on import | 1, 6 | key-create-kind-step, key-change-kind |
 | 8 | No Seed Method question for Offline; P-63 on a Passkey-Derived Seed Wallet's change key | 1 | key-create-kind-step, key-change-kind |
 | 24 | Animated QR on every QR plate; progress on every scan plate; P-64, P-65 | 3, 5 | key-route-transmitter-builds, key-round-guide |
-| 14, 17 (2026-11-15) | Round guide; QR / Text switch and Copy on every hand-off plate; raw JSON in every paste field; P-66 to P-74 | 3, 5 | key-round-guide |
+| 14, 17 (2026-11-15) | Round progress page and step pages; QR / Text switch and Copy on every hand-off plate; raw JSON in every paste field; P-66 to P-77 | 3, 5 | key-round-guide |
 | 9 | Transmit step, P-25/P-26, expiry | 3, 5 | both route mocks |
 | 10 | Before sending plate; show-before-sending screen; P-24 | 8 | key-transmit-show-before-sending |
 | 11 | Signed QR plate, no Send key, P-12 | 3 | key-route-offline-builds |
@@ -807,9 +836,9 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
    continuous scan, "Make the code larger", spoken status). A typed text form of a
    2 KB payload is not offered. Confirm.
 
-10. **Round guide drafts P-66 to P-74** (2026-11-15) need owner approval,
+10. **Round guide drafts P-66 to P-77** (2026-11-15) need owner approval,
     and the removal of "Scan n of 3" / "Scan n of 2" too.
-11. **Guide length on a phone** `[ASSUMPTION]`. Six steps take about a third
+11. *Resolved 2026-11-15: progress page and step pages are separate, so the code has its own page.* **Guide length on a phone**. Six steps take about a third
     of a 390px screen above the QR. The mock keeps every step visible, as
     chosen. If the QR falls below the fold too often, a later option is to
     show the done steps as one line ("Done: 1 to 3") — new words, owner's call.

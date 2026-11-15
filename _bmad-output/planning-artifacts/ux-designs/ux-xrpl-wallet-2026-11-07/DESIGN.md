@@ -56,6 +56,9 @@ components:
     rounded: "{rounded.md}"
     padding: "0.75rem 1rem 1rem"
     note: "card-plate with an ol. Each step: number in {typography.data} muted, device tag as {components.kind-stamp} (smaller legend), step words in body text, mark word in {typography.legend}. Done: {colors.enamel-ink-muted}. Now: {colors.enamel-recess} row with field-recess shadow, words semibold, mark as a key-coloured legend tag ({colors.enamel-key} / {colors.enamel-key-legend}). Device tag on its own line above the words at every width. No new token; no colour carries meaning alone (the words Done / Now do)."
+  step-header:
+    textColor: "{colors.enamel-ink}"
+    note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end."
   handover-line:
     textColor: "{colors.enamel-ink}"
     typography: "{typography.body}"
@@ -192,7 +195,10 @@ QR frame. The QR's white plate keeps its square corners.
   current step sits in a recess with the word "Now"; done steps are muted with
   "Done". It is read-only, so it looks like a list, not like keys. The
   hand-over line (`{components.handover-line}`) follows it when the step is on
-  the other device. → `mockups/key-round-guide.html`.
+  the other device, then the one key for this phone's step. It lives on the
+  round's progress page; each step has its own page with the step header
+  (`{components.step-header}`), the plate, and an `outline` "Back to the steps"
+  key. → `mockups/key-round-guide.html`.
 - **QR hand-off plate** (`{components.qr-handoff-plate}`). Title (the payload's
   name), a row with the Network label and its stamp, the QR / Text switch
   (`{components.view-switch}`), the code or the raw text

@@ -98,19 +98,21 @@ EXTRA_CSS = """
 .handover{font-weight:600;font-size:1.0625rem;line-height:1.25;margin:0}
 .map{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--scribe);padding-top:12px}
 .guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.guide li{display:grid;grid-template-columns:1.5rem 1fr auto;column-gap:8px;align-items:baseline;padding:6px 8px;border-radius:2px}
+.guide li{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto;column-gap:8px;row-gap:2px;align-items:baseline;padding:6px 8px;border-radius:2px}
+.guide{container-type:inline-size}
+@container (max-width:14rem){.guide li{grid-template-columns:1.5rem minmax(0,1fr)}.guide li .mk{grid-column:2;justify-self:start}.guide li .mk:empty{display:none}}
 .guide li .n{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .guide li .body{display:flex;flex-direction:column;gap:1px;min-width:0}
-.guide li .dv{font-weight:600;font-size:.625rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.guide li .dv{font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--ink)}
 .guide li .lb{overflow-wrap:anywhere}
-.guide li .mk{font-weight:600;font-size:.625rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.guide li .mk{font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .guide li.done{padding-top:3px;padding-bottom:3px}
 .guide li.done .lb{color:var(--muted);font-size:.8125rem}
 .guide li.done .dv{display:none}
 .guide li.now{background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);padding-top:8px;padding-bottom:8px;margin:2px 0}
 .guide li.now .lb{font-weight:600}
-.guide li.now .dv{color:var(--ink);justify-self:start;align-self:flex-start;border:1px solid var(--edge);border-radius:1px;padding:0 5px;line-height:1.4}
-.guide li.now .mk{color:var(--key-legend);background:var(--key);padding:1px 6px;border-radius:1px}
+.guide li.now .dv{color:var(--ink);align-self:flex-start;max-width:100%;border:1px solid var(--edge);border-radius:1px;padding:1px 5px;line-height:1.3}
+.guide li.now .mk{color:var(--chassis);background:var(--ink);padding:1px 6px;border-radius:1px}
 .roundkeys{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--scribe);padding-top:12px}
 .stephead{display:flex;flex-direction:column;gap:4px}
 .stephead.other .handover{font-size:1.1875rem}
@@ -121,9 +123,10 @@ section.now{gap:16px}
 .ptitle{display:flex;flex-direction:column;gap:6px}
 .tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .tools .k.sm{padding:4px 10px}
-.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1px solid var(--edge);border-radius:2px;overflow:hidden}
-.seg span{font-weight:600;font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;padding:6px 10px;text-align:center;color:var(--ink);background:var(--plate)}
-.seg span.on{background:var(--key);color:var(--key-legend)}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;gap:2px;padding:2px;border:1px solid var(--edge);border-radius:2px;background:var(--chassis);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14)}
+.seg span{font-weight:600;font-size:.6875rem;letter-spacing:.12em;text-transform:uppercase;padding:5px 10px;text-align:center;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:1px}
+.seg span.on{background:var(--key);border-color:var(--key);color:var(--key-legend);box-shadow:inset 0 1px 0 0 rgb(255 255 255/.18),0 1px 2px 0 rgb(0 0 0/.35)}
+.k.out{background:transparent;box-shadow:0 1px 1px 0 rgb(0 0 0/.12)}
 .face{display:flex;flex-direction:column;gap:8px}
 .face .qr{align-self:center}
 .raw{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;line-height:1.45;background:var(--recess);border-radius:2px;padding:8px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);overflow-wrap:anywhere;margin:0;white-space:pre-wrap;max-height:11rem;overflow:auto}
@@ -170,7 +173,8 @@ a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:
 
 def guide(route, now):
     """The map of the round. Done rows are quiet, the current row is the one recess, later rows
-    are plain. The device is a muted legend word on every row, a stamp only on the current row."""
+    are plain. The device is an ink legend word on every later row, a stamp on the current row.
+    The mark wraps to its own line before it can crush the words (200% text, 320px)."""
     labels, devs = DRAFT[route], DRAFT[route + '-dev']
     total = len(labels)
     lis = ''
@@ -321,7 +325,7 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
 def scan(title, line, pasted=None):
     val = esc(RAW[pasted]) if pasted else ''
     inner = (f'<span class="k out sm">Scan {esc(title)} with the camera</span>'
-             f'<div class="field"><span class="legend">Or paste the text of {esc(title)}</span><div class="in" style="font-family:Azeret Mono,monospace;font-size:.7rem;overflow-wrap:anywhere;white-space:pre-wrap">{val}</div></div>'
+             f'<div class="field"><span class="legend">Or paste the text of {esc(title)}</span><div class="in" style="font-family:Azeret Mono,monospace;font-size:.75rem;overflow-wrap:anywhere;white-space:pre-wrap">{val}</div></div>'
              + (keys(k('Use the pasted text', 'sm')) if pasted else ''))
     return plate('', f'<h2 class="title">Scan {esc(title)}</h2><p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan">{inner}</div>')
 

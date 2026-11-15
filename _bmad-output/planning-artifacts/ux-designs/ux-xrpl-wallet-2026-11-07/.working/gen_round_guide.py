@@ -193,6 +193,13 @@ a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:
 .vw-now{font-size:.75rem;color:var(--muted);overflow-wrap:anywhere}
 .checks li.tl{display:flex;flex-direction:column;gap:6px}
 .checks li.tl .vw{padding:0;background:none;box-shadow:none}
+dl.fl.txf dt{font-family:"Azeret Mono",ui-monospace,monospace;font-weight:400;font-size:.75rem;letter-spacing:-.01em;text-transform:none;color:var(--muted)}
+.txf .money dd{font-weight:500;color:var(--ink);letter-spacing:-.03em;line-height:1.25}
+.txf .amt dd{font-size:1.125rem}
+.txf .dest dd{font-size:.9375rem}
+.txf .proto dd{font-size:.75rem}
+.txf .proto.first{border-top:1px solid var(--scribe);padding-top:8px;margin-top:4px}
+.signkeys{display:flex;flex-direction:column;align-items:flex-start;gap:28px;margin-top:12px}
 """
 
 def guide(route, now):
@@ -452,12 +459,26 @@ def addr(a):
     reader gets the exact address."""
     return '<span class="grp">' + ''.join(f'<span>{a[i:i+4]}</span>' for i in range(0, len(a), 4)) + '</span>'
 
+def txfl(rows):
+    """The transaction field list on the signing review and the Transmit step page (critique 2
+    P1, 2026-11-15). Field order and the full list are kept; the money facts are the loudest
+    thing after the Network: Amount at the Scale Mark size, Destination (full, in groups of four)
+    a step under it, the protocol fields (Fee, Sequence, LastLedgerSequence, hash) small and
+    muted under a scribe hairline. Every value is in the data face. Terms are in the data face
+    in their ledger spelling (no uppercase), so 'LastLedgerSequence' reads as the ledger writes it."""
+    role = {'Amount': 'money amt', 'Destination': 'money dest', 'Fee': 'proto first', 'Sequence': 'proto',
+            'LastLedgerSequence': 'proto', 'Transaction hash': 'proto'}
+    out = ''
+    for t, v in rows:
+        out += f'<div class="{role.get(t, "")}"><dt>{esc(t)}</dt><dd class="data">{v}</dd></div>'
+    return f'<dl class="fl txf">{out}</dl>'
+
 def review_page(route, n, timelimit, extra=''):
     lls = LLS[route]
     return (stephead(route, n, 'off') + well(NET, [timelimit, P51.format(n=lls)])
-            + plate('', fl([('Account', addr(ACCOUNT)), ('TransactionType', 'Payment', False), ('Destination', addr(DEST)),
-                            ('Amount', '25 XRP'), ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls)]) + extra
-                    + keys(k('Sign'), k(P34_KEY, 'out'))) + back())
+            + plate('', txfl([('Account', addr(ACCOUNT)), ('TransactionType', 'Payment'), ('Destination', addr(DEST)),
+                              ('Amount', '25 XRP'), ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls)]) + extra
+                    + '<div class="signkeys">' + k('Sign', 'primary wide') + k(P34_KEY, 'out') + '</div>') + back(apart=True))
 
 def transmit_page(route, n, hexed=False, current=None):
     """The Transmit step page (P-25 checks, then the complete decoded fields as on the Online
@@ -471,8 +492,8 @@ def transmit_page(route, n, hexed=False, current=None):
               f'<li>Network: {NET}</li>'
               f'<li class="tl"><span>Time limit: valid until ledger <span class="data">{lls}</span></span>'
               f'{window_gauge(route, current, head=False)}</li></ul>')
-    fields = fl([('TransactionType', 'Payment', False), ('Destination', addr(DEST)), ('Amount', '25 XRP'),
-                 ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls), ('Transaction hash', TXHASH)])
+    fields = txfl([('TransactionType', 'Payment'), ('Destination', addr(DEST)), ('Amount', '25 XRP'),
+                   ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls), ('Transaction hash', TXHASH)])
     body = (f'<div class="ptitle"><h2 class="title">Signed transaction</h2>{stamps_net(NET)}</div>'
             + note + checks + fields + keys(k('Send', 'commit')))
     return stephead(route, n, 'tx') + f'<section class="plate txpage">{body}</section>' + back(apart=True)

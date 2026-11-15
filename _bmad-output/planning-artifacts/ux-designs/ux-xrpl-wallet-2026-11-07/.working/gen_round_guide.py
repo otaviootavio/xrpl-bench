@@ -3,7 +3,7 @@ every step, the QR / Text switch and the Copy key on every hand-off plate.
 
 Reuses the primitives and CSS of gen_mocks.py (only its definitions run, never its
 page writes). Every draft string is in DRAFT below, so the mock and the spine's
-P-66..P-81 rows read from one place. Approved strings are copied, never reworded.
+P-66..P-82 rows read from one place. Approved strings are copied, never reworded.
 Usage: python3 gen_round_guide.py <repo-root> <out-dir>
 """
 import pathlib, re, sys
@@ -84,6 +84,7 @@ DRAFT = {
     'P-73-off-unsigned': 'Scan the unsigned transaction from the Transmitter wallet.',
     'P-80': 'Last validated ledger: {n}',
     'P-81': '{n} ledgers until the time limit',
+    'P-82': 'Network: {net}, not checked',
 }
 
 EXTRA_CSS = """
@@ -101,6 +102,8 @@ EXTRA_CSS = """
 .k.wide{display:block;width:100%}
 .k.wide.ic{display:flex}
 .stack .why{margin-top:-2px}
+.pair{display:flex;flex-direction:column;gap:6px}
+.handover.paired{font-weight:400;font-size:.9375rem;line-height:1.35}
 .handover{font-weight:600;font-size:1.0625rem;line-height:1.25;margin:0}
 .map{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--scribe);padding-top:12px}
 .guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -189,6 +192,15 @@ a.txlink{color:var(--ink);text-decoration:underline;text-decoration-color:var(--
 a.txlink .grp>span{text-decoration:underline;text-decoration-color:var(--scribe);text-underline-offset:3px}
 a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:.6}
 .outbody{display:flex;flex-direction:column;gap:10px}
+.outwell{padding:12px 16px 14px}
+.outwell .wtop{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+.outwell .outhead{margin:0;min-width:0}
+.outwell .outhead .lamp{color:var(--readout-ink);font-size:.75rem;letter-spacing:.1em;white-space:normal;overflow-wrap:anywhere}
+.outwell .outhead .lamp.caution::before{background:var(--caution)}
+.outwell .outhead .lamp{align-items:baseline}
+.outwell .outhead .lamp::before{flex:none;transform:translateY(-1px)}
+.outwell .big{margin:8px 0 0;overflow-wrap:anywhere}
+.outwell .big .unit{font-family:"Barlow Semi Condensed",ui-sans-serif,system-ui,sans-serif;text-transform:uppercase;font-weight:600;font-size:.75rem;letter-spacing:.14em;color:var(--readout-muted);margin-inline-start:.5em}
 .outbody .line{margin:0}
 .confirm{border-color:var(--scribe);border-radius:4px;box-shadow:0 8px 28px -8px rgb(0 0 0/.45)}
 .confirm .q{margin:0;font-weight:600}
@@ -219,6 +231,7 @@ dl.fl.txf dt{font-family:"Azeret Mono",ui-monospace,monospace;font-weight:400;fo
 .kept-sum .hash{border-top:1px solid var(--scribe);padding-top:8px;margin-top:4px}
 .keptcancel{border-top:1px solid var(--scribe);margin-top:16px;padding-top:12px;display:flex}
 .confirm .kept-sum{margin-bottom:0}
+.sendrow{display:flex;flex-direction:column;margin-top:4px}
 .signkeys{display:flex;flex-direction:column;align-items:flex-start;gap:28px;margin-top:12px}
 """
 
@@ -248,7 +261,7 @@ P37 = 'Show the request'
 P57_SCAN_DATA = 'Scan the data to sign'
 P57_SCAN_SIGNED = 'Scan the signed transaction'
 
-def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_html='', window=None, shown=False):
+def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_html='', window=None, shown=False, kept=''):
     """The progress page reads top to bottom as the order of operations (critique P1-2,
     2026-11-15). The page has one filled key, and it is this phone's best-known next action
     (critique 3 P1, 2026-11-15). While the current step is on the other phone:
@@ -259,10 +272,13 @@ def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_
       back with "Back to the steps"): the other phone can be done, and a phone cannot know
       when, so the user most often comes back carrying the answer. The next own step becomes
       the filled key, first, with P-78 under it; then the hand-over line; then "Show ..." as
-      the outline key, to show the code again if the other phone did not read it.
+      the outline key, to show the code again if the other phone did not read it. In this state
+      the hand-over line drops to body weight (0.9375rem, 400) and pairs with the outline key
+      directly under it (6px), as its caption: the filled key + P-78 read first (critique 4 P2).
     The filled key is always first in reading order and takes focus on arrival. The filled
     key is tall (3rem); the outline key is the standard 2.25rem, so weight never depends on
-    colour. Weight changes, the order of the three parts stays: key, hand-over, key. No auto-
+    colour. On arrival the order is key, hand-over (semibold), key; after the code was shown it
+    is key + P-78, then the pair hand-over (body weight) + outline key. No auto-
     advance: nothing is marked Done until this phone's own step reads. The list is the map
     below; the round-level keys sit apart under it."""
     devs = DRAFT[route + '-dev']
@@ -271,7 +287,10 @@ def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_
     hand = handover(devs[now - 1], focus=False) if other else ''
     if shown and next_key:
         first = f'<div class="stack"><span class="k wide primary" tabindex="-1">{esc(next_key)}</span>{why}</div>'
-        then = f'<div class="then">{hand}<span class="k out wide">{esc(key_text)}</span></div>'
+        # Critique 4 P2: the hand-over line belongs to "Show ...", so it sits directly above that
+        # outline key, tight (6px), at body weight, under the filled key + P-78 (16px apart).
+        hand = hand.replace('class="handover"', 'class="handover paired"')
+        then = f'<div class="pair">{hand}<span class="k out wide">{esc(key_text)}</span></div>'
     else:
         first = f'<span class="k wide primary" tabindex="-1">{esc(key_text)}</span>' if key_text else ''
         then = ''
@@ -285,7 +304,10 @@ def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_
     if extra_keys:
         tail = '<div class="roundkeys">' + ''.join(f'<span class="k out sm">{esc(x)}</span>' for x in extra_keys) + '</div>'
     vw = window_gauge(route, window) if window else ''
-    return top + vw + guide(route, now) + tail + tail_html
+    # The Kept transaction plate (offline step 5) sits right under the primary key area, above
+    # the guide (critique 4 P2, 2026-11-15): after Validated its "I know the result" is the real
+    # next act, so it and the in-flight transaction are above the fold at 390x844.
+    return top + vw + kept + guide(route, now) + tail + tail_html
 
 def stephead(route, n, dev, here=None):
     """Step header. On a step this phone takes (scan, sign, send; `here` is None or equals
@@ -575,20 +597,27 @@ def review_page(route, n, timelimit, extra='', tag=NONE):
 
 def transmit_page(route, n, hexed=False, current=None):
     """The Transmit step page (P-25 checks, then the complete decoded fields as on the Online
-    show-before-sending screen, then the orange Send alone). One helper for both routes and
+    show-before-sending screen, then the orange Send alone: the same wide 3rem key as Sign, the
+    full plate width, the only orange on the screen; critique 4 P1, 2026-11-15). One helper for both routes and
     the pasted-hex case so they cannot drift. 'Back to the steps' sits apart below a hairline."""
     lls = LLS[route]
-    note = f'<p class="netnote">{esc(DRAFT["P-74-tx"].format(net=NET))}</p>' if hexed else ''
+    # A pasted hex blob names no network (critique 4 P1, owner 2026-11-15): P-74 is a Caution Alert in
+    # the repo Alert anatomy (lit legend, body), role=status, above the checks; and the check list's
+    # network line is P-82 ("..., not checked") in place of the approved P-25 "Network: {Network}",
+    # because the app assumed the Network and checked nothing (a Mainnet blob has no NetworkID).
+    note = (f'<div class="al caution notice" role="status"><span class="lt">{esc(CAUTION_WORD)}</span>'
+            f'<p>{esc(DRAFT["P-74-tx"].format(net=NET))}</p></div>') if hexed else ''
+    netline = DRAFT['P-82'].format(net=NET) if hexed else f'Network: {NET}'
     checks = ('<ul class="checks" aria-label="Checks">'
               '<li>Signature: correct</li>'
               f'<li>Account: <span class="data">{addr(ACCOUNT)}</span>, correct</li>'
-              f'<li>Network: {NET}</li>'
+              f'<li>{esc(netline)}</li>'
               f'<li class="tl"><span>Time limit: valid until ledger <span class="data">{lls}</span></span>'
               f'{window_gauge(route, current, head=False)}</li></ul>')
     fields = txfl([('TransactionType', 'Payment'), ('Destination', addr(DEST)), ('DestinationTag', NONE), ('Amount', '25 XRP'),
                    ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls), ('Transaction hash', hashgrp(TXHASH))])
     body = (f'<div class="ptitle"><h2 class="title">Signed transaction</h2>{stamps_net(NET)}</div>'
-            + note + checks + fields + keys(k('Send', 'commit')))
+            + note + checks + fields + '<div class="sendrow">' + k('Send', 'commit primary wide') + '</div>')
     return stephead(route, n, 'tx') + f'<section class="plate txpage">{body}</section>' + back(apart=True)
 
 # ---------- shipped outcome and lock words (copied from src; never reworded) ----------
@@ -621,22 +650,29 @@ def txlink(h):
     return f'<a class="txlink data" href="{EXPLORER_TX}{h}" target="_blank" rel="noreferrer noopener">{hashgrp(h)}{EXT}</a>'
 
 def outcome_page(status='validated'):
-    """The outcome replaces the guide (no guide, no 'Back to the steps'). The heading is the
-    lamp plus its shipped word and takes focus. Destination in full, Amount, and the full hash
-    as the explorer link. Expired names no hash link: nothing is on the ledger (as TransmitStep).
-    The one key forward is the bar's shipped 'Back to Wallet'; it is not repeated at the bottom."""
+    """The outcome replaces the guide (no guide, no 'Back to the steps'). Critique 4 P2
+    (2026-11-15): the screen's one readout is spent on the outcome, in the repo Readout Well
+    anatomy: the engraved legend 'Amount' at the top left, the lamp plus its shipped word at the
+    opposite corner (the heading, takes focus; the word in readout ink, the disc lit: on the dark
+    well the --t-* text tokens would not hold contrast), then the Amount at readout scale with
+    its unit as a tracked legend on the baseline. Under the well: Destination in full (groups of
+    four), DestinationTag, and the full hash as the explorer link. Expired names no hash link:
+    nothing is on the ledger (as TransmitStep). One readout per screen (Barbell Rule): the
+    outcome has no validity window. The one key forward is the bar's shipped 'Back to Wallet'."""
     if status == 'expired':
-        head = f'<h2 class="lampline caution" tabindex="-1">{esc(EXPIRED)}</h2>'
-        rows = [('Destination', addr(DEST)), ('Amount', '25 XRP')]
-        line = ''
+        tone, word = 'caution', EXPIRED
+    elif status == 'unknown':
+        tone, word = 'caution', RESULT_NOT_READ
     else:
-        tone, word = ('', VALIDATED) if status == 'validated' else ('caution', RESULT_NOT_READ)
-        head = f'<h2 class="outhead" tabindex="-1"><span class="lamp {tone}">{esc(word)}</span></h2>'
-        rows = [('Destination', addr(DEST)), ('Amount', '25 XRP'), ('Transaction hash', txlink(TXHASH))]
-        line = f'<p class="line">{esc(UNKNOWN_OUTCOME)}</p>' if status == 'unknown' else ''
-    # Field-list style (critique 2 polish): ledger-spelled terms in the data face; the hash keeps
-    # the data size (no protocol hairline): on the outcome it is how the user checks the ledger.
-    return f'<section class="plate outbody">{head}{line}{txfl(rows, {"Transaction hash": ""})}</section>'
+        tone, word = '', VALIDATED
+    head = f'<h2 class="outhead" tabindex="-1"><span class="lamp {tone}">{esc(word)}</span></h2>'
+    well_html = (f'<div class="well outwell"><div class="wtop"><span class="wl">Amount</span>{head}</div>'
+                 f'<p class="big data">25<span class="unit">XRP</span></p></div>')
+    rows = [('Destination', addr(DEST)), ('DestinationTag', NONE)]
+    if status != 'expired':
+        rows.append(('Transaction hash', txlink(TXHASH)))
+    line = f'<p class="line">{esc(UNKNOWN_OUTCOME)}</p>' if status == 'unknown' else ''
+    return f'<section class="plate outbody">{well_html}{line}{txfl(rows, {"Transaction hash": ""})}</section>'
 
 def refusal(heading, reason=None):
     """A refusal on a scan step page, in the repo Alert anatomy (critique 3 minor, 2026-11-15):
@@ -740,16 +776,16 @@ rows_off = [
     row('<b>Step 4 (offline).</b> "Sign the transaction" opens the signing review as its step page: the well, the complete transaction, Sign and Do not sign. Signing returns to the progress page at step 5.',
         fphone('Offline wallet: progress page', progress('R1', 4, 'off', 'Sign the transaction'), active='New transaction', **OFF),
         fphone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
-        fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), active='New transaction', **OFF)),
+        fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed'], kept=kept_plate()), active='New transaction', **OFF)),
     row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction, with the full Transaction hash under the code in eight groups of eight (Copy shows the approved P-24; the QR view shows none, as the spine places it: Open Question 21). The Transmitter, still at step 3 because it cannot know, already showed the data to sign, so its filled key is now "Scan the signed transaction" (P-78 under it) and "Show the data to sign" is the outline key under the hand-over line. The read marks steps 3 to 5 Done. Before this read the Transmitter has no signed transaction, so it shows no time limit: a LastLedgerSequence it has not read is not shown.',
         fphone('Offline wallet: step page', stephead('R1', 5, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2['R1']], 13, view='text', copied=True, signed=True, raw='signed-R1', route='R1') + back(), active='New transaction', **OFF),
         fphone('Transmitter wallet: progress page, after the data was shown', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED, shown=True), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (scan)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='Transmit', **TX)),
-    row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: the P-25 checks, every decoded field (full Destination in groups of four, DestinationTag "None.", the full hash in groups of eight), then the orange Send alone. "Back to the steps" sits apart under a hairline, so it is not a second key under Send. From the signed read on, the Transmitter shows the time limit against the ledger it reads: on the progress page a recessed strip (P-51, a bar with a scale mark every 30 ledgers, the lamp and P-81, the last validated ledger P-80); on the Transmit page the same bar and words under the P-25 time-limit check. The outcome replaces the guide.',
+    row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: the P-25 checks, every decoded field (full Destination in groups of four, DestinationTag "None.", the full hash in groups of eight), then the orange Send alone, as wide and as tall as Sign (3rem, the full plate width). "Back to the steps" sits apart under a hairline, so it is not a second key under Send. From the signed read on, the Transmitter shows the time limit against the ledger it reads: on the progress page a recessed strip (P-51, a bar with a scale mark every 30 ledgers, the lamp and P-81, the last validated ledger P-80); on the Transmit page the same bar and words under the P-25 time-limit check. The outcome replaces the guide.',
         fphone('Transmitter wallet: progress page', progress('R1', 6, 'tx', 'Send the transaction', window=CUR['R1-p6']), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (Transmit)', transmit_page('R1', 6, current=CUR['R1-t6']), active='Transmit', **TX),
         fphone('Transmitter wallet: outcome', outcome_page(), active='Transmit', **TX)),
-    row('<b>Step 5 → 6, pasted hex.</b> The Transmit paste field also takes a hex <code>tx_blob</code> from another XRPL tool. A blob names no network, so the Transmitter takes it as its own Network and says so (P-74) above the checks; "Network: Mainnet" in the check list is that same Network. The checks, fields and Send are the same as from a code.',
+    row('<b>Step 5 → 6, pasted hex.</b> The Transmit paste field also takes a hex <code>tx_blob</code> from another XRPL tool. A blob names no network, so the Transmitter takes it as its own Network and says so: P-74 is a Caution alert (lit "Caution" legend, the words as body, role=status) above the checks, and the check list\'s network line says the Network is assumed, not checked (draft P-82, in place of "Network: Mainnet"). The other checks, the fields and Send are the same as from a code. Today\'s build refuses a bare hex paste (it reads only this app\'s codes); this row is the planned path.',
         fphone('Transmitter wallet: step page (paste hex)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed'], pasted='hex') + back(), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (Transmit, from hex)', transmit_page('R1', 6, hexed=True, current=CUR['R1-hex']), active='Transmit', **TX)),
 ]
@@ -792,9 +828,9 @@ def scan_refused(route, n, dev, title, line, refusal_html, who, S, pasted=None):
     return fphone(who, stephead(route, n, dev) + body + refusal_html + back(), **S)
 
 rows_off += [
-    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide (the lamp and its word, Destination in full, Amount, the full hash as the explorer link; the bar\'s "Back to Wallet" is the one key forward). The offline phone cannot know this: it stays at step 5 with the Kept transaction plate (P-18) under the guide. The plate opens with what is in flight, as field values: Amount, the full Destination in groups of four, DestinationTag, then under a hairline the full Transaction hash in the same eight groups as the Transmitter\'s outcome, so the user can match the two phones. Its keys keep the P-18 order but are grouped by consequence: "I know the result" and "Start the request again" in one row; "Cancel this transaction" alone under a hairline, in the danger style (it opens an erase). The page\'s one filled key is still "Show the signed transaction". After the Transmitter shows Validated, the last act here is "I know the result": it asks first (P-61, as approved, with the same Amount, Destination and DestinationTag above the question); Erase ends the round and New transaction opens empty. "Start the request again" erases nothing: it shows the request again with a new request ID.',
+    row('<b>How the round ends.</b> The Transmitter sent: the outcome replaces the guide (a readout well with the Amount at readout scale and the lamp and its word in its corner, then Destination in full, DestinationTag, the full hash as the explorer link; the bar\'s "Back to Wallet" is the one key forward). The offline phone cannot know this: it stays at step 5 with the Kept transaction plate (P-18) right under its filled key, above the guide (critique 4: after Validated its "I know the result" is the next act, so it is above the fold at 390x844). The plate opens with what is in flight, as field values: Amount, the full Destination in groups of four, DestinationTag, then under a hairline the full Transaction hash in the same eight groups as the Transmitter\'s outcome, so the user can match the two phones. Its keys keep the P-18 order but are grouped by consequence: "I know the result" and "Start the request again" in one row; "Cancel this transaction" alone under a hairline, in the danger style (it opens an erase). The page\'s one filled key is still "Show the signed transaction". After the Transmitter shows Validated, the last act here is "I know the result": it asks first (P-61, as approved, with the same Amount, Destination and DestinationTag above the question); Erase ends the round and New transaction opens empty. "Start the request again" erases nothing: it shows the request again with a new request ID.',
         fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
-        fphone('Offline wallet: progress page, after the signed code', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), **OFF),
+        fphone('Offline wallet: progress page, after the signed code', progress('R1', 5, 'off', DRAFT['P-77-signed'], kept=kept_plate()), **OFF),
         fphone('Offline wallet: I know the result → confirm', f'<div class="dim" aria-hidden="true">{guide("R1", 5)}</div>' + erase_confirm('R1'), **OFF),
         phone('Offline wallet: after Erase', new_tx_empty(), tabs='offline', active='New transaction', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
     row('<b>When something goes wrong.</b> A refusal stays on its step page with the scanner on and the guide on the current step (P-16 + P-17, role=alert). Scanning too early (the request again, before the offline phone signed) is a wrong kind (P-36, shipped kind names). Expired and Unknown are outcomes: they replace the guide, there is no Send and no resend key; the offline phone\'s Kept transaction (above) is how to go on ("Start the request again", Flow 4). The Expired page itself does not point there: no approved words do (Open Question 20). A pasted transaction with no network is the P-74 row above.',
@@ -803,7 +839,7 @@ rows_off += [
         fphone('Transmitter wallet: outcome, expired', outcome_page('expired'), **TX),
         fphone('Transmitter wallet: outcome, unknown', outcome_page('unknown'), **TX)),
     row('<b>A lock during the round.</b> One minute before an auto-lock the offline phone says so (P-58). A lock erases the kept Build and the request ID; after the unlock New transaction opens empty and the round is gone (the Signed list stays). The Transmitter keeps the round in memory only, so after its own lock the Transmit scanner is idle. No new words.',
-        fphone('Offline wallet: progress page, before the lock', lock_notice() + progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), **OFF),
+        fphone('Offline wallet: progress page, before the lock', lock_notice() + progress('R1', 5, 'off', DRAFT['P-77-signed'], kept=kept_plate()), **OFF),
         phone('Offline wallet: after the unlock', new_tx_empty(), tabs='offline', active='New transaction', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'}),
         phone('Transmitter wallet: after the unlock', scan('a code', DRAFT['P-73-tx-idle']), tabs='tx', active='Transmit', **{k_: v for k_, v in TX.items() if k_ != 'tabs'})),
 ]
@@ -850,7 +886,7 @@ def codes_heading(text):
     return f'<h2 class="page" style="margin:8px 0 12px">{text}</h2>'
 
 def write(fname, title, lead, rows):
-    intro = (lead + ' Every string in the guide, the step pages, the switch and Copy is a <b>DRAFT (P-66 to P-81)</b> and is not approved. '
+    intro = (lead + ' Every string in the guide, the step pages, the switch and Copy is a <b>DRAFT (P-66 to P-82)</b> and is not approved. '
              'Approved strings are copied unchanged. Text and every paste field use raw JSON, never the QR encoding. '
              'The spine (../EXPERIENCE.md, "Round guide") wins on conflict. See also key-round-guide.html (the other start and the draft list).')
     doc = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'

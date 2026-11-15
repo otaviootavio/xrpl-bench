@@ -276,7 +276,7 @@ Behavioural. The visual specs are in `DESIGN.md`.
 | **Kind radios** | Quiz step 1 | Native radio group, legend "Online wallet or offline wallet?". **No default**: neither is checked on arrival, so the consequences are read before a choice. Choosing one shows its text in place below the group. Switching resets that text's acknowledgements. Network locks after step 1, as today. |
 | **Consequence block** | Texts A–E | Plain lines are a list. Each WARNING is a caution Alert. Where acknowledgement is required, a checkbox (P-6) follows each warning Alert and the step's forward key is `aria-disabled` with P-7 in visible text until every box is ticked. Nothing is collapsed or behind a "more" key. |
 | **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row. *Changed 2026-11-15:* no scan count; the **Round guide** above the plate says which step this is and which device to use. Under the Network row, a **QR / Text switch** (P-70) and a **Copy** key (P-71) on both views (see §Round guide). Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance: the device cannot know the other side scanned it. |
-| **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts raw data, in every scan flow: the JSON that the other plate's Copy gives (see §Round guide, "Raw text"). A pasted transaction that names no network is taken as this Wallet's Network, with P-74 before Sign or Send. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
+| **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts raw data, in every scan flow: the JSON that the other plate's Copy gives (see §Round guide, "Raw text"). A pasted transaction that names no network is taken as this Wallet's Network, with P-74 (a Caution alert) before Sign or Send. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
 | **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming its device. Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Above it, in the order of operations: the one filled key for this phone, the hand-over line P-69 when the current step is on the other device, then the outline key. On arrival the filled key shows the code and the outline key is this phone's next step with P-78; after the code was shown once, the two swap (critique 3 P1: §Round guide, "Which key is filled"). Each step has its own page with a short header (P-75) and "Back to the steps" (P-76). |
 | **QR / Text switch and Copy** (2026-11-15, drafts) | Every QR hand-off plate (request, Data to Sign, Unsigned, Signed) | A two-tab switch (P-70), QR code first and selected on arrival. Text shows the payload as **raw data, never the QR's `ur:` encoding** (owner 2026-11-15): the transaction JSON for an Unsigned or Signed Transaction, readable JSON for a request or a Data to Sign. It is what every paste field accepts. Copy (P-71) copies that text on both views; P-71's line shows in `role="status"` and stays. On the Signed plate, Copy also shows P-24 (approved, reused) as a caution under it, and it stays (owner 2026-11-15). |
 | **Transmit scanner** | Transmitter | One scanner. A Data-to-Sign Request opens the answer screen. A Signed Transaction opens the Transmit step. An Unsigned Transaction gets "Scan this with the offline wallet, not here." |
@@ -395,8 +395,9 @@ never pushed below the fold:
   "Which key is filled" below) → the hand-over line (P-69, only when the
   current step is on the other device) → the other key as the outline key →
   the **validity window** (on the
-  Transmitter only, see below) → the Round guide plate → the round-level keys (P-10 "Change the transaction", the
-  Kept transaction plate P-18 with "Start the request again", as today).
+  Transmitter only, see below) → on the offline phone at step 5, the Kept
+  transaction plate P-18 (critique 4: above the guide) → the Round guide
+  plate → the round-level keys (P-10 "Change the transaction").
 - **Step page.** One page for each step this phone takes part in. Order: the
   step header (P-75 line, then the bold line, which takes focus: the step's
   words on a step this phone takes; on a step the other phone takes, device
@@ -435,8 +436,10 @@ never pushed below the fold:
   JSON without `xrplBench` only), the P-25 check lines with the full account,
   then TransactionType, Destination (full), DestinationTag, Amount, Fee, Sequence,
   LastLedgerSequence and the full Transaction hash, then the orange **Send**
-  alone. After a pasted hex blob, "Network: {Network}" in P-25 is the
-  Wallet's own Network, the one P-74 names. "Back to the steps" is set apart
+  alone. After a pasted hex blob (or JSON without `xrplBench`), P-74 is a
+  Caution alert above the checks and the P-25 network line is replaced by
+  P-82 "Network: {Network}, not checked" (critique 4 P1, 2026-11-15): the
+  Network is assumed, and nothing checked it. "Back to the steps" is set apart
   below the plate so it is not a second key under Send. Both flows show the
   Transmit step page (the Transmitter-starts storyboard had skipped it). In
   the mocks one LastLedgerSequence holds per flow on the review, the well
@@ -536,7 +539,7 @@ whether it has shown its code yet.
 | This phone… | Filled key, first (takes focus) | Then | Outline key |
 |---|---|---|---|
 | has not shown its code yet (on arrival) | "Show …" (P-37 / P-77) | hand-over line (P-69) | next own step, P-78 under it |
-| has shown it (opened its step page, came back with "Back to the steps") | next own step, P-78 under it | hand-over line (P-69) | "Show …", to show the code again |
+| has shown it (opened its step page, came back with "Back to the steps") | next own step, P-78 under it | hand-over line (P-69) at body weight, directly above the outline key it belongs to | "Show …", to show the code again |
 
 Why: the user most often comes back to this phone carrying the answer (the
 other phone read the code and now shows its own), so after the first showing
@@ -546,8 +549,20 @@ Considered and refused: two keys of equal weight (two filled keys break the
 one-filled-key rule, two outline keys leave the page with no lead); swapping
 order without weight (weight would then depend on position alone). Still no
 auto-advance (owner): the current step stays Now until this phone's own step
-reads. "Change the transaction" and the Kept transaction keys stay apart under
-the guide in both states.
+reads.
+
+*Changed 2026-11-15 (critique 4 P2):* after the code was shown, the semibold
+1.0625rem hand-over line under the filled key outweighed it, and named the
+other phone while the guide marked that phone Now. In that state the
+hand-over line drops to body weight (0.9375rem, regular) and pairs with the
+outline "Show …" key: directly above it, 6px apart, one group 16px under the
+filled key + P-78. It reads as the caption of the key it belongs to ("use the
+other phone, show it again if needed"), and the filled key + P-78 read first.
+On arrival nothing changes: "Show …" filled, the semibold hand-over line, then
+the next own step with P-78. Words unchanged.
+
+"Change the transaction" stays apart under the guide in both states; the Kept
+transaction plate sits above the guide (critique 4 P2).
 
 **Two flows, by who starts** (owner 2026-11-15). The guide, the mocks and the
 user's words follow who starts the round, because the two flows differ:
@@ -591,8 +606,12 @@ P1-4; mocks: the last rows of each flow page). No new words.
   no guide, no "Back to the steps". The heading is the lamp plus its shipped
   word (`TxStatusBadge`: "Validated", live; "Result not read", caution, then
   the shipped "Outcome unknown. …" line) and takes focus. Expired's heading is
-  the fixed "Expired. Nothing was sent." with a caution lamp. Then
-  Destination (full, groups of four), Amount, and the **full** Transaction
+  the fixed "Expired. Nothing was sent." with a caution lamp. *Changed
+  2026-11-15 (critique 4 P2):* the heading sits in the corner of a readout
+  well that carries the Amount at readout scale (the screen's one readout);
+  the reading order is the heading (focus), the Amount, Unknown's line, then
+  the rows. Then
+  Destination (full, groups of four), DestinationTag, and the **full** Transaction
   hash as the explorer link (`txExplorerUrl`; the shipped `TxLink` shortens
   it, the round outcome does not, because it is how the user checks the
   ledger). Expired shows no hash link: nothing is on the ledger (as
@@ -601,7 +620,12 @@ P1-4; mocks: the last rows of each flow page). No new words.
   resend key on any outcome.
 - **The offline phone, the offline wallet starts.** It cannot know the
   outcome, so it stays at step 5 with the Kept transaction plate (P-18, keys
-  in P-18 order) under the guide; every step-5 frame shows it. The plate
+  in P-18 order); every step-5 frame shows it. *Changed 2026-11-15 (critique
+  4 P2):* the plate sits directly under the primary key area ("Show the
+  signed transaction"), above the guide, not under it: after the Transmitter
+  shows Validated, "I know the result" is the real next act, so the in-flight
+  transaction and its keys are above the fold at 390×844. Still one filled
+  key; the guide follows as the map. The plate
   opens with what is in flight, as field values only: Amount, then the full
   Destination in groups of four (critique 2 P2), DestinationTag, then the
   full grouped Transaction hash under a hairline (critique 3, owner). Its keys are grouped by
@@ -684,7 +708,29 @@ data, never the QR's `ur:` encoding. The QR keeps UR with fountain codes
   another tool) and a pasted hex `tx_blob` do not name a network (Mainnet,
   Testnet and Devnet blobs carry no `NetworkID`). The receiving Wallet takes it
   as its own Network and says so in P-74, above the field list, before Sign or
-  Send. The commit key stays as today. A pasted Unsigned without `ledgerIndex`
+  Send. The commit key stays as today. *Changed 2026-11-15 (critique 4 P1,
+  owner: keep accepting a pasted hex `tx_blob`):* on the Transmitter, P-74 is a
+  Caution alert in the repo Alert anatomy (lit "Caution" legend, the words as
+  body, `role="status"`), placed above the P-25 check list, and wherever P-74
+  shows on the Transmitter the check list's network line is P-82 "Network:
+  {Network}, not checked" in place of the approved P-25 "Network: {Network}"
+  (P-25 is not reworded; it stays on every path that names a network).
+  **What the app checks today** (read from the code, 2026-11-15, no change
+  made): (1) the shipped Transmit scanner does not accept a bare hex paste at
+  all: `readySigned` calls `decodeSigned`, which refuses any text that is not
+  this app's `ur:` code (`qr-codec.ts` `open`, "not a code"), so the hex row of
+  the mock is a planned path, not built; (2) the network check
+  (`writes.ts` `assertNetwork`) compares the Network the signed envelope
+  names, never the blob: Mainnet, Testnet and Devnet blobs carry no
+  `NetworkID`, so for a raw blob it could check nothing; (3) nothing compares
+  the blob's `Sequence` with the account's live Sequence before the submit:
+  the only ledger read before it is the validated ledger index, for the
+  window (`assertWindowOpen`); (4) a used Sequence is found only after the
+  submit: `tefPAST_SEQ` with the blob's hash not on the ledger gives the
+  `sent-before` outcome (P-23); (5) the same hash is not submitted twice from
+  one page (`sentThisSession`). So a blob signed for another network is not
+  stopped before Send; the ledger refuses it (no account, or a wrong
+  Sequence) after the submit. A pasted Unsigned without `ledgerIndex`
   shows "valid until ledger {n}" with no duration (approved P-12/P-13 forms
   without the time part are a build detail to confirm against their text).
 - The Transmitter turns pasted Signed JSON into the blob it sends; the hash
@@ -709,9 +755,10 @@ them until the owner approves them.
 | P-77 | Progress key when this phone shows a code | "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction". ("Show the request" is the approved P-37) |
 | P-78 | Under the key for this phone's next step, on the progress page (outline on arrival, filled after the code was shown once) | "Do this when the other wallet is ready." |
 | P-79 | Names of the two flows (mock titles; the guide plate may carry it as its title in place of P-66 — owner's call) | "The offline wallet starts" · "The Transmitter starts" |
-| P-74 | Above the field list, after a pasted transaction that names no network | Transmitter: "This transaction does not name a network. The app sends it on {Network}." · Offline: "This transaction does not name a network. The app signs it for {Network}." |
+| P-74 | Above the field list, after a pasted transaction that names no network. On the Transmitter: a Caution alert (lit legend, body, `role="status"`) above the P-25 check list, with P-82 as the network line (critique 4) | Transmitter: "This transaction does not name a network. The app sends it on {Network}." · Offline: "This transaction does not name a network. The app signs it for {Network}." |
 | P-80 | Validity window, Transmitter only: the ledger it last read (progress page and Transmit page) | "Last validated ledger: {n}" |
 | P-81 | Validity window, Transmitter only: the word beside the lamp | "{n} ledgers until the time limit" |
+| P-82 | Transmit step page, P-25 check list, in place of "Network: {Network}" wherever P-74 shows (a pasted hex blob or JSON with no network): the Network is assumed, not checked (critique 4 P1) | "Network: {Network}, not checked" |
 | P-73 | Scan plate lines where none is approved | Transmit, before a scan: "Scan a code from the offline wallet." · Transmit, waiting for the signed code: "Scan the signed transaction from the offline wallet." · Offline Sign: "Scan the unsigned transaction from the Transmitter wallet." |
 
 **Approved words this change removes (owner approval needed to remove them):**
@@ -1032,7 +1079,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 | 7 | Was-online stamp + P-4; Text E on import | 1, 6 | key-create-kind-step, key-change-kind |
 | 8 | No Seed Method question for Offline; P-63 on a Passkey-Derived Seed Wallet's change key | 1 | key-create-kind-step, key-change-kind |
 | 24 | Animated QR on every QR plate; progress on every scan plate; P-64, P-65 | 3, 5 | key-route-transmitter-builds, key-round-guide |
-| 14, 17 (2026-11-15) | Round progress page and step pages, by who starts; QR / Text switch and Copy on every hand-off plate; raw JSON in every paste field; P-66 to P-81; the Transmitter's validity window | 3, 5 | key-round-offline-starts, key-round-transmitter-starts, key-round-guide |
+| 14, 17 (2026-11-15) | Round progress page and step pages, by who starts; QR / Text switch and Copy on every hand-off plate; raw JSON in every paste field; P-66 to P-82; the Transmitter's validity window | 3, 5 | key-round-offline-starts, key-round-transmitter-starts, key-round-guide |
 | 9 | Transmit step, P-25/P-26, expiry | 3, 5 | both route mocks |
 | 10 | Before sending plate; show-before-sending screen; P-24 | 8 | key-transmit-show-before-sending |
 | 11 | Signed QR plate, no Send key, P-12 | 3 | key-route-offline-builds |
@@ -1078,7 +1125,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
    continuous scan, "Make the code larger", spoken status). A typed text form of a
    2 KB payload is not offered. Confirm.
 
-10. **Round guide drafts P-66 to P-81** (2026-11-15) need owner approval,
+10. **Round guide drafts P-66 to P-82** (2026-11-15) need owner approval,
     and the removal of "Scan n of 3" / "Scan n of 2" too.
 11. *Resolved 2026-11-15: progress page and step pages are separate, so the code has its own page.* **Guide length on a phone**. Six steps take about a third
     of a 390px screen above the QR. The mock keeps every step visible, as

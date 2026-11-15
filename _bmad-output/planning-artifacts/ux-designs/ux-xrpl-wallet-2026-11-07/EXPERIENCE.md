@@ -421,18 +421,31 @@ data, never the QR's `ur:` encoding. The QR keeps UR with fountain codes
 |---|---|---|
 | Request (Offline → Transmitter) | Readable JSON: the transaction fields, the request ID, the Build hash, the Account, the Network | Yes |
 | Data to Sign (Transmitter → Offline) | Readable JSON: Sequence, Fee, ledger index, key state, request ID, Build hash, the Network | Yes |
-| Unsigned Transaction (Transmitter-builds) | The transaction JSON, as XRPL tools write it | No |
-| Signed Transaction | The transaction JSON with `SigningPubKey` and `TxnSignature` | No |
+| Unsigned Transaction (Transmitter-builds) | The transaction JSON, as XRPL tools write it, plus one extra top-level field `xrplBench` with `network` and `ledgerIndex` | Yes, in `xrplBench` |
+| Signed Transaction | The transaction JSON with `SigningPubKey` and `TxnSignature`, plus `xrplBench` with `network`. The Transmit paste field **also accepts a hex `tx_blob`** (owner 2026-11-15) | Yes in JSON; no in hex |
 
 - The JSON is formatted (one field a line), selectable, in the data face, in a
   recessed box that scrolls inside itself after about eleven lines. Copy copies
   it all.
 - Pasted JSON passes the same checks as a scanned code (exact shape, Network,
   Account, fee cap, refusals P-16/P-17, P-26, P-36). A wrong kind is P-36.
-- **No network in the text.** A pasted Unsigned or Signed Transaction does not
-  name a network (Mainnet, Testnet and Devnet blobs carry no `NetworkID`). The
-  receiving Wallet takes it as its own Network and says so in P-74, above the
-  field list, before Sign or Send. The commit key stays as today.
+- **The extra field** (owner 2026-11-15). The app's extra data sits in one
+  field at the same level as the ledger fields: `"xrplBench": { "network":
+  "mainnet", "ledgerIndex": 91204227 }` (`ledgerIndex` on the Unsigned only).
+  The name `xrplBench` is `[ASSUMPTION]`: lower camel case, so it cannot be a
+  ledger field, which are upper camel case. The receiving app reads it, then
+  removes it before any check, signing or encoding; it is never signed or
+  sent. A wrong `network` in it is refused like a wrong envelope Network
+  (P-17, P-55). With `ledgerIndex` present, the offline review shows the window
+  in time (P-13, P-15) as from a QR. Another XRPL tool may refuse the extra
+  field, so a user who takes the JSON to another tool removes it.
+- **No network in the text.** JSON without `xrplBench` (for example from
+  another tool) and a pasted hex `tx_blob` do not name a network (Mainnet,
+  Testnet and Devnet blobs carry no `NetworkID`). The receiving Wallet takes it
+  as its own Network and says so in P-74, above the field list, before Sign or
+  Send. The commit key stays as today. A pasted Unsigned without `ledgerIndex`
+  shows "valid until ledger {n}" with no duration (approved P-12/P-13 forms
+  without the time part are a build detail to confirm against their text).
 - The Transmitter turns pasted Signed JSON into the blob it sends; the hash
   shown is the hash of that blob.
 
@@ -803,13 +816,13 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 12. **Copy across an air gap** `[NOTE FOR UX]`. A copy stays on the phone
     that made it. Copy is for reading and for shared-clipboard setups, not a
     new route across the gap (see Open Question 9).
-13. **Pasted Unsigned JSON has no ledger index** `[NOTE FOR UX]`. The QR
+13. *Resolved 2026-11-15: the `xrplBench` field carries it; without it, no duration.* **Pasted Unsigned JSON has no ledger index** `[NOTE FOR UX]`. The QR
     envelope carries the ledger index the Transmitter saw, which the offline
     review uses for the window in time (P-13) and for P-15. Pasted JSON has
     only `LastLedgerSequence`, so the review can say "valid until ledger {n}"
     but not how long that is. Options: keep the duration out for pasted JSON,
     or refuse pasted Unsigned JSON. Words for either are the owner's call.
-14. **Signed hex on paste** `[ASSUMPTION]`. The owner chose JSON for the
+14. *Resolved 2026-11-15: yes, the Transmit paste field accepts hex too.* **Signed hex on paste**. The owner chose JSON for the
     Signed text. Other XRPL tools usually give a hex `tx_blob`; accepting hex
     too in the Transmit paste field would need no new words. Confirm.
 

@@ -124,7 +124,11 @@ RAW = {
   "Fee": "12",
   "Sequence": 4127,
   "LastLedgerSequence": 91204245,
-  "SigningPubKey": ""
+  "SigningPubKey": "",
+  "xrplBench": {
+    "network": "mainnet",
+    "ledgerIndex": 91204227
+  }
 }""",
  'signed': """{
   "TransactionType": "Payment",
@@ -135,7 +139,10 @@ RAW = {
   "Sequence": 4127,
   "LastLedgerSequence": 91204377,
   "SigningPubKey": "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
-  "TxnSignature": "8D3F…0C07"
+  "TxnSignature": "8D3F…0C07",
+  "xrplBench": {
+    "network": "mainnet"
+  }
 }""",
 }
 
@@ -195,7 +202,7 @@ rows = [
         phone('Transmitter wallet (daily phone)', guide('R2', 2) + handover('off')
               + handoff('Unsigned transaction', NET, [P33], 14, animated=True), tabs='tx', active='New transaction', wallet='Carrier', kind='Transmitter'),
         phone('Offline wallet (old phone)', plate('', f'<h2 class="title">{esc(P3)}</h2>') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), tabs='offline', active='Sign', wallet='Savings', kind='Offline')),
-    row('<b>Pasted raw transaction on Transmit.</b> The Signed JSON was pasted, not scanned. It names no network, so the Transmitter says it uses its own (P-74) above the field list, then Send as today. The Text view of the Unsigned plate shows the transaction JSON.',
+    row('<b>Pasted raw transaction on Transmit.</b> A signed hex tx_blob from another tool was pasted, not scanned. Hex names no network, so the Transmitter says it uses its own (P-74) above the field list, then Send as today. The Text view of the Unsigned plate shows the transaction JSON with the extra <code>xrplBench</code> field at the same level.',
         phone('Transmitter wallet (daily phone)', guide('R1', 6)
               + plate('', f'<h2 class="title">Signed transaction</h2>{stamps_net(NET)}'
                       + alert('caution', 'Caution', esc(DRAFT['P-74-tx'].format(net=NET)))

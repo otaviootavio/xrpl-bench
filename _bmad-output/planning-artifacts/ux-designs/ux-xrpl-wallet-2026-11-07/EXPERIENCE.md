@@ -218,7 +218,7 @@ ASD-STE100 dictionary is not done yet.
 | P-15 | Window longer than usual (Transmitter-builds) | "This transaction is valid for more time than usual: {n} ledgers. During this time, a person who has the transaction can send it." |
 | P-16 | Refusal heading on the offline device | "The app did not sign the transaction." followed by the reason, P-17 |
 | P-17 | Refusal reasons, offline | Request ID or Build hash: "This data is for a different request." · Malformed: "This data has an incorrect value, or a value is missing." · Fee: "The fee is more than the fee limit." · Network: "This transaction is for {Network}. This wallet is for {Network}." · Account: "This transaction is for {address}. This wallet signs for {address}." · Unknown type or field: "The app cannot show {name} in words." · Pre-set signature: "This transaction has a signature already." · Partial payment: "This is a partial payment. The app does not sign partial payments." |
-| P-18 | Kept transaction plate | Title "Kept transaction". Line "This device keeps the transaction until you record the result. A lock erases the transaction." Keys: "I know the result" · "Start the request again" · "Cancel this transaction" |
+| P-18 | Kept transaction plate | Title "Kept transaction". Line "This device keeps the transaction until you record the result. A lock erases the transaction." Keys: "I know the result" · "Start the request again" · "Cancel this transaction" *(2026-11-15: "I know the result" and "Cancel this transaction" are superseded by drafts P-84 on the last step, pending owner approval; Open Question 24. Words unchanged here.)* |
 | P-19 | Same Build notice at review | "You signed the same transaction before." + the earlier-signing record |
 | P-20 | Retry case (a): higher Sequence received | "The ledger probably applied the earlier transaction. The ledger used its Sequence. Look at the history on the Transmitter wallet before you pay again." Keys: "Check first" · "This is a new payment" |
 | P-21 | Retry case (b): window of the earlier one passed | "The ledger cannot apply the earlier transaction now. Only this transaction can apply." |
@@ -277,7 +277,7 @@ Behavioural. The visual specs are in `DESIGN.md`.
 | **Consequence block** | Texts A–E | Plain lines are a list. Each WARNING is a caution Alert. Where acknowledgement is required, a checkbox (P-6) follows each warning Alert and the step's forward key is `aria-disabled` with P-7 in visible text until every box is ticked. Nothing is collapsed or behind a "more" key. |
 | **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row. *Changed 2026-11-15:* no scan count; the **Round guide** above the plate says which step this is and which device to use. Under the Network row, a **QR / Text switch** (P-70) and a **Copy** key (P-71) on both views (see §Round guide). Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance: the device cannot know the other side scanned it. |
 | **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts raw data, in every scan flow: the JSON that the other plate's Copy gives (see §Round guide, "Raw text"). A pasted transaction that names no network is taken as this Wallet's Network, with P-74 (a Caution alert) before Sign or Send. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
-| **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming its device. Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Above it, in the order of operations: the one filled key for this phone, the hand-over line P-69 when the current step is on the other device, then the outline key. On arrival the filled key shows the code and the outline key is this phone's next step with P-78; after the code was shown once, the two swap and the hand-over line drops to body weight, paired with the outline "Show …" key under it (critique 3 P1, critique 4 P2: §Round guide, "Which key is filled"). On the offline phone at step 5 the Kept transaction plate sits between these keys and the guide (critique 4 P2). Each step has its own page with a short header (P-75) and "Back to the steps" (P-76). |
+| **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming its device. Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Above it, in the order of operations: the one filled key for this phone, the hand-over line P-69 when the current step is on the other device, then the outline key. On arrival the filled key shows the code and the outline key is this phone's next step with P-78; after the code was shown once, the two swap and the hand-over line drops to body weight, paired with the outline "Show …" key under it (critique 3 P1, critique 4 P2: §Round guide, "Which key is filled"). On the offline phone at step 5 the Kept transaction plate (summary and line, no keys) sits under these keys and the guide is omitted. The round ends on the offline phone with its own last step, "Record the result." (2026-11-15, §Round guide, "The last step"). Each step has its own page with a short header (P-75) and "Back to the steps" (P-76). |
 | **QR / Text switch and Copy** (2026-11-15, drafts) | Every QR hand-off plate (request, Data to Sign, Unsigned, Signed) | A two-tab switch (P-70), QR code first and selected on arrival. Text shows the payload as **raw data, never the QR's `ur:` encoding** (owner 2026-11-15): the transaction JSON for an Unsigned or Signed Transaction, readable JSON for a request or a Data to Sign. It is what every paste field accepts. Copy (P-71) copies that text on both views; P-71's line shows in `role="status"` and stays. On the Signed plate, Copy also shows P-24 (approved, reused) as a caution under it, and it stays (owner 2026-11-15). |
 | **Transmit scanner** | Transmitter | One scanner. A Data-to-Sign Request opens the answer screen. A Signed Transaction opens the Transmit step. An Unsigned Transaction gets "Scan this with the offline wallet, not here." |
 | **Read-placeholder** | Offline New transaction forms | In the exact slot of the online reading: legend unchanged, value replaced by P-1 in body text. Never "0", "—", a skeleton, or a cached figure. |
@@ -285,7 +285,7 @@ Behavioural. The visual specs are in `DESIGN.md`.
 | **Kind stamp, Was-online stamp** | Card, Local settings heading, Wallet kind plate | Static text, no interaction. The Was-online stamp is always followed by P-4. |
 | **Signing-network well** | Signing review | Not a control. Holds the screen's heading (above). |
 | **Transaction field list** | Signing review, Transmit step, show-before-sending | One row per field and flag, in words. `SendMax` reads "At most {amount} can leave your account". A risky row (route-checks.md list) carries its caution Alert directly under it, in the words of P-53. A refused field ends the list with the P-16/P-17 refusal, and the Sign key is not rendered, because there is nothing left to sign. |
-| **Kept transaction plate** | Offline, after signing | P-18. It stays on New transaction while the Wallet is unlocked, and New transaction opens on it until the outcome is marked. "Start the request again" re-opens the request QR with a new request ID, using the same Build. "I know the result" and "Cancel this transaction" erase the Build, so each asks first (P-61). |
+| **Kept transaction plate** | Offline, after signing | P-18 title and line. It stays on New transaction while the Wallet is unlocked, and New transaction opens on it until the result is recorded. *Changed 2026-11-15 (owner, drafts):* on the progress page it shows the summary and the line with **no keys**; its keys move to the last step's page, "Record the result." (step 7), where "The transaction was sent" erases the Build at once, "The transaction was not sent" asks first (P-61), and "Start the request again" (approved, unchanged) re-opens the request QR with a new request ID, using the same Build. P-18's "I know the result" and "Cancel this transaction" are superseded there, pending owner approval (§Round guide, "The last step"). |
 | **Earlier-signing record** | Retry, Signed-by-this-wallet plate | Read-only. Holds no blob and no key. Survives a lock. |
 | **Irreversible confirm** | Change to an online wallet; master key off | Today's master-key pattern: typed phrase on Mainnet (held key until typed), then the Signing Check. |
 | **Commit key** | Transmit step only | See §State Patterns, "Transmit step". At most one per screen. |
@@ -303,7 +303,8 @@ Behavioural. The visual specs are in `DESIGN.md`.
 | **Request shown** | Round guide at step 2 with P-69 (Transmitter), request QR plate ("Data to sign needed", P-9, P-10) and the Data-to-Sign scan plate under it (P-11). The Build fields are read-only. | Data to Sign scanned; Change the transaction (back to Building with a new request ID) |
 | Data refused | Refusal Alert (P-16/P-17) under the scan plate. The request QR stays. | Another scan |
 | **Signing review** | Signing-network well, complete field list, P-13, P-14 when tripped, W1–W5 when they apply | Sign → Signing Check; Do not sign → Request shown |
-| **Signed** | Round guide at step 5 with P-69 (Transmitter), signed QR plate (P-12) and the Kept transaction plate (P-18). No Send key anywhere. | I know the result / Cancel → Building (empty); Start the request again → Request shown |
+| **Signed** | Progress page at step 5: "Show the signed transaction", P-69 (Transmitter), "Record the result." (P-83) with P-78, and the Kept transaction plate (summary, P-18 line, no keys). No Send key anywhere. | "Record the result." → Result |
+| **Result** (2026-11-15, drafts) | Step 7 page: the Kept transaction plate, P-85, then "The transaction was sent" · "Start the request again" · "The transaction was not sent" (P-84). Nothing is logged. | Sent → Building (empty); Not sent → P-61 → Building (empty); Start the request again → Request shown |
 | Locked at any point | The kept Build and request ID are erased. On the next unlock the tab opens empty. The signed list stays. | — |
 
 ### Retry (OS-FR-16)
@@ -347,7 +348,8 @@ is accepted.
 | Refused on the offline side | Still waiting | P-16/P-17 under the scanner, nothing signed, scanner ready |
 | Signing review | Waiting | As the Offline-builds review, plus P-13 in ledgers, P-15 when longer than usual, P-53 under risky rows, W1/W3 where they apply |
 | Do not sign | Waiting; the user goes back on this device by hand | P-34, back to the Sign screen |
-| Signed | Scans → Transmit step (checks, fields, Send) | Round guide at step 4 with P-69 (Transmitter), signed QR. The signing joins "Signed by this wallet", and Same Build detection applies on later Builds of this Wallet. No kept Build: the Build is the Transmitter's |
+| Signed | Scans → Transmit step (checks, fields, Send) | Round guide at step 4 with P-69 (Transmitter), signed QR, and "Record the result." (P-83) as this phone's next own step. The signing joins "Signed by this wallet", and Same Build detection applies on later Builds of this Wallet. No kept Build: the Build is the Transmitter's |
+| Result (2026-11-15, drafts) | Outcome, with P-69 "Use the Offline wallet now." under it | Step 6 page: summary, P-85, "The transaction was sent" · "The transaction was not sent" (P-84). Either ends the round: the Sign scanner is ready again. Nothing is logged |
 | Window passed | "Expired. Nothing was sent." The Unsigned plate offers to make it again with new values | — |
 | Transmitter locked, or Sync removed, mid-round | The Unsigned Transaction is dropped. A signed QR scanned later still enters the Transmit step; with no Sync and no answered request, the expected Account is confirmed on screen (P-27) | — |
 | Offline locked mid-round | — | Nothing is kept. The Unsigned QR can be scanned again after unlock |
@@ -396,7 +398,8 @@ never pushed below the fold:
   current step is on the other device) → the other key as the outline key →
   the **validity window** (on the
   Transmitter only, see below) → on the offline phone at step 5, the Kept
-  transaction plate P-18 (critique 4: above the guide) → the Round guide
+  transaction plate P-18 (summary and line, no keys since 2026-11-15; the
+  guide is omitted there, see below) → the Round guide
   plate → the round-level keys (P-10 "Change the transaction").
 - **Step page.** One page for each step this phone takes part in. Order: the
   step header (P-75 line, then the bold line, which takes focus: the step's
@@ -416,8 +419,11 @@ never pushed below the fold:
   Network stays on every route screen.
 - **No step list after signing on the offline phone** (owner 2026-11-15). Once the
   Offline Wallet has signed (offline-starts step 5: the Kept transaction plate shows),
-  its own steps are over, so its progress page omits the Round guide: the page is the
-  primary key, the Kept transaction plate and nothing else. The same holds for the
+  its progress page omits the Round guide: the page is the two keys, the hand-over
+  line and the Kept transaction plate. *Reason restated 2026-11-15 (step 7 added):*
+  this phone still has one step, "Record the result.", but what is left (step 6 on
+  the Transmitter, then step 7 here) is exactly what the keys and P-69 already say,
+  so the list adds nothing. The same holds for the
   P-61 confirm over it and for the frame before a lock. The Transmitter keeps its
   guide until the outcome.
 - **Leaving and coming back.** "Back to Wallet" leaves the round view and **keeps the
@@ -568,19 +574,21 @@ On arrival nothing changes: "Show …" filled, the semibold hand-over line, then
 the next own step with P-78. Words unchanged.
 
 "Change the transaction" stays apart under the guide in both states; the Kept
-transaction plate sits above the guide (critique 4 P2).
+transaction plate (no keys since 2026-11-15) follows the keys, and the guide is
+omitted after signing.
 
 **Two flows, by who starts** (owner 2026-11-15). The guide, the mocks and the
 user's words follow who starts the round, because the two flows differ:
 
-- **The offline wallet starts** (P-79; Offline-builds route, 6 steps). The
+- **The offline wallet starts** (P-79; Offline-builds route, 7 steps). The
   offline wallet makes the transaction, asks the Transmitter only for what it
-  cannot know (Sequence, Fee, ledger index, key state), signs, and the
-  Transmitter sends. Three codes cross: request, Data to Sign, signed.
-- **The Transmitter starts** (P-79; Transmitter-builds route, 5 steps). The
+  cannot know (Sequence, Fee, ledger index, key state), signs, the
+  Transmitter sends, and the offline wallet records the result. Three codes
+  cross: request, Data to Sign, signed.
+- **The Transmitter starts** (P-79; Transmitter-builds route, 6 steps). The
   synced Transmitter makes the whole unsigned transaction with live reads, the
-  offline wallet checks every field and signs, and the Transmitter sends. Two
-  codes cross: unsigned, signed.
+  offline wallet checks every field and signs, the Transmitter sends, and the
+  offline wallet records the result. Two codes cross: unsigned, signed.
 
 | Who starts | Step | Device | Words (P-68, draft) | Shown on |
 |---|---|---|---|---|
@@ -590,11 +598,71 @@ user's words follow who starts the round, because the two flows differ:
 | | 4 | Offline | "Sign the transaction." | Signing review |
 | | 5 | Transmitter | "Scan the signed transaction." | Signed (offline), Transmit scanner after step 3 (Transmitter) |
 | | 6 | Transmitter | "Send the transaction." | Transmit step |
+| | 7 | Offline | "Record the result." (P-83, 2026-11-15) | Signed (offline: the key after the code), Result (offline); the Transmitter's outcome names it with P-69 |
 | The Transmitter | 1 | Transmitter | "Make the transaction." | Review |
 | | 2 | Offline | "Scan the unsigned transaction." | Unsigned shown (Transmitter) |
 | | 3 | Offline | "Sign the transaction." | Signing review |
 | | 4 | Transmitter | "Scan the signed transaction." | Signed (offline), Unsigned shown after signing (Transmitter) |
 | | 5 | Transmitter | "Send the transaction." | Transmit step |
+| | 6 | Offline | "Record the result." (P-83, 2026-11-15) | Signed (offline: the key after the code), Result (offline); the Transmitter's outcome names it with P-69 |
+
+**The last step: the offline wallet records the result** (owner 2026-11-15:
+"you are missing a step that is the last step of confirming the tx on the
+offline wallet ... We will not keep the log of this last stage, we keep the log
+only of the signed ones. This last step is just to end the flow on the offline
+wallet side."). Drafts P-83 to P-85.
+
+- **Words.** The step is "Record the result." (P-83): it echoes the approved
+  P-18 line "This device keeps the transaction until you record the result."
+  The keys are the user's report of what the Transmitter showed, because this
+  phone never reads the outcome: "The transaction was sent" · "The transaction
+  was not sent" (P-84; they match the outcome words "Validated" and "Expired.
+  Nothing was sent."). They do not reuse P-67 "Done" (one word, one meaning).
+  The owner's "sign again" is the approved P-18 "Start the request again",
+  whose behaviour is exactly that (same Build, new request ID, step 2), so no
+  new words. P-85 under the summary covers Unknown: "If you do not know the
+  result, check the transaction hash on the Transmitter wallet first."
+- **The offline wallet starts (step 7).** The page: step header, the Kept
+  transaction plate (P-18 title, Amount, full Destination, DestinationTag,
+  the full grouped hash to match the Transmitter's outcome, P-18 line), P-85,
+  then the keys by consequence: "The transaction was sent", the one filled
+  key; "Start the request again", outline; "The transaction was not sent"
+  alone under a hairline, `danger`. Then "Back to the steps".
+  - *Sent* ends the round: the Build is erased, New transaction opens empty.
+    **No confirm**: after Validated the Sequence is used, so P-61's one fact
+    ("valid until ledger {n}") no longer matters, and a confirm on the happy
+    path is friction with no safety value.
+  - *Not sent* ends the round the same way but **asks first (P-61, as
+    approved)**: the user believes nothing was sent, and that is exactly when
+    a signed transaction still valid until its LastLedgerSequence matters, and
+    erasing removes "Start the request again". This is why it is `danger`
+    (Reservation Rule: it opens a destructive confirm). It also covers the old
+    "Cancel this transaction" (stop before anything was sent).
+  - *Start the request again* erases nothing; back to step 2 with a new
+    request ID; the retry checks (P-19 to P-22) decide when the Data to Sign
+    returns. The way on after Unknown (after P-85) or Expired.
+- **The Transmitter starts (step 6).** No kept Build, so no P-18 plate, no
+  P-61 and **no retry key**: a new try needs a new unsigned transaction from a
+  new Transmitter round, so on this phone "sign again" would act exactly like
+  "not sent". The page: the summary (with the hash), P-85, "The transaction
+  was sent" (filled) · "The transaction was not sent" (outline). Both end the
+  round the same way, and the words differ only so both routes read the same:
+  the Sign tab opens with its scanner ready.
+- **Nothing is logged** for this step on either route. The signing stays in
+  "Signed by this wallet" as today, and Same Build detection still applies.
+- **The progress page leads to it.** After the signed code: on arrival "Show
+  the signed transaction" is filled and "Record the result." is the outline
+  key with P-78; once the code was shown, "Record the result." is the filled
+  key (the "Which key is filled" rule, unchanged).
+- **The outcome points to it.** After Send the Transmitter's outcome (all
+  three) has P-69 "Use the Offline wallet now." under the plate (an existing
+  draft): the round's current step is now the offline phone's.
+- **Supersedes** (owner approval needed): P-18's keys "I know the result" ·
+  "Cancel this transaction" and their place on the Kept transaction plate;
+  and the bullet "The happy-path ending keeps P-61" below. Approved words are
+  not reworded: they are replaced by drafts pending approval.
+  `mockups/key-route-offline-builds.html` (from `gen_mocks.py`) still shows
+  the P-18 keys; the spine wins on conflict.
 
 A device does not know when the other device scanned its code, so the guide
 moves on a device only when that device acts (it scans, signs or sends). The
@@ -602,7 +670,8 @@ showing device keeps "Now" on the other device's step until it scans the
 answer. That is true and needs no new words.
 
 **Outcomes.** After Send, the outcome replaces the guide (today's outcome
-words). On a refusal (P-16/P-17, P-26, P-36, P-55) the guide stays on the
+words), with P-69 "Use the Offline wallet now." under it (2026-11-15: the last
+step is the offline phone's). On a refusal (P-16/P-17, P-26, P-36, P-55) the guide stays on the
 current step; the refusal says what to do.
 
 **How a round ends, and when something goes wrong** (2026-11-15, critique
@@ -624,7 +693,10 @@ P1-4; mocks: the last rows of each flow page). No new words.
   `TransmitStep`). The one key forward is the bar's shipped "Back to Wallet";
   it is not repeated at the bottom (no second key with the same name). No
   resend key on any outcome.
-- **The offline phone, the offline wallet starts.** It cannot know the
+- **The offline phone, the offline wallet starts.** *Superseded 2026-11-15
+  by "The last step" above for the keys:* the plate keeps its summary and line
+  but no keys, and the round ends at step 7. The history below is kept as the
+  record. It cannot know the
   outcome, so it stays at step 5 with the Kept transaction plate (P-18, keys
   in P-18 order); every step-5 frame shows it. *Changed 2026-11-15 (critique
   4 P2):* the plate sits directly under the primary key area ("Show the
@@ -643,7 +715,8 @@ P1-4; mocks: the last rows of each flow page). No new words.
   Erase ends the round and New transaction opens empty.
   "Start the request again" erases nothing. After Expired or Unknown it is
   the way on (Flow 4).
-- **The happy-path ending keeps P-61** (2026-11-15). After the Transmitter
+- *Superseded 2026-11-15 (owner, step 7): "The transaction was sent" asks
+  nothing; P-61 guards "The transaction was not sent" only.* **The happy-path ending keeps P-61** (2026-11-15). After the Transmitter
   shows Validated, the last act on the offline phone is "I know the result"
   → P-61. No success-worded confirm is drafted: the offline phone cannot know
   the outcome, so words like "sent" would state a fact this device never
@@ -651,9 +724,10 @@ P1-4; mocks: the last rows of each flow page). No new words.
   again"), and "valid until ledger {n}" is the one fact that still matters if
   the user marks the wrong result. With Amount and Destination above the
   question, the user sees which transaction they erase.
-- **The offline phone, the Transmitter starts.** No kept Build. It stays at
-  step 4; the signing is in "Signed by this wallet" (Sequence, hash, valid
-  until ledger, signed at).
+- **The offline phone, the Transmitter starts.** No kept Build. After its
+  code it waits on "Record the result." (step 6, 2026-11-15), which ends its
+  side and returns the Sign tab to ready; the signing is in "Signed by this
+  wallet" (Sequence, hash, valid until ledger, signed at).
 - **Failures on a step page.** A refusal sits under the scan plate with the
   camera still on, `role="alert"`, an alert lamp beside P-16 and the P-17
   reason under it. Scanning too early (the request read again on the
@@ -772,12 +846,17 @@ them until the owner approves them.
 | P-80 | Validity window, Transmitter only: the ledger it last read (progress page and Transmit page) | "Last validated ledger: {n}" |
 | P-81 | Validity window, Transmitter only: the word beside the lamp | "{n} ledgers until the time limit" |
 | P-82 | Transmit step page, P-25 check list, in place of "Network: {Network}" wherever P-74 shows (a pasted hex blob or JSON with no network): the Network is assumed, not checked (critique 4 P1) | "Network: {Network}, not checked" |
+| P-83 | Last step of both routes, on the offline phone (P-68 step words; also the progress key and the step header) | "Record the result." |
+| P-84 | Last step page, the result keys (both routes; replace P-18's "I know the result" and "Cancel this transaction", which need owner approval to remove) | "The transaction was sent" · "The transaction was not sent" |
+| P-85 | Last step page, under the summary, above the keys (both routes) | "If you do not know the result, check the transaction hash on the Transmitter wallet first." |
 | P-73 | Scan plate lines where none is approved | Transmit, before a scan: "Scan a code from the offline wallet." · Transmit, waiting for the signed code: "Scan the signed transaction from the offline wallet." · Offline Sign: "Scan the unsigned transaction from the Transmitter wallet." |
 
 **Approved words this change removes (owner approval needed to remove them):**
 "Scan 1 of 3", "Scan 2 of 3", "Scan 3 of 3" (approved 2026-11-10) and the
-Transmitter-builds "Scan 1 of 2" / "Scan 2 of 2". **Approved words reused in a
-new place:** P-24 under Copy on the Signed plate; P-51 "Valid until ledger {n}" on the
+Transmitter-builds "Scan 1 of 2" / "Scan 2 of 2"; and (2026-11-15) P-18's keys
+"I know the result" and "Cancel this transaction", replaced by P-84 on the last
+step's page. **Approved words reused in a
+new place:** P-18's title, line and "Start the request again" on the last step's page (2026-11-15); P-24 under Copy on the Signed plate; P-51 "Valid until ledger {n}" on the
 Transmitter's validity window (see issue #68 on reuse); the shipped
 "None." (`transmitter-words.ts` NONE, also P-32's empty word) as the
 DestinationTag value when a transaction has no tag, on the signing review,
@@ -794,8 +873,8 @@ the Transmit page and the Kept transaction (issue #68: a word-reuse point,
   that share a clipboard (for example two windows on one computer, for a test).
   OS-SM-1: three scans and no field typed twice.
 - **Round guide** (*replaces "Scan count", owner 2026-11-15*). The
-  Offline-builds route has 6 steps and the Transmitter-builds route 5 (P-68
-  lists). Both devices show the same list with the same step marked, so the
+  Offline-builds route has 7 steps and the Transmitter-builds route 6 (P-68
+  lists; 2026-11-15, each ends with "Record the result." on the offline phone). Both devices show the same list with the same step marked, so the
   user can look from one phone to the other and see the same place. A device
   that cannot know the round yet (the Transmitter's Transmit tab before it
   scans a request; the Offline Sign tab before it scans an Unsigned
@@ -972,10 +1051,10 @@ Left is the offline phone, right is the daily phone. See
 | 4 | Scans. Checks pass. **Signing review**: well "You are signing for **Mainnet**", the complete transaction, "Time limit: approximately 10 minutes" | Waits on Transmit |
 | 5 | **Sign** → Signing Check → signed QR, guide step 5, P-12; Kept transaction plate below | Scans the signed QR (guide step 5) → checks (P-25), the fields, and the orange **Send** |
 | 6 | — | Send → **Climax: "Validated"** with amount and hash |
-| 7 | He presses "I know the result". The Build is cleared. | — |
+| 7 | The progress page's filled key is "Record the result." (step 7). He matches the hash with the Transmitter's outcome and presses "The transaction was sent". The Build is cleared; nothing is logged (2026-11-15). | Outcome, "Use the Offline wallet now." |
 
 Edge, slow: at step 6 the window has passed. The Transmitter says "Expired.
-Nothing was sent." On the old phone the Kept transaction is still there, and he
+Nothing was sent." On the old phone he opens "Record the result." and
 presses "Start the request again" with nothing re-typed. The Build is the same,
 so the review shows P-19 and the retry table decides (case b).
 
@@ -984,15 +1063,16 @@ so the review shows P-19 and the retry table decides (case b).
 → `mockups/key-retry.html` (the spine wins on conflict)
 
 1. The Transmitter reported Unknown. He does not know whether it went through.
-2. On the old phone the Kept transaction is still there. **Start the request
-   again** → request QR → the Transmitter answers.
+2. On the old phone "Record the result." (step 7) shows the Kept transaction
+   and P-85. **Start the request again** → request QR → the Transmitter answers.
 3. The Data to Sign has a **higher Sequence** → P-20, the earlier record
    (Sequence 4127, hash, valid until ledger 91 204 377, signed 14:02) and the
    keys "Check first" and "This is a new payment".
 4. He presses "Check first". On the daily phone, History shows the payment
    validated.
-5. **Climax:** he presses "I know the result" on the old phone, and nothing is
-   paid twice.
+5. **Climax:** he opens "Record the result." on the old phone and presses
+   "The transaction was sent" (2026-11-15; was P-18's "I know the result"), and
+   nothing is paid twice.
 
 Variant: same Sequence, earlier window still open → P-22, and he re-signs with
 the same Sequence. If the earlier one had already applied, the Transmit step
@@ -1138,7 +1218,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
    continuous scan, "Make the code larger", spoken status). A typed text form of a
    2 KB payload is not offered. Confirm.
 
-10. **Round guide drafts P-66 to P-82** (2026-11-15) need owner approval,
+10. **Round guide drafts P-66 to P-85** (2026-11-15) need owner approval,
     and the removal of "Scan n of 3" / "Scan n of 2" too.
 11. *Resolved 2026-11-15: progress page and step pages are separate, so the code has its own page.* **Guide length on a phone**. Six steps take about a third
     of a 390px screen above the QR. The mock keeps every step visible, as
@@ -1187,6 +1267,10 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
     round from New transaction on the Transmitter. No approved or shipped
     words point there from the Transmitter, so the mocks add none. Owner:
     words for a pointer (one per route), or keep the page as it is?
+    *(2026-11-15, step 7:)* every outcome now has P-69 "Use the Offline wallet
+    now." under it, which points to the offline phone's last step on both
+    routes. On Transmitter-starts it still does not say that a new try is a new
+    round on the Transmitter.
 21. **P-24 on the Signed plate's QR view** (critique 2 polish, 2026-11-15).
     The QR code of a signed transaction is a bearer copy too: a camera that
     sees it can send it until LastLedgerSequence. The spine places P-24 only
@@ -1210,6 +1294,14 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
     words unchanged. Owner: keep P-33 as approved, drop its second sentence
     on the round step page (the progress page carries the next step), or
     other words?
+24. **The last step replaces P-18's keys** (owner decision 2026-11-15, drafts
+    P-83 to P-85; §Round guide, "The last step"). Approve: the step words
+    "Record the result."; the keys "The transaction was sent" · "The
+    transaction was not sent" in place of "I know the result" · "Cancel this
+    transaction"; the owner's "sign again" as the approved "Start the request
+    again" (or a draft of its own); P-61 on "not sent" only; no retry key on
+    Transmitter-starts; the step list still omitted after signing on
+    offline-starts.
 
 ## Notes For The Build (today's code that must change)
 

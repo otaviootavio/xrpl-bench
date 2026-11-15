@@ -60,7 +60,7 @@ components:
     note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the kind stamp, the wallet name (semibold 0.875rem), the Network label and Real funds on Mainnet, wrapping as one flex row; a scribe hairline under it. About a third of the shell's height. 2026-11-15 polish: in the identity line each stamp and the Network label is one unbreakable unit (no wrap inside 'Real funds'), tracking 0.08em, stamp padding 1px 5px, gaps 4px 6px, so kind, name, Network and Real funds fit on one row in a 390px phone for 'Offline' (critique 3 minor, 2026-11-15: the 'Transmitter' line too, so both phones' bars have the same height; tracking 0.05em, stamp padding 1px 4px, gap 4px, the kind stamp at 0.75rem, tracking 0.08em, padding 2px 5px; a long wallet name still wraps); at 320px and 200% text they wrap a whole unit at a time and only the name may break. Kind first (2026-11-15, critique 2 P3: the two phones looked alike): the kind stamp leads the line, before the name, at 0.75rem legend (was 0.8125rem, tracking 0.12em, padding 2px 7px; reduced by critique 3 so the Transmitter line fits one row at 390px) with a 2px ink edge; the same treatment for every kind, so only the word differs (Wallet kind is not a colour). Units still wrap whole; at 320px and 200% text the kind stamp may break inside its word only when it cannot fit. The guide's Now-row device tag is unchanged."
   step-header:
     textColor: "{colors.enamel-ink}"
-    note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. Device first (2026-11-15, critique P1-2): on a step the OTHER phone takes (this phone only shows a code), line 2 is P-69 'Use the {device} now.' as the handover line at 1.1875rem, and the step's words follow as line 3 in body text (0.9375rem, regular); on a step this phone takes (scan, sign, send) the step's words stay line 2. The bold line takes focus. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
+    note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 7 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. Device first (2026-11-15, critique P1-2): on a step the OTHER phone takes (this phone only shows a code), line 2 is P-69 'Use the {device} now.' as the handover line at 1.1875rem, and the step's words follow as line 3 in body text (0.9375rem, regular); on a step this phone takes (scan, sign, send) the step's words stay line 2. The bold line takes focus. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
   handover-line:
     textColor: "{colors.enamel-ink}"
     typography: "{typography.body}"
@@ -225,7 +225,8 @@ QR frame. The QR's white plate keeps its square corners.
   key, hand-over line, outline key, then the guide; the next own step takes the
   filled slot once the code was shown, and the hand-over line then drops to
   body weight, paired with the outline key; on offline step 5 the Kept
-  transaction plate sits above the guide). It lives on the
+  transaction plate, with no keys, follows them and the guide is omitted;
+  the last step, "Record the result.", has its own page). It lives on the
   round's progress page; each step has its own page with the step header
   (`{components.step-header}`), the plate, and an `outline` "Back to the steps"
   key. → `mockups/key-round-guide.html`.
@@ -271,7 +272,8 @@ QR frame. The QR's white plate keeps its square corners.
   `destructive` fill (the confirm key inside a destructive dialog, repo-root
   Reservation Rule; 2026-11-15 polish, was `danger`; the existing gated pair
   "destructive fill label": light 5.27:1, dark 6.40:1) and `outline` Keep it.
-  "Cancel this transaction", which only opens it, stays `danger`. *Polish
+  "The transaction was not sent" (step 7, 2026-11-15; was "Cancel this
+  transaction"), which only opens it, stays `danger`. *Polish
   2026-11-15:* the outcome `dl` and the "Signed by this wallet" record use the
   `{components.tx-field-list}` style (terms in the data face, no uppercase,
   words unchanged; on the outcome the hash keeps the Data size, no protocol
@@ -288,7 +290,23 @@ QR frame. The QR's white plate keeps its square corners.
   Destination above its question. No new token. Position (critique 4 P2,
   2026-11-15): directly under the progress page's primary key area, above
   the guide, so the in-flight transaction and "I know the result" are above
-  the fold at 390×844; the guide follows as the map.
+  the fold at 390×844; the guide follows as the map. *Changed 2026-11-15
+  (owner, step 7):* the plate on the progress page has **no keys** (summary
+  and P-18 line only; the guide stays omitted after signing). Its keys move
+  to the last step's page (below).
+- **Last step page, "Record the result."** (2026-11-15, owner; drafts P-83 to
+  P-85). Offline-builds step 7: the step header, then the Kept transaction
+  plate (summary with the full grouped hash, P-18 line), P-85 as a `cap2`
+  line in ink, then the keys stacked full width, 8px apart: "The transaction
+  was sent" the page's one filled `wide` primary (3rem), "Start the request
+  again" `outline` wide (2.25rem); then under a scribe hairline (16px above,
+  12px below) "The transaction was not sent", `danger` wide (it opens the
+  P-61 erase confirm: Reservation Rule). Transmitter-builds step 6: the same
+  summary in an untitled plate, P-85, then the primary "sent" key and an
+  `outline` wide "not sent" (no erase, so no `danger`, no hairline). "Back to
+  the steps" apart under a hairline. The outcome page adds the hand-over line
+  P-69 "Use the Offline wallet now." under its plate, at the standard
+  hand-over size. No new token.
 - **DestinationTag row and the grouped hash** (2026-11-15, critique 3 P1 and
   P3, owner). Every money page (signing review, Transmit step page normal and
   from hex, the offline Kept transaction plate and the P-61 confirm) has a
@@ -320,7 +338,7 @@ QR frame. The QR's white plate keeps its square corners.
   whole first sentence; see "Bearer warning, lit word only" and its build
   note on `WarningSentence`. In the round mocks a key
   and a field-list term may break inside a word only when it cannot fit
-  (320px, 200% text: "LastLedgerSequence", "Cancel this transaction"). On the signed plate the lines are
+  (320px, 200% text: "LastLedgerSequence", "The transaction was not sent"). On the signed plate the lines are
   the not-sent and valid-until lines (OS-FR-11). An animated code (OS-FR-24)
   keeps the same white plate and size. Below it are an `outline` Pause key and
   a Next frame key, and the P-64 caption. Nothing else moves on the screen.

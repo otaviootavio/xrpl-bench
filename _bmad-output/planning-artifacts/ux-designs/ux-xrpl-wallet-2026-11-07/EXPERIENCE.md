@@ -408,8 +408,8 @@ never pushed below the fold:
   Transmitter. The wallet's top area (nameplate, wallet heading, tab bar)
   takes too much height during a round. So the progress page and every step
   page replace it with **one compact bar**: the shipped key "Back to Wallet",
-  then on the same row (wrapping on a narrow screen) the wallet name, the kind
-  stamp, the Network and "Real funds" on Mainnet. No nameplate, no tab bar.
+  then on the same row (wrapping on a narrow screen) the kind stamp (first,
+  2026-11-15 polish), the wallet name, the Network and "Real funds" on Mainnet. No nameplate, no tab bar.
   Network stays on every route screen.
 - **Leaving and coming back.** "Back to Wallet" leaves the round view and **keeps the
   round on both phones** while the Wallet is unlocked: opening the tab where
@@ -1092,6 +1092,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 
 ## Notes For The Build (today's code that must change)
 
+- `TransmitScreen` fills `CHECKING` with the full account as one string. The round shows it in the data face in groups of four (`AddressDisplay`), as the money pages do (2026-11-15 polish).
 - `QrScanner` stops the camera after a read and ignores a foreign code without
   a word. Here it stays on after a refusal and answers a wrong kind with P-36.
 - `QrScanner`'s paste field has a fixed id. Two scanners on one screen (the

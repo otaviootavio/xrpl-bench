@@ -94,7 +94,7 @@ EXTRA_CSS = """
 .ident .wname{margin-right:2px;font-weight:600;font-size:.875rem;overflow-wrap:anywhere}
 .ident .stamp,.ident .netlabel{white-space:nowrap;letter-spacing:.08em}
 .ident .stamp{padding:1px 5px}
-.ident .stamp.kind{font-size:.8125rem;letter-spacing:.12em;padding:2px 7px;border:2px solid var(--ink);color:var(--ink);line-height:1.25}
+.ident .stamp.kind{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:.8125rem;letter-spacing:.12em;padding:2px 7px;border:2px solid var(--ink);color:var(--ink);line-height:1.25}
 .ident .wname{margin-left:2px}
 .phone{gap:16px}
 .now{display:flex;flex-direction:column;gap:10px}
@@ -414,7 +414,7 @@ def scan_live(title, line, percent=None):
 
 def filmstrip(seed, n=4, current=2):
     """Mock annotation only, outside the phone: the frames an animated code loops through."""
-    cells = ''.join(f'<figure class="{"cur" if i == current else ""}">{qr(seed * 10 + i, f"Frame {i}", modules=21, px=3)}<figcaption>frame {i} / {n}</figcaption></figure>' for i in range(1, n + 1))
+    cells = ''.join(f'<figure class="{"cur" if i == current else ""}">{qr(seed * 10 + i, f"Frame {i}", modules=37, px=2)}<figcaption>frame {i} / {n}</figcaption></figure>' for i in range(1, n + 1))
     return f'<div class="dev"><span class="who">Annotation: the frames it loops through</span><div class="film">{cells}</div></div>'
 
 def row(caption, *devs):

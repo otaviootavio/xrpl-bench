@@ -21,8 +21,26 @@ P9 = 'Scan this code with the Transmitter wallet on your online device.'
 P10_KEY = 'Change the transaction'
 P11 = 'Scan the data to sign from the Transmitter wallet.'
 P12_1 = 'The app did not send this transaction. To send it, scan this code with the Transmitter wallet.'
-P12_2 = 'This transaction is valid until ledger 91204377. That is approximately 10 minutes after 14:02.'
-P24 = 'WARNING: This signed transaction is valid until ledger 91204377. Until then, a person who has it can send it.'
+P12_2_T = 'This transaction is valid until ledger {n}. That is approximately {duration} after {time}.'
+P24_T = 'WARNING: This signed transaction is valid until ledger {n}. Until then, a person who has it can send it.'
+P13_TX_T = 'Time limit: {n} ledgers'
+
+# ---------- one ledger and time line per flow (critique P1-3, 2026-11-15) ----------
+# The Transmitter read ledger LEDGER_INDEX at TIME. Each flow has one LastLedgerSequence; every
+# view (request/data/unsigned/signed JSON, review, well, P-12, P-24, Transmit page) reads it here.
+LEDGER_INDEX = 91204227
+TIME = '14:02'
+LLS = {'R1': '91204377', 'R2': '91204245'}
+WINDOW = {r: int(v) - LEDGER_INDEX for r, v in LLS.items()}
+assert WINDOW == {'R1': 150, 'R2': 18}
+assert abs(WINDOW['R1'] * 4 - 600) < 60  # ~4 s a ledger: 150 ledgers is the approved "10 minutes"
+# {duration} of P-12: "10 minutes" on Offline-builds (approved); the envelope's window on
+# Transmitter-builds, which the spine states in ledgers (as P-13). A time form for it needs owner
+# words (EXPERIENCE.md Open Question 15).
+DURATION = {'R1': '10 minutes', 'R2': f"{WINDOW['R2']} ledgers"}
+P12_2 = {r: P12_2_T.format(n=LLS[r], duration=DURATION[r], time=TIME) for r in LLS}
+P24 = {r: P24_T.format(n=LLS[r]) for r in LLS}
+assert P12_2['R1'] == 'This transaction is valid until ledger 91204377. That is approximately 10 minutes after 14:02.'
 P33 = 'Scan this code with the offline wallet. Then scan the signed code from the offline wallet.'
 P57_DATA = 'Scan this code with the offline wallet.'
 P3 = 'Sign a transaction from your Transmitter wallet'
@@ -198,7 +216,7 @@ RAW = {
   "buildHash": "9f2c…41ab",
   "sequence": 4127,
   "fee": "12",
-  "ledgerIndex": 91204227,
+  "ledgerIndex": %LEDGER_INDEX%,
   "regularKey": null,
   "masterKey": "on"
 }""",
@@ -209,30 +227,38 @@ RAW = {
   "Amount": "25000000",
   "Fee": "12",
   "Sequence": 4127,
-  "LastLedgerSequence": 91204245,
+  "LastLedgerSequence": %LLS_R2%,
   "SigningPubKey": "",
   "xrplBench": {
     "network": "mainnet",
-    "ledgerIndex": 91204227
+    "ledgerIndex": %LEDGER_INDEX%
   }
 }""",
- 'signed': """{
+ 'signed-R1': """{
   "TransactionType": "Payment",
   "Account": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
   "Destination": "rVffW5eKRkmfGde2MSmMYHjkvsdpQFHmC",
   "Amount": "25000000",
   "Fee": "12",
   "Sequence": 4127,
-  "LastLedgerSequence": 91204377,
+  "LastLedgerSequence": %LLS%,
   "SigningPubKey": "ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A",
-  "TxnSignature": "8D3F…0C07",
+  "TxnSignature": "%SIG%",
   "xrplBench": {
     "network": "mainnet"
   }
 }""",
 }
+# The dummy signature is the one in HEXBLOB (below), so R1's signed Text and pasted hex agree.
+SIG = ('8D3F1A6C2B9E04D7F5A3C81E6B0D92F47A5C3E18B6D0F29A4C7E3B51D8F06A2C9E4B7D13F5A08C6E2D9B47F1A3C5E80B6D2F49A7C1E3B5D08F62A4C0C07B2E91')
+_signed = RAW.pop('signed-R1')
+for _r in LLS:
+    RAW['signed-' + _r] = _signed.replace('%LLS%', LLS[_r]).replace('%SIG%', SIG)
+for _k in RAW:
+    RAW[_k] = RAW[_k].replace('%LLS_R2%', LLS['R2']).replace('%LEDGER_INDEX%', str(LEDGER_INDEX))
+assert '%' not in ''.join(RAW.values())
 
-def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, animated=False, extra='', raw='request', paused=False):
+def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, animated=False, extra='', raw='request', paused=False, route='R1'):
     seg = (f'<div class="seg" role="tablist" aria-label="{esc(title)}">'
            f'<span role="tab" class="{"on" if view == "qr" else ""}" aria-selected="{str(view == "qr").lower()}">{esc(DRAFT["P-70-qr"])}</span>'
            f'<span role="tab" class="{"on" if view == "text" else ""}" aria-selected="{str(view == "text").lower()}">{esc(DRAFT["P-70-text"])}</span></div>')
@@ -248,7 +274,7 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
     if copied:
         st += f'<p class="copied" role="status">{esc(DRAFT["P-71-done"])}</p>'
         if signed:
-            st += alert('caution', 'Warning', esc(P24))
+            st += alert('caution', 'Warning', esc(P24[route]))
     ls = ''.join(f'<p class="cap2" style="color:var(--ink)">{esc(x)}</p>' for x in lines)
     head = f'<div class="ptitle"><h2 class="title">{esc(title)}</h2>{stamps_net(net)}</div>'
     return plate('', f'{head}{tools}{st}<div class="face">{face}{ls}</div>{extra}')
@@ -302,13 +328,13 @@ ACCOUNT = 'rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe'
 DEST = 'rVffW5eKRkmfGde2MSmMYHjkvsdpQFHmC'
 TXHASH = '3F9A7B21D04E58C6A1F30B9D72E4C8156A0D93B7E2F14C68D5A07B3E91F4C2E1'
 assert len(TXHASH) == 64 and re.fullmatch(r'[0-9A-F]{64}', TXHASH) and TXHASH.startswith('3F9A') and TXHASH.endswith('C2E1')
-LLS = {'R1': '91204377', 'R2': '91204245'}
 # Encoded with ripple-binary-codec from ACCOUNT, DEST, 25000000 drops, Fee 12, Sequence 4127,
-# LastLedgerSequence 91204377, the SigningPubKey of RAW['signed'] and a dummy 64-byte signature;
+# LastLedgerSequence LLS['R1'], the SigningPubKey of RAW['signed-R1'] and a dummy 64-byte signature;
 # decode() round-trips to the fields the Transmit page shows. TXHASH is NOT the real hash of it.
 HEXBLOB = ('1200002200000000240000101F201B056FAB196140000000017D784068400000000000000C7321ED5F5AC8B98974A3CA843326D9B88CEBD0560177B973EE0B149F782CFAA06DC66A74408D3F1A6C2B9E04D7F5A3C8'
            '1E6B0D92F47A5C3E18B6D0F29A4C7E3B51D8F06A2C9E4B7D13F5A08C6E2D9B47F1A3C5E80B6D2F49A7C1E3B5D08F62A4C0C07B2E918114F667B0CA50CC7709A220B0561B85E53A48461FA883140550BFCBFF3BC66EF2F028310291D9E03193C12E')
 assert re.fullmatch(r'[0-9A-F]+', HEXBLOB) and len(HEXBLOB) % 2 == 0
+assert SIG in HEXBLOB and f"201B{int(LLS['R1']):08X}" in HEXBLOB  # the blob is R1's transaction
 RAW['hex'] = HEXBLOB
 
 def addr(a):
@@ -342,7 +368,7 @@ def transmit_page(route, n, hexed=False):
     return stephead(route, n, 'tx') + f'<section class="plate txpage">{body}</section>' + back(apart=True)
 
 def outcome_page():
-    return plate('', '<h2 class="title">Validated</h2><p style="margin:0">25 XRP · 3F9A…C2E1</p>')
+    return plate('', f'<h2 class="title">Validated</h2><p style="margin:0">25 XRP · {TXHASH[:4]}…{TXHASH[-4:]}</p>')
 
 OFF = dict(tabs='offline', wallet='Savings', kind='Offline')
 TX = dict(tabs='tx', wallet='Carrier', kind='Transmitter')
@@ -393,7 +419,7 @@ rows_off = [
         fphone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
         fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed']), active='New transaction', **OFF)),
     row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction (Copy shows the approved P-24). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done.',
-        fphone('Offline wallet: step page', stephead('R1', 5, 'tx') + handoff('Signed transaction', NET, [P12_1, P12_2], 13, view='text', copied=True, signed=True, raw='signed') + back(), active='New transaction', **OFF),
+        fphone('Offline wallet: step page', stephead('R1', 5, 'tx') + handoff('Signed transaction', NET, [P12_1, P12_2['R1']], 13, view='text', copied=True, signed=True, raw='signed-R1', route='R1') + back(), active='New transaction', **OFF),
         fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (scan)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='Transmit', **TX)),
     row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: the P-25 checks, every decoded field (full Destination in groups of four, the full hash), then the orange Send alone. "Back to the steps" sits apart under a hairline, so it is not a second key under Send. The outcome replaces the guide.',
@@ -415,9 +441,9 @@ rows_tx = [
         fphone('Offline wallet: progress page', progress('R2', 3, 'off', 'Sign the transaction'), active='Sign', **OFF),
         fphone('Transmitter wallet: step page, Text view', stephead('R2', 2, 'off') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned') + back(), active='New transaction', **TX)),
     row('<b>Step 3 (offline).</b> The signing review is the step page; the time limit is in ledgers on this route (P-13), with P-15 when it is longer than usual. Signing returns to the progress page at step 4: "Show the signed transaction".',
-        fphone('Offline wallet: step page (signing review)', review_page('R2', 3, 'Time limit: 18 ledgers'), active='Sign', **OFF),
+        fphone('Offline wallet: step page (signing review)', review_page('R2', 3, P13_TX_T.format(n=WINDOW['R2'])), active='Sign', **OFF),
         fphone('Offline wallet: progress page', progress('R2', 4, 'off', DRAFT['P-77-signed']), active='Sign', **OFF),
-        fphone('Offline wallet: step page', stephead('R2', 4, 'tx') + handoff('Signed transaction', NET, [P12_1, 'This transaction is valid until ledger 91204245. That is approximately 18 ledgers after 14:02.'], 15) + back(), active='Sign', **OFF)),
+        fphone('Offline wallet: step page', stephead('R2', 4, 'tx') + handoff('Signed transaction', NET, [P12_1, P12_2['R2']], 15, route='R2') + back(), active='Sign', **OFF)),
     row('<b>Steps 4 and 5 (Transmitter).</b> The Transmitter, still at step 2, uses "Scan the signed transaction". The read marks steps 2 to 4 Done; "Send the transaction" opens the Transmit step page (the P-25 checks, every decoded field, the orange Send alone), then the outcome.',
         fphone('Transmitter wallet: step page (scan)', stephead('R2', 4, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='New transaction', **TX),
         fphone('Transmitter wallet: progress page', progress('R2', 5, 'tx', 'Send the transaction'), active='New transaction', **TX),
@@ -430,9 +456,9 @@ def code_row(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line
     R = OFF if dev_scan == 'off' else TX
     sp = lambda body, label: fphone(f'{who_show}: {label}', stephead(route, n, dev_scan) + body + back(), **S)
     return row(caption,
-        sp(handoff(title, NET, lines, seed), 'step page, QR code (one frame)'),
-        sp(handoff(title, NET, lines, seed, view='text', raw=raw), 'step page, Text'),
-        sp(handoff(title, NET, lines, seed, animated=True), 'step page, animated QR code'),
+        sp(handoff(title, NET, lines, seed, route=route), 'step page, QR code (one frame)'),
+        sp(handoff(title, NET, lines, seed, view='text', raw=raw, route=route), 'step page, Text'),
+        sp(handoff(title, NET, lines, seed, animated=True, route=route), 'step page, animated QR code'),
         filmstrip(seed),
         fphone(f'{who_scan}: step page, camera on', stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 50) + back(), **R),
         fphone(f'{who_scan}: step page, code read', stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 100) + back(), **R))
@@ -456,13 +482,13 @@ rows_off += [codes_heading('The codes in every view'),
     code_row('<b>The data to sign (step 3).</b> Shown by the Transmitter, read by the offline wallet.',
              'R1', 3, 'tx', 'off', 'Data to sign', 'the data to sign', P11, 'data', [P57_DATA], 22, 'Transmitter wallet', 'Offline wallet', 'Transmitter'),
     code_row('<b>The signed transaction (step 5).</b> Shown by the offline wallet, read by the Transmitter.',
-             'R1', 5, 'off', 'tx', 'Signed transaction', 'the signed transaction', DRAFT['P-73-tx-signed'], 'signed', [P12_1, P12_2], 23, 'Offline wallet', 'Transmitter wallet', 'Offline'),
+             'R1', 5, 'off', 'tx', 'Signed transaction', 'the signed transaction', DRAFT['P-73-tx-signed'], 'signed-R1', [P12_1, P12_2['R1']], 23, 'Offline wallet', 'Transmitter wallet', 'Offline'),
 ]
 rows_tx += [codes_heading('The codes in every view'),
     code_row('<b>The unsigned transaction (step 2).</b> Usually the largest payload, so the animated QR code is the common case here.',
              'R2', 2, 'tx', 'off', 'Unsigned transaction', 'the unsigned transaction', DRAFT['P-73-off-unsigned'], 'unsigned', [P33], 24, 'Transmitter wallet', 'Offline wallet', 'Transmitter'),
     code_row('<b>The signed transaction (step 4).</b> Shown by the offline wallet, read by the Transmitter.',
-             'R2', 4, 'off', 'tx', 'Signed transaction', 'the signed transaction', DRAFT['P-73-tx-signed'], 'signed', [P12_1, 'This transaction is valid until ledger 91204245. That is approximately 18 ledgers after 14:02.'], 25, 'Offline wallet', 'Transmitter wallet', 'Offline'),
+             'R2', 4, 'off', 'tx', 'Signed transaction', 'the signed transaction', DRAFT['P-73-tx-signed'], 'signed-R2', [P12_1, P12_2['R2']], 25, 'Offline wallet', 'Transmitter wallet', 'Offline'),
 ]
 write('key-round-offline-starts.html', DRAFT['P-79-off'] + ' (Offline-builds, 6 steps)',
       'The offline wallet makes the transaction and asks the Transmitter only for what it cannot know (Sequence, Fee, ledger index). It signs; the Transmitter sends.', rows_off)

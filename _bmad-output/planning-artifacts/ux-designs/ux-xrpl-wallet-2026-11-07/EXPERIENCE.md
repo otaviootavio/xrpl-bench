@@ -434,7 +434,16 @@ never pushed below the fold:
   Transmit step page (the Transmitter-starts storyboard had skipped it). In
   the mocks one LastLedgerSequence holds per flow on the review, the well
   (P-51) and the Transmit page: 91204377 (offline starts), 91204245
-  (Transmitter starts). No new string.
+  (Transmitter starts). No new string. *2026-11-15, critique P1-3:* every
+  view of a flow names the same transaction: the request, Data to Sign and
+  Unsigned/Signed Text views, P-12, P-24 under Copy, P-13, P-51, the Transmit
+  page and the outcome's short hash. The Transmitter read ledger 91204227 at
+  14:02; LastLedgerSequence = 91204227 + window (150 ledgers offline starts,
+  about the approved "10 minutes"; 18 ledgers Transmitter starts). Sequence
+  4127, Fee 12 drops and the full TxnSignature agree in every view, and the
+  pasted hex is the offline-starts transaction. P-12's {duration} on the
+  Transmitter-builds route is the envelope's window in ledgers ("18
+  ledgers"), as the spine defines it, until Open Question 15 is decided.
 - **Moving between them.** The progress key opens the step page. A step that
   finishes on this phone (a code read, a transaction signed) returns to the
   progress page, which then marks it Done. A page that shows a code does not
@@ -919,6 +928,13 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 14. *Resolved 2026-11-15: yes, the Transmit paste field accepts hex too.* **Signed hex on paste**. The owner chose JSON for the
     Signed text. Other XRPL tools usually give a hex `tx_blob`; accepting hex
     too in the Transmit paste field would need no new words. Confirm.
+15. **P-12 {duration} on Transmitter-builds** (critique 2026-11-15, P1-3).
+    The spine fills it with the envelope's window, which is in ledgers, so
+    the line reads "That is approximately 18 ledgers after 14:02": a ledger
+    count next to a clock time. A time form (18 ledgers at about 4 s is
+    about 1 minute) needs words that are not approved ("1 minute", and a
+    rule for windows under one minute). The mocks keep "18 ledgers" until the
+    owner decides.
 
 ## Notes For The Build (today's code that must change)
 

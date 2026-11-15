@@ -65,6 +65,12 @@ components:
     textColor: "{colors.enamel-ink}"
     typography: "{typography.body}"
     note: "One sentence (P-69), semibold, 1.0625rem. On the progress page it sits between the primary key and the secondary key (it is the switch of phones in the order of operations); on a device-first step header it is the bold line. Not a readout and not a lamp: Barbell Rule kept."
+  validity-window:
+    backgroundColor: "{colors.enamel-recess}"
+    textColor: "{colors.enamel-ink}"
+    rounded: "{rounded.sm}"
+    padding: "0.5rem 0.625rem 0.625rem"
+    note: "Transmitter only (2026-11-15, owner priority 1). A recessed strip (field-recess shadow), not a readout well (Barbell Rule: one readout per screen). Line 1 P-51 'Valid until ledger {n}', semibold 0.875rem, the number in {typography.data}. Then an 8px bar: {colors.enamel-chassis} track, control-edge border, {colors.enamel-ink} fill for the ledgers left (it drains), a scale mark every 30 ledgers (five segments of 150) in the edge colour; aria-hidden. Then one wrapping row: the lamp disc beside P-81 '{n} ledgers until the time limit' (ink, semibold 0.8125rem; Lamp-Plus-Word rule), and P-80 'Last validated ledger: {n}' in {typography.data} 0.75rem muted (enamel 4.72:1, steel 5.36:1 on the recess). Live lamp while open; caution lamp at 30 ledgers or fewer [ASSUMPTION]; the fill stays ink (a caution fill measured 1.61:1 against the enamel track). On the Transmit page it sits inside the P-25 check recess under the 'Time limit' line, without its own recess or line 1. Never on the offline phone. No new token."
   view-switch:
     rounded: "{rounded.sm}"
     note: "Two-tab segmented switch, tablist semantics (the build needs a segmented variant of the in-repo Tabs, not a radiogroup). Built as the Range Selector of repo-root DESIGN.md: a recessed track ({colors.enamel-chassis} ground, field-recess inset shadow, control-edge border, 2px inset); the selected tab is a raised key cap ({colors.enamel-key} / {colors.enamel-key-legend}, inner top highlight, drop shadow); the other tab is full-strength ink on the track, because it is available, not disabled. Legend type. Sits under the Network row, left-aligned. 2026-11-15: a plate track measured 1.40:1 between the tabs in steel; the chassis track gives 1.63:1 plus the cap shadow."
@@ -196,6 +202,15 @@ QR frame. The QR's white plate keeps its square corners.
 - **Small labels and dark-finish weight** (2026-11-15, critique P2). Typeset: the guide's device word and Done / Now mark move from 10px to the 0.6875rem legend (no text in a round phone is under 11px, measured), and the device word is ink. Colorize, existing tokens only: (1) the Now tag is ink-filled with chassis legend (steel: tag vs recess 10.62:1, text vs tag 14.92:1; enamel 12.17:1 and 13.78:1; the old key tag on the steel recess was 1.16:1); (2) the QR / Text switch takes the Range Selector form (selected vs track: steel 1.63:1, was 1.40:1 on plate; enamel 12.37:1); (3) on round pages the outline key takes its ground (transparent fill, control edge kept), so the filled primary key is the only filled key on the chassis (steel fill vs ground 1.63:1, was 1.40:1 against the plate-filled outline). Steel keys stay deliberately low-contrast (index.css: a raised dark cap, never a light slab), so size (3rem vs 2.25rem), position and the words carry the primary key; colour adds weight, not meaning. Build notes: a hollow outline is a Button variant (decisions §4), not a call-site override, and it is the one outline treatment on a round page; no new colour token, so `check:contrast` needs no new pair (ink/chassis is the measured foreground/background pair).
 - **Round pages, layout pass 2026-11-15.** What to do now leads; the list is the map below it; round-level keys sit apart. The exit key keeps one slot on every screen. See `{components.round-chrome}`, `{components.round-guide}`, `{components.step-header}`.
 - **Money fields on round pages** (2026-11-15, critique P0). The signing review and the Transmit step page show every address in full, never truncated, in the data face and in groups of four as the shipped serial plate (`AddressDisplay`, repo-root DESIGN.md); the groups are spans with no text between them, so a copy is the exact address. The Transmit step page is one plate: title and Network row, P-74 for a pasted hex blob, the P-25 check lines in a recess (values in the data face), then the complete decoded field list as on the Online show-before-sending screen (TransactionType, Destination, Amount, Fee, Sequence, LastLedgerSequence, Transaction hash in full), then the commit "Send" alone in its row. "Back to the steps" sits apart (see `{components.step-header}`). Both storyboards show this page.
+- **Validity window** (`{components.validity-window}`, 2026-11-15, critique 2,
+  owner priority 1). The online Transmitter shows the time limit against the
+  ledger it reads: the valid-until line (P-51), a draining bar with scale
+  marks, the lamp beside the ledgers-left words (P-81) and the last validated
+  ledger (P-80). Progress page: between the keys and the guide. Transmit page:
+  under the P-25 time-limit check, in the same recess. The words and the
+  number carry the state; the lamp colour (live, caution near the end) adds
+  weight, never meaning. The offline phone has no such strip: it cannot know
+  the current ledger, so its well keeps only P-13 and P-51.
 - **Round guide** (`{components.round-guide}`, 2026-11-15). A plate above the
   hand-off plate listing every step of the round with its device tag. The
   current step sits in a recess with the word "Now"; done steps are muted with

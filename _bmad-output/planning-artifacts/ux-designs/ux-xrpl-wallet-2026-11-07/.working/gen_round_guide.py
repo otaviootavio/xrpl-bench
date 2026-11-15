@@ -3,7 +3,7 @@ every step, the QR / Text switch and the Copy key on every hand-off plate.
 
 Reuses the primitives and CSS of gen_mocks.py (only its definitions run, never its
 page writes). Every draft string is in DRAFT below, so the mock and the spine's
-P-66..P-72 rows read from one place. Approved strings are copied, never reworded.
+P-66..P-81 rows read from one place. Approved strings are copied, never reworded.
 Usage: python3 gen_round_guide.py <repo-root> <out-dir>
 """
 import pathlib, re, sys
@@ -30,17 +30,18 @@ P13_TX_T = 'Time limit: {n} ledgers'
 # view (request/data/unsigned/signed JSON, review, well, P-12, P-24, Transmit page) reads it here.
 LEDGER_INDEX = 91204227
 TIME = '14:02'
-LLS = {'R1': '91204377', 'R2': '91204245'}
+LLS = {'R1': '91204377', 'R2': '91204377'}
 WINDOW = {r: int(v) - LEDGER_INDEX for r, v in LLS.items()}
-assert WINDOW == {'R1': 150, 'R2': 18}
+assert WINDOW == {'R1': 150, 'R2': 150}  # owner 2026-11-15: 150 ledgers on both routes (OFFLINE_LEDGER_WINDOW)
 assert abs(WINDOW['R1'] * 4 - 600) < 60  # ~4 s a ledger: 150 ledgers is the approved "10 minutes"
-# {duration} of P-12: "10 minutes" on Offline-builds (approved); the envelope's window on
-# Transmitter-builds, which the spine states in ledgers (as P-13). A time form for it needs owner
-# words (EXPERIENCE.md Open Question 15).
-DURATION = {'R1': '10 minutes', 'R2': f"{WINDOW['R2']} ledgers"}
+# {duration} of P-12: the window is 150 ledgers on both routes (owner 2026-11-15, Open Question 15
+# resolved), so the approved "10 minutes" fills it on both. P-13 keeps each route's approved form:
+# "approximately 10 minutes" (Offline-builds), "{n} ledgers" (Transmitter-builds).
+DURATION = {'R1': '10 minutes', 'R2': '10 minutes'}
 P12_2 = {r: P12_2_T.format(n=LLS[r], duration=DURATION[r], time=TIME) for r in LLS}
 P24 = {r: P24_T.format(n=LLS[r]) for r in LLS}
 assert P12_2['R1'] == 'This transaction is valid until ledger 91204377. That is approximately 10 minutes after 14:02.'
+assert P12_2['R2'] == P12_2['R1']
 P33 = 'Scan this code with the offline wallet. Then scan the signed code from the offline wallet.'
 P57_DATA = 'Scan this code with the offline wallet.'
 P3 = 'Sign a transaction from your Transmitter wallet'
@@ -81,6 +82,8 @@ DRAFT = {
     'P-73-tx-idle': 'Scan a code from the offline wallet.',
     'P-73-tx-signed': 'Scan the signed transaction from the offline wallet.',
     'P-73-off-unsigned': 'Scan the unsigned transaction from the Transmitter wallet.',
+    'P-80': 'Last validated ledger: {n}',
+    'P-81': '{n} ledgers until the time limit',
 }
 
 EXTRA_CSS = """
@@ -179,6 +182,17 @@ a.txlink svg{display:inline;vertical-align:-1px;margin-inline-start:4px;opacity:
 .confirm .q{margin:0;font-weight:600}
 .dim{opacity:.45;pointer-events:none}
 ::selection{background:var(--key);color:var(--key-legend)}
+.vw{display:flex;flex-direction:column;gap:6px;background:var(--recess);border-radius:2px;padding:8px 10px 10px;box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14)}
+.vw-head{margin:0;font-weight:600;font-size:.875rem;overflow-wrap:anywhere}
+.vmeter{position:relative;height:8px;background:var(--chassis);border:1px solid var(--edge);border-radius:1px;overflow:hidden}
+.vmeter i{display:block;height:100%;background:var(--ink)}
+.vmeter::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(20% - 1px),var(--edge) calc(20% - 1px) 20%)}
+.vw-marks{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px}
+.vw-marks .lampline{font-size:.8125rem;color:var(--ink);--lc:var(--live)}
+.vw.caution .vw-marks .lampline{--lc:var(--caution)}
+.vw-now{font-size:.75rem;color:var(--muted);overflow-wrap:anywhere}
+.checks li.tl{display:flex;flex-direction:column;gap:6px}
+.checks li.tl .vw{padding:0;background:none;box-shadow:none}
 """
 
 def guide(route, now):
@@ -207,7 +221,7 @@ P37 = 'Show the request'
 P57_SCAN_DATA = 'Scan the data to sign'
 P57_SCAN_SIGNED = 'Scan the signed transaction'
 
-def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_html=''):
+def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_html='', window=None):
     """The progress page reads top to bottom as the order of operations (critique P1-2,
     2026-11-15): this phone's primary key first (it opens the step page that shows the code,
     or this phone's own step), then the hand-over line when the step is on the other phone,
@@ -227,7 +241,8 @@ def progress(route, now, dev_here, key_text, next_key=None, extra_keys=(), tail_
     tail = ''
     if extra_keys:
         tail = '<div class="roundkeys">' + ''.join(f'<span class="k out sm">{esc(x)}</span>' for x in extra_keys) + '</div>'
-    return top + guide(route, now) + tail + tail_html
+    vw = window_gauge(route, window) if window else ''
+    return top + vw + guide(route, now) + tail + tail_html
 
 def stephead(route, n, dev, here=None):
     """Step header. On a step this phone takes (scan, sign, send; `here` is None or equals
@@ -382,6 +397,37 @@ NET = 'Mainnet'
 
 P13_OFF = 'Time limit: approximately 10 minutes'
 P51 = 'Valid until ledger {n}'
+
+# ---------- the validity window on the Transmitter (owner priority 1, critique 2, 2026-11-15) ----------
+# The Transmitter is online and reads the validated ledger, so it shows the window against it. The
+# offline phone cannot know the current ledger: it never shows a count (only P-13 and P-51).
+# Ledgers left is one function, LastLedgerSequence minus the last validated ledger.
+NEAR_END = 30  # [ASSUMPTION] about 2 minutes: the lamp turns caution at or under this many ledgers
+def left(route, current):
+    n = int(LLS[route]) - current
+    assert LEDGER_INDEX < current and 0 <= n <= WINDOW[route], (route, current)
+    return n
+
+def window_gauge(route, current, head=True):
+    """Recessed readout strip: P-51 (approved) as its first line, a draining bar with a scale mark
+    every 30 ledgers (aria-hidden: the words carry it), then the lamp beside its words (P-81) and
+    the last validated ledger in the data face (P-80). Live lamp while the window is open; caution
+    lamp at or under NEAR_END. The words never change with the colour; the number is the fact."""
+    n = left(route, current)
+    tone = ' caution' if n <= NEAR_END else ''
+    h = f'<p class="vw-head">Valid until ledger <span class="data">{LLS[route]}</span></p>' if head else ''
+    pct = round(n * 100 / WINDOW[route], 1)
+    return (f'<div class="vw{tone}">{h}<div class="vmeter" aria-hidden="true"><i style="width:{pct}%"></i></div>'
+            f'<div class="vw-marks"><p class="lampline">{esc(DRAFT["P-81"].format(n=n))}</p>'
+            f'<span class="data vw-now">{esc(DRAFT["P-80"].format(n=current))}</span></div></div>')
+
+# The Transmitter's last validated ledger on each screen of each flow, in round order.
+CUR = {'R1-p6': 91204296, 'R1-t6': 91204297, 'R1-hex': 91204301,
+       'R2-p2': 91204229, 'R2-p5': 91204262, 'R2-t5': 91204263, 'R2-near': 91204368}
+for _r in ('R1', 'R2'):
+    _seq = [v for k_, v in CUR.items() if k_.startswith(_r)]
+    assert _seq == sorted(_seq) and all(left(_r, v) >= 0 for v in _seq)
+assert left('R2', CUR['R2-near']) <= NEAR_END < left('R2', CUR['R2-t5'])
 P34_KEY = 'Do not sign'
 P38 = 'Make the unsigned transaction'
 CHECKING = 'Checking rPT1…AYe on Mainnet'
@@ -413,7 +459,7 @@ def review_page(route, n, timelimit, extra=''):
                             ('Amount', '25 XRP'), ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls)]) + extra
                     + keys(k('Sign'), k(P34_KEY, 'out'))) + back())
 
-def transmit_page(route, n, hexed=False):
+def transmit_page(route, n, hexed=False, current=None):
     """The Transmit step page (P-25 checks, then the complete decoded fields as on the Online
     show-before-sending screen, then the orange Send alone). One helper for both routes and
     the pasted-hex case so they cannot drift. 'Back to the steps' sits apart below a hairline."""
@@ -423,7 +469,8 @@ def transmit_page(route, n, hexed=False):
               '<li>Signature: correct</li>'
               f'<li>Account: <span class="data">{addr(ACCOUNT)}</span>, correct</li>'
               f'<li>Network: {NET}</li>'
-              f'<li>Time limit: valid until ledger <span class="data">{lls}</span></li></ul>')
+              f'<li class="tl"><span>Time limit: valid until ledger <span class="data">{lls}</span></span>'
+              f'{window_gauge(route, current, head=False)}</li></ul>')
     fields = fl([('TransactionType', 'Payment', False), ('Destination', addr(DEST)), ('Amount', '25 XRP'),
                  ('Fee', '0.000012 XRP'), ('Sequence', '4127'), ('LastLedgerSequence', lls), ('Transaction hash', TXHASH)])
     body = (f'<div class="ptitle"><h2 class="title">Signed transaction</h2>{stamps_net(NET)}</div>'
@@ -547,36 +594,36 @@ rows_off = [
         fphone('Offline wallet: progress page', progress('R1', 4, 'off', 'Sign the transaction'), active='New transaction', **OFF),
         fphone('Offline wallet: step page (signing review)', review_page('R1', 4, P13_OFF), active='New transaction', **OFF),
         fphone('Offline wallet: progress page', progress('R1', 5, 'off', DRAFT['P-77-signed'], tail_html=kept_plate()), active='New transaction', **OFF)),
-    row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction (Copy shows the approved P-24). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done.',
+    row('<b>Step 5 (Transmitter).</b> The offline phone shows the signed transaction (Copy shows the approved P-24). The Transmitter, still at step 3 because it cannot know, uses its outline key "Scan the signed transaction". The read marks steps 3 to 5 Done. Before this read the Transmitter has no signed transaction, so it shows no time limit: a LastLedgerSequence it has not read is not shown.',
         fphone('Offline wallet: step page', stephead('R1', 5, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2['R1']], 13, view='text', copied=True, signed=True, raw='signed-R1', route='R1') + back(), active='New transaction', **OFF),
         fphone('Transmitter wallet: progress page', progress('R1', 3, 'tx', DRAFT['P-77-data'], P57_SCAN_SIGNED), active='Transmit', **TX),
         fphone('Transmitter wallet: step page (scan)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='Transmit', **TX)),
-    row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: the P-25 checks, every decoded field (full Destination in groups of four, the full hash), then the orange Send alone. "Back to the steps" sits apart under a hairline, so it is not a second key under Send. The outcome replaces the guide.',
-        fphone('Transmitter wallet: progress page', progress('R1', 6, 'tx', 'Send the transaction'), active='Transmit', **TX),
-        fphone('Transmitter wallet: step page (Transmit)', transmit_page('R1', 6), active='Transmit', **TX),
+    row('<b>Step 6 (Transmitter).</b> "Send the transaction" opens the Transmit step page: the P-25 checks, every decoded field (full Destination in groups of four, the full hash), then the orange Send alone. "Back to the steps" sits apart under a hairline, so it is not a second key under Send. From the signed read on, the Transmitter shows the time limit against the ledger it reads: on the progress page a recessed strip (P-51, a bar with a scale mark every 30 ledgers, the lamp and P-81, the last validated ledger P-80); on the Transmit page the same bar and words under the P-25 time-limit check. The outcome replaces the guide.',
+        fphone('Transmitter wallet: progress page', progress('R1', 6, 'tx', 'Send the transaction', window=CUR['R1-p6']), active='Transmit', **TX),
+        fphone('Transmitter wallet: step page (Transmit)', transmit_page('R1', 6, current=CUR['R1-t6']), active='Transmit', **TX),
         fphone('Transmitter wallet: outcome', outcome_page(), active='Transmit', **TX)),
     row('<b>Step 5 → 6, pasted hex.</b> The Transmit paste field also takes a hex <code>tx_blob</code> from another XRPL tool. A blob names no network, so the Transmitter takes it as its own Network and says so (P-74) above the checks; "Network: Mainnet" in the check list is that same Network. The checks, fields and Send are the same as from a code.',
         fphone('Transmitter wallet: step page (paste hex)', stephead('R1', 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed'], pasted='hex') + back(), active='Transmit', **TX),
-        fphone('Transmitter wallet: step page (Transmit, from hex)', transmit_page('R1', 6, hexed=True), active='Transmit', **TX)),
+        fphone('Transmitter wallet: step page (Transmit, from hex)', transmit_page('R1', 6, hexed=True, current=CUR['R1-hex']), active='Transmit', **TX)),
 ]
 
 rows_tx = [
-    row('<b>Step 1 → 2.</b> The synced Transmitter made the payment with live reads and pressed "Make the unsigned transaction" (P-38). Its progress page opens at step 2 on the offline wallet: "Show the unsigned transaction", and the outline key for its own next step. The offline phone, on its Sign tab, has no progress page until it scans.',
-        fphone('Transmitter wallet: progress page', progress('R2', 2, 'tx', DRAFT['P-77-unsigned'], P57_SCAN_SIGNED), active='New transaction', **TX),
+    row('<b>Step 1 → 2.</b> The synced Transmitter made the payment with live reads and pressed "Make the unsigned transaction" (P-38). Its progress page opens at step 2 on the offline wallet: "Show the unsigned transaction", and the outline key for its own next step. The Transmitter wrote the LastLedgerSequence (its ledger + 150), so from now on its progress page shows the time limit against the last validated ledger (P-51, the bar, P-81, P-80). The offline phone, on its Sign tab, has no progress page until it scans.',
+        fphone('Transmitter wallet: progress page', progress('R2', 2, 'tx', DRAFT['P-77-unsigned'], P57_SCAN_SIGNED, window=CUR['R2-p2']), active='New transaction', **TX),
         fphone('Transmitter wallet: step page', stephead('R2', 2, 'off', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, animated=True) + back(), active='New transaction', **TX),
         phone('Offline wallet: Sign', plate('', f'<h2 class="title">{esc(P3)}</h2>') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), active='Sign', **OFF)),
     row('<b>Step 2 (offline).</b> The offline phone reads the unsigned transaction (here pasted as JSON with the extra <code>xrplBench</code> field). Now it knows the round: its progress page opens at step 3.',
         fphone('Offline wallet: step page (paste)', stephead('R2', 2, 'off') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned'], pasted='unsigned') + back(), active='Sign', **OFF),
         fphone('Offline wallet: progress page', progress('R2', 3, 'off', 'Sign the transaction'), active='Sign', **OFF),
         fphone('Transmitter wallet: step page, Text view', stephead('R2', 2, 'off', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned') + back(), active='New transaction', **TX)),
-    row('<b>Step 3 (offline).</b> The signing review is the step page; the time limit is in ledgers on this route (P-13), with P-15 when it is longer than usual. Signing returns to the progress page at step 4: "Show the signed transaction".',
+    row('<b>Step 3 (offline).</b> The signing review is the step page; the time limit is in ledgers on this route (P-13: "Time limit: 150 ledgers"). The window is 150 ledgers on both routes (owner 2026-11-15), so P-15 ("longer than usual") does not show on a normal round. The offline phone cannot know the current ledger: no count, no bar, only P-13 and P-51. Signing returns to the progress page at step 4: "Show the signed transaction".',
         fphone('Offline wallet: step page (signing review)', review_page('R2', 3, P13_TX_T.format(n=WINDOW['R2'])), active='Sign', **OFF),
         fphone('Offline wallet: progress page', progress('R2', 4, 'off', DRAFT['P-77-signed']), active='Sign', **OFF),
         fphone('Offline wallet: step page', stephead('R2', 4, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2['R2']], 15, route='R2') + back(), active='Sign', **OFF)),
-    row('<b>Steps 4 and 5 (Transmitter).</b> The Transmitter, still at step 2, uses "Scan the signed transaction". The read marks steps 2 to 4 Done; "Send the transaction" opens the Transmit step page (the P-25 checks, every decoded field, the orange Send alone), then the outcome.',
+    row('<b>Steps 4 and 5 (Transmitter).</b> The Transmitter, still at step 2, uses "Scan the signed transaction". The read marks steps 2 to 4 Done; "Send the transaction" opens the Transmit step page (the P-25 checks with the window bar under the time-limit check, every decoded field, the orange Send alone), then the outcome.',
         fphone('Transmitter wallet: step page (scan)', stephead('R2', 4, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), active='New transaction', **TX),
-        fphone('Transmitter wallet: progress page', progress('R2', 5, 'tx', 'Send the transaction'), active='New transaction', **TX),
-        fphone('Transmitter wallet: step page (Transmit)', transmit_page('R2', 5), active='New transaction', **TX),
+        fphone('Transmitter wallet: progress page', progress('R2', 5, 'tx', 'Send the transaction', window=CUR['R2-p5']), active='New transaction', **TX),
+        fphone('Transmitter wallet: step page (Transmit)', transmit_page('R2', 5, current=CUR['R2-t5']), active='New transaction', **TX),
         fphone('Transmitter wallet: outcome', outcome_page(), active='New transaction', **TX)),
 ]
 
@@ -607,9 +654,10 @@ rows_tx += [
         fphone('Transmitter wallet: outcome', outcome_page('validated'), **TX),
         fphone('Offline wallet: progress page, after the signed code', progress('R2', 4, 'off', DRAFT['P-77-signed']), **OFF),
         phone('Offline wallet: Signed', signed_list('R2'), tabs='offline', active='Signed', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
-    row('<b>When something goes wrong.</b> The offline phone refuses an unsigned transaction for another network (P-16 + P-17); the scanner stays on. The Unsigned text pasted on the Transmitter\'s own scan step is the approved P-36 Transmit line. Expired and Unknown replace the guide, with no Send and no resend key. A lock on the offline phone keeps nothing: after the unlock the Sign scanner is ready and the Unsigned code can be scanned again. A pasted transaction with no network: see the P-74 row on the offline-starts page.',
+    row('<b>When something goes wrong.</b> The offline phone refuses an unsigned transaction for another network (P-16 + P-17); the scanner stays on. The Unsigned text pasted on the Transmitter\'s own scan step is the approved P-36 Transmit line. Near the time limit (30 ledgers or fewer, [ASSUMPTION]) the lamp beside P-81 turns caution (the bar stays ink: a caution fill on enamel measured 1.61:1 against its track); the words and the number stay the same, so colour adds weight, not meaning; Send is unchanged. Expired and Unknown replace the guide, with no Send and no resend key. A lock on the offline phone keeps nothing: after the unlock the Sign scanner is ready and the Unsigned code can be scanned again. A pasted transaction with no network: see the P-74 row on the offline-starts page.',
         scan_refused('R2', 2, 'off', 'the unsigned transaction', DRAFT['P-73-off-unsigned'], refusal(P16, P17_NETWORK.format(a='Testnet', b='Mainnet')), 'Offline wallet: step page, refused', OFF),
         scan_refused('R2', 4, 'tx', 'the signed transaction', DRAFT['P-73-tx-signed'], refusal(P36_UNSIGNED), 'Transmitter wallet: step page, Unsigned pasted', TX, pasted='unsigned'),
+        fphone('Transmitter wallet: Transmit, near the time limit', transmit_page('R2', 5, current=CUR['R2-near']), **TX),
         fphone('Transmitter wallet: outcome, expired', outcome_page('expired'), **TX),
         fphone('Transmitter wallet: outcome, unknown', outcome_page('unknown'), **TX),
         phone('Offline wallet: after a lock and unlock', plate('', f'<h2 class="title">{esc(P3)}</h2>') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned']), tabs='offline', active='Sign', **{k_: v for k_, v in OFF.items() if k_ != 'tabs'})),
@@ -631,7 +679,7 @@ def codes_heading(text):
     return f'<h2 class="page" style="margin:8px 0 12px">{text}</h2>'
 
 def write(fname, title, lead, rows):
-    intro = (lead + ' Every string in the guide, the step pages, the switch and Copy is a <b>DRAFT (P-66 to P-79)</b> and is not approved. '
+    intro = (lead + ' Every string in the guide, the step pages, the switch and Copy is a <b>DRAFT (P-66 to P-81)</b> and is not approved. '
              'Approved strings are copied unchanged. Text and every paste field use raw JSON, never the QR encoding. '
              'The spine (../EXPERIENCE.md, "Round guide") wins on conflict. See also key-round-guide.html (the other start and the draft list).')
     doc = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'

@@ -394,7 +394,8 @@ never pushed below the fold:
   primary key** for what this phone does now (it shows the code for the other
   phone, or opens this phone's own step) → the hand-over line (P-69, only when
   the current step is on the other device) → this phone's next step as the
-  secondary key with P-78, when there is one → the Round guide plate → the round-level keys (P-10 "Change the transaction", the
+  secondary key with P-78, when there is one → the **validity window** (on the
+  Transmitter only, see below) → the Round guide plate → the round-level keys (P-10 "Change the transaction", the
   Kept transaction plate P-18 with "Start the request again", as today).
 - **Step page.** One page for each step this phone takes part in. Order: the
   step header (P-75 line, then the bold line, which takes focus: the step's
@@ -437,17 +438,53 @@ never pushed below the fold:
   below the plate so it is not a second key under Send. Both flows show the
   Transmit step page (the Transmitter-starts storyboard had skipped it). In
   the mocks one LastLedgerSequence holds per flow on the review, the well
-  (P-51) and the Transmit page: 91204377 (offline starts), 91204245
-  (Transmitter starts). No new string. *2026-11-15, critique P1-3:* every
+  (P-51) and the Transmit page: 91204377 on both flows (the window is 150
+  ledgers on both routes, owner 2026-11-15). No new string. *2026-11-15, critique P1-3:* every
   view of a flow names the same transaction: the request, Data to Sign and
   Unsigned/Signed Text views, P-12, P-24 under Copy, P-13, P-51, the Transmit
   page and the outcome's short hash. The Transmitter read ledger 91204227 at
-  14:02; LastLedgerSequence = 91204227 + window (150 ledgers offline starts,
-  about the approved "10 minutes"; 18 ledgers Transmitter starts). Sequence
+  14:02; LastLedgerSequence = 91204227 + 150 on both flows (about the
+  approved "10 minutes"). Sequence
   4127, Fee 12 drops and the full TxnSignature agree in every view, and the
-  pasted hex is the offline-starts transaction. P-12's {duration} on the
-  Transmitter-builds route is the envelope's window in ledgers ("18
-  ledgers"), as the spine defines it, until Open Question 15 is decided.
+  pasted hex is the offline-starts transaction. P-12's {duration} is "10
+  minutes" on both routes (Open Question 15, resolved). P-13 keeps each
+  route's approved form: "Time limit: approximately 10 minutes"
+  (Offline-builds), "Time limit: 150 ledgers" (Transmitter-builds). P-15
+  ("longer than usual") does not show on a normal round.
+- **The validity window during the round** (owner priority 1, critique 2,
+  2026-11-15; OS-FR-11, OS-FR-16). The Transmitter is online and reads the
+  validated ledger, so it shows how much of the window is left. The offline
+  phone cannot know the current ledger: it never shows a count, a bar or a
+  "left" figure, only P-13 and P-51 on the signing review, and P-12 / P-24 on
+  the signed plate.
+  - *Where.* On the Transmitter's progress page, between the keys and the
+    guide, and on the Transmit step page under the P-25 "Time limit" check.
+    Transmitter-builds: from step 2 on, because the Transmitter wrote the
+    LastLedgerSequence. Offline-builds: only after the Transmitter read the
+    signed transaction (step 6 and the Transmit page). Before that it has only
+    the ledger index it sent; a LastLedgerSequence derived from it plus a
+    constant is a figure the device has not read (two builds may differ), so
+    it is not shown.
+  - *What.* P-51 "Valid until ledger {n}" (approved, reused in a new place)
+    as the first line on the progress page; on the Transmit page the P-25
+    line is that line. Then a bar (decorative, `aria-hidden`), then the lamp
+    beside P-81 "{n} ledgers until the time limit", then P-80 "Last validated
+    ledger: {n}". Ledgers left = LastLedgerSequence − last validated ledger,
+    one function for every place.
+  - *States.* Live lamp while the window is open. At 30 ledgers or fewer
+    (about 2 minutes, `[ASSUMPTION]`) the lamp turns caution; the words and
+    the number do not change, so colour never carries the state alone. Send
+    is unchanged in every state: the ledger refuses an expired transaction
+    and the outcome says "Expired. Nothing was sent.". Past the time limit
+    the outcome replaces the page, as today.
+  - *A failed or stale ledger read.* The strip keeps P-51 (a fact of the
+    transaction) and drops the bar, P-80 and P-81: a count is never shown
+    from an old read as if it were current, and Send's guard does not
+    relax. No new words; the build's existing read-failure line applies.
+  - *Screen readers.* The strip is plain text, read in place. It is not a
+    live region: a ledger closes about every 4 seconds, so `role="status"`
+    would talk without stop. One announcement only, when the lamp turns
+    caution (`[ASSUMPTION]`, words are P-81 as shown).
 - **Moving between them.** The progress key opens the step page. A step that
   finishes on this phone (a code read, a transaction signed) returns to the
   progress page, which then marks it Done. A page that shows a code does not
@@ -604,12 +641,15 @@ them until the owner approves them.
 | P-78 | Under the outline key for this phone's next step, on the progress page | "Do this when the other wallet is ready." |
 | P-79 | Names of the two flows (mock titles; the guide plate may carry it as its title in place of P-66 — owner's call) | "The offline wallet starts" · "The Transmitter starts" |
 | P-74 | Above the field list, after a pasted transaction that names no network | Transmitter: "This transaction does not name a network. The app sends it on {Network}." · Offline: "This transaction does not name a network. The app signs it for {Network}." |
+| P-80 | Validity window, Transmitter only: the ledger it last read (progress page and Transmit page) | "Last validated ledger: {n}" |
+| P-81 | Validity window, Transmitter only: the word beside the lamp | "{n} ledgers until the time limit" |
 | P-73 | Scan plate lines where none is approved | Transmit, before a scan: "Scan a code from the offline wallet." · Transmit, waiting for the signed code: "Scan the signed transaction from the offline wallet." · Offline Sign: "Scan the unsigned transaction from the Transmitter wallet." |
 
 **Approved words this change removes (owner approval needed to remove them):**
 "Scan 1 of 3", "Scan 2 of 3", "Scan 3 of 3" (approved 2026-11-10) and the
 Transmitter-builds "Scan 1 of 2" / "Scan 2 of 2". **Approved words reused in a
-new place:** P-24 under Copy on the Signed plate (see issue #68 on reuse). No
+new place:** P-24 under Copy on the Signed plate; P-51 "Valid until ledger {n}" on the
+Transmitter's validity window (see issue #68 on reuse). No
 approved string is reworded.
 
 ## Interaction Primitives
@@ -710,6 +750,9 @@ Everything in the inherited floor applies. In addition:
   of keeping a fixed column count, so it never widens the page at 320px and
   200% text.
 - At 320px and 200% text, each step wraps under its device tag; nothing is cut.
+- Validity window (2026-11-15): plain text read in place, never a live
+  region (a ledger closes about every 4 seconds). The bar is `aria-hidden`;
+  P-81 and P-80 carry it. One announcement when the lamp turns caution.
 
 ### Animated QR (WCAG 2.2.2, 2.3.1)
 
@@ -832,7 +875,9 @@ See `mockups/key-route-transmitter-builds.html`.
 3. Old phone → Sign ("Sign a transaction from your Transmitter", P-3) →
    scans.
 4. Signing review: the well shows **Mainnet**, every field and flag in words,
-   and "Time limit: 18 ledgers". Risky rows carry their caution (for example
+   and "Time limit: 150 ledgers" (the window is 150 ledgers, as on the
+   other route; owner 2026-11-15). No countdown: the old phone cannot know
+   the current ledger. Risky rows carry their caution (for example
    `SendMax` as "At most … can leave your account").
 5. Sign → signed QR, guide step 4. The daily phone scans it → Transmit step
    checks → **Send** → **Climax: "Validated"**.
@@ -912,7 +957,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 | 7 | Was-online stamp + P-4; Text E on import | 1, 6 | key-create-kind-step, key-change-kind |
 | 8 | No Seed Method question for Offline; P-63 on a Passkey-Derived Seed Wallet's change key | 1 | key-create-kind-step, key-change-kind |
 | 24 | Animated QR on every QR plate; progress on every scan plate; P-64, P-65 | 3, 5 | key-route-transmitter-builds, key-round-guide |
-| 14, 17 (2026-11-15) | Round progress page and step pages, by who starts; QR / Text switch and Copy on every hand-off plate; raw JSON in every paste field; P-66 to P-79 | 3, 5 | key-round-offline-starts, key-round-transmitter-starts, key-round-guide |
+| 14, 17 (2026-11-15) | Round progress page and step pages, by who starts; QR / Text switch and Copy on every hand-off plate; raw JSON in every paste field; P-66 to P-81; the Transmitter's validity window | 3, 5 | key-round-offline-starts, key-round-transmitter-starts, key-round-guide |
 | 9 | Transmit step, P-25/P-26, expiry | 3, 5 | both route mocks |
 | 10 | Before sending plate; show-before-sending screen; P-24 | 8 | key-transmit-show-before-sending |
 | 11 | Signed QR plate, no Send key, P-12 | 3 | key-route-offline-builds |
@@ -958,7 +1003,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
    continuous scan, "Make the code larger", spoken status). A typed text form of a
    2 KB payload is not offered. Confirm.
 
-10. **Round guide drafts P-66 to P-79** (2026-11-15) need owner approval,
+10. **Round guide drafts P-66 to P-81** (2026-11-15) need owner approval,
     and the removal of "Scan n of 3" / "Scan n of 2" too.
 11. *Resolved 2026-11-15: progress page and step pages are separate, so the code has its own page.* **Guide length on a phone**. Six steps take about a third
     of a 390px screen above the QR. The mock keeps every step visible, as
@@ -976,7 +1021,7 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
 14. *Resolved 2026-11-15: yes, the Transmit paste field accepts hex too.* **Signed hex on paste**. The owner chose JSON for the
     Signed text. Other XRPL tools usually give a hex `tx_blob`; accepting hex
     too in the Transmit paste field would need no new words. Confirm.
-15. **P-12 {duration} on Transmitter-builds** (critique 2026-11-15, P1-3).
+15. *Resolved 2026-11-15 by the owner: the Transmitter-builds window is 150 ledgers, as on Offline-builds (OFFLINE_LEDGER_WINDOW), so {duration} is the approved "10 minutes" on both routes and P-15 does not show on a normal round. Open: the xrplBench paragraph says a review with `ledgerIndex` shows the window in time, while P-13 for Transmitter-builds is "Time limit: {n} ledgers"; the mocks follow the P-13 row ("Time limit: 150 ledgers"), so the review says ledgers and the signed plate says "10 minutes". Owner: one form?* **P-12 {duration} on Transmitter-builds** (critique 2026-11-15, P1-3).
     The spine fills it with the envelope's window, which is in ledgers, so
     the line reads "That is approximately 18 ledgers after 14:02": a ledger
     count next to a clock time. A time form (18 ledgers at about 4 s is

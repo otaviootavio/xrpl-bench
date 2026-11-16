@@ -55,16 +55,16 @@ components:
     textColor: "{colors.enamel-ink}"
     rounded: "{rounded.md}"
     padding: "0.75rem 1rem 1rem"
-    note: "card-plate with an ol. Each step: number in {typography.data} muted, device word in {typography.legend} (0.6875rem, tracking 0.12em) in {colors.enamel-ink}, not muted: the device is the key fact of a step, so it departs from the muted Placard Legend on later rows; on the Now row it is a {components.kind-stamp}. Step words in body text, mark word (Done / Now) in {typography.legend}. No text in the guide is under 0.6875rem (11px). Done: {colors.enamel-ink-muted}. Now: {colors.enamel-recess} row with field-recess shadow, words semibold, mark as an ink-filled legend tag ({colors.enamel-ink} fill, {colors.enamel-chassis} legend; steel the same roles), because a key-coloured tag on the steel recess measured 1.16:1. Device tag on its own line above the words at every width, except on Done rows (2026-11-15 polish): the device word stays on every step, but on a Done row it is muted, weight 500, and sits inline before the step words, wrapping under them when the row is narrow, so the done part of the list stays calm. When the list is narrower than 14rem (320px at 200% text) the mark drops under the words instead of crushing them (container query). No new token; no colour carries meaning alone (the words Done / Now do)."
+    note: "card-plate with an ol. Each step: number in {typography.data} muted, who-acts word (P-68 device, or P-86 'Both' on the last step) in {typography.legend} (0.6875rem, tracking 0.12em) in {colors.enamel-ink}, not muted: the device is the key fact of a step, so it departs from the muted Placard Legend on later rows; on the Now row it is a {components.kind-stamp}. Step words in body text, mark word (Done / Now) in {typography.legend}. No text in the guide is under 0.6875rem (11px). Done: {colors.enamel-ink-muted}. Now: {colors.enamel-recess} row with field-recess shadow, words semibold, mark as an ink-filled legend tag ({colors.enamel-ink} fill, {colors.enamel-chassis} legend; steel the same roles), because a key-coloured tag on the steel recess measured 1.16:1. Device tag on its own line above the words at every width, except on Done rows (2026-11-15 polish): the device word stays on every step, but on a Done row it is muted, weight 500, and sits inline before the step words, wrapping under them when the row is narrow, so the done part of the list stays calm. When the list is narrower than 14rem (320px at 200% text) the mark drops under the words instead of crushing them (container query). No new token; no colour carries meaning alone (the words Done / Now do)."
   round-chrome:
     note: "Focus mode: one compact bar replaces the nameplate, the wallet heading and the tab bar on every round page (both kinds). Row: 'Back to Wallet' outline sm key, then the kind stamp, the wallet name (semibold 0.875rem), the Network label and Real funds on Mainnet, wrapping as one flex row; a scribe hairline under it. About a third of the shell's height. 2026-11-15 polish: in the identity line each stamp and the Network label is one unbreakable unit (no wrap inside 'Real funds'), tracking 0.08em, stamp padding 1px 5px, gaps 4px 6px, so kind, name, Network and Real funds fit on one row in a 390px phone for 'Offline' (critique 3 minor, 2026-11-15: the 'Transmitter' line too, so both phones' bars have the same height; tracking 0.05em, stamp padding 1px 4px, gap 4px, the kind stamp at 0.75rem, tracking 0.08em, padding 2px 5px; a long wallet name still wraps); at 320px and 200% text they wrap a whole unit at a time and only the name may break. Kind first (2026-11-15, critique 2 P3: the two phones looked alike): the kind stamp leads the line, before the name, at 0.75rem legend (was 0.8125rem, tracking 0.12em, padding 2px 7px; reduced by critique 3 so the Transmitter line fits one row at 390px) with a 2px ink edge; the same treatment for every kind, so only the word differs (Wallet kind is not a colour). Units still wrap whole; at 320px and 200% text the kind stamp may break inside its word only when it cannot fit. The guide's Now-row device tag is unchanged."
   step-header:
     textColor: "{colors.enamel-ink}"
-    note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 7 · Transmitter wallet'), line 2 the step's words as {components.handover-line}. Device first (2026-11-15, critique P1-2): on a step the OTHER phone takes (this phone only shows a code), line 2 is P-69 'Use the {device} now.' as the handover line at 1.1875rem, and the step's words follow as line 3 in body text (0.9375rem, regular); on a step this phone takes (scan, sign, send) the step's words stay line 2. The bold line takes focus. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
+    note: "Top of a step page: line 1 P-75 in {typography.legend} muted ('Step 2 of 6 · Transmitter wallet'; on the last step 'Step 6 of 6 · Both'), line 2 the step's words as {components.handover-line}. On a Both step (P-86, 2026-11-15) line 2 is this phone's part only ('Send the transaction.' on the Transmitter, 'Record the result.' on the offline phone), never device-first and never P-69. Device first (2026-11-15, critique P1-2): on a step the OTHER phone takes (this phone only shows a code), line 2 is P-69 'Use the {device} now.' as the handover line at 1.1875rem, and the step's words follow as line 3 in body text (0.9375rem, regular); on a step this phone takes (scan, sign, send) the step's words stay line 2. The bold line takes focus. No plate around it; the plate below holds the code. 'Back to the steps' is an outline key at the page's end. Exception (2026-11-15, money safety): on a page whose plate ends in a commit key (the Transmit step), it is not full-width and sits apart under a scribe hairline with about 24px above it, so it never reads as a second key under Send."
   handover-line:
     textColor: "{colors.enamel-ink}"
     typography: "{typography.body}"
-    note: "One sentence (P-69), semibold, 1.0625rem. On the progress page it sits under the filled 'Show …' key, only while the current step is on the other phone (one current step, 2026-11-15); on a device-first step header it is the bold line. Always semibold 1.0625rem: the body-weight 'paired' variant (critique 4 P2) is withdrawn with P-78. Not a readout and not a lamp: Barbell Rule kept."
+    note: "One sentence (P-69), semibold, 1.0625rem. On the progress page it sits under the filled 'Show …' key, only while the current step is on the other phone (one current step, 2026-11-15); on a device-first step header it is the bold line. Never on a Both step (progress page, step page or outcome: both phones act). Always semibold 1.0625rem: the body-weight 'paired' variant (critique 4 P2) is withdrawn with P-78. Not a readout and not a lamp: Barbell Rule kept."
   validity-window:
     backgroundColor: "{colors.enamel-recess}"
     textColor: "{colors.enamel-ink}"
@@ -271,7 +271,7 @@ QR frame. The QR's white plate keeps its square corners.
   `destructive` fill (the confirm key inside a destructive dialog, repo-root
   Reservation Rule; 2026-11-15 polish, was `danger`; the existing gated pair
   "destructive fill label": light 5.27:1, dark 6.40:1) and `outline` Keep it.
-  "The transaction was not sent" (step 7, 2026-11-15; was "Cancel this
+  "The transaction was not sent" (last step, 2026-11-15; was "Cancel this
   transaction"), which only opens it, stays `danger`. *Polish
   2026-11-15:* the outcome `dl` and the "Signed by this wallet" record use the
   `{components.tx-field-list}` style (terms in the data face, no uppercase,
@@ -294,18 +294,21 @@ QR frame. The QR's white plate keeps its square corners.
   and P-18 line only; the guide stays omitted after signing). Its keys move
   to the last step's page (below).
 - **Last step page, "Record the result."** (2026-11-15, owner; drafts P-83 to
-  P-85). Offline-builds step 7: the step header, then the Kept transaction
+  P-85). The offline phone's part of the last step, which both phones take
+  (P-86 "Both"; the header reads "Step 6 of 6 · Both", then "Record the
+  result."). Offline-builds step 6: the step header, then the Kept transaction
   plate (summary with the full grouped hash, P-18 line), P-85 as a `cap2`
   line in ink, then the keys stacked full width, 8px apart: "The transaction
   was sent" the page's one filled `wide` primary (3rem), "Start the request
   again" `outline` wide (2.25rem); then under a scribe hairline (16px above,
   12px below) "The transaction was not sent", `danger` wide (it opens the
-  P-61 erase confirm: Reservation Rule). Transmitter-builds step 6: the same
+  P-61 erase confirm: Reservation Rule). Transmitter-builds step 5: the same
   summary in an untitled plate, P-85, then the primary "sent" key and an
   `outline` wide "not sent" (no erase, so no `danger`, no hairline). "Back to
-  the steps" apart under a hairline. The outcome page adds the hand-over line
-  P-69 "Use the Offline wallet now." under its plate, at the standard
-  hand-over size. No new token.
+  the steps" apart under a hairline. The outcome page has **no** hand-over
+  line (2026-11-15, Both step; it had P-69 "Use the Offline wallet now."):
+  the outcome is on the last step, which the offline phone's list already
+  shows as Now. No new token.
 - **DestinationTag row and the grouped hash** (2026-11-15, critique 3 P1 and
   P3, owner). Every money page (signing review, Transmit step page normal and
   from hex, the offline Kept transaction plate and the P-61 confirm) has a

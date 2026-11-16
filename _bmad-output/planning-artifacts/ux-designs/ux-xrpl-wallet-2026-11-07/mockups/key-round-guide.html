@@ -79,34 +79,46 @@ dl.fl dd{margin:0}
 .k.ic{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .hdr{padding-bottom:10px}
 .hdr .k{flex:none}
-.ident{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
-.ident .wname{font-weight:600;font-size:.875rem;overflow-wrap:anywhere}
-.ident .stamp,.ident .netlabel{white-space:nowrap;letter-spacing:.05em}
-.ident .stamp{padding:1px 4px}
-.ident .stamp.kind{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:.75rem;letter-spacing:.08em;padding:2px 5px;border:2px solid var(--ink);color:var(--ink);line-height:1.25}
+/* Wallet identity (owner 2026-11-16: the one-line stamp row "is just ugly"). The shipped WalletCard
+   anatomy: the wallet name is the primary text, then one quiet row under it: the kind as the shipped
+   outline stamp (1px edge, KindStamp), the Network label, and Real funds on Mainnet. No hairline. */
+.ident{display:flex;flex-direction:column;gap:6px;min-width:0;margin-bottom:8px}
+.ident .wname{margin:0;font-weight:600;font-size:1rem;line-height:1.25;overflow-wrap:anywhere}
+.ident .irow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.ident .stamp,.ident .netlabel{white-space:nowrap}
+.ident .stamp.kind{white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .phone{gap:16px}
 .k.wide{display:inline-flex;align-items:center;justify-content:center;width:auto;max-width:100%;align-self:flex-start}
 .k.wide.ic{display:inline-flex}
 .steptitle{font-weight:600;font-size:1.1875rem;line-height:1.25;margin:0;overflow-wrap:anywhere}
-.map{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--scribe);padding-top:12px}
-.guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.guide li{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto;column-gap:8px;row-gap:2px;align-items:baseline;padding:6px 8px;border-radius:2px}
-.guide{container-type:inline-size}
-@container (max-width:14rem){.guide li{grid-template-columns:1.5rem minmax(0,1fr)}.guide li .mk{grid-column:2;justify-self:start}.guide li .mk:empty{display:none}}
-.guide li .n{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.guide li .body{display:flex;flex-direction:column;gap:1px;min-width:0}
-.guide li .lb{overflow-wrap:anywhere}
-.guide li .mk{font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
-.guide li.done{padding-top:3px;padding-bottom:3px}
-.guide li.done .lb{color:var(--muted);font-size:.8125rem}
-.guide li.done .body{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}
-/* The current row, expanded in place (owner 2026-11-15, point a): number and the Now tag on its first
-   line, then a waiting step's words, then its key(s). The key is the row's label on an own step. */
-.guide li.now{grid-template-columns:1.5rem minmax(0,1fr);row-gap:8px;align-items:baseline;background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);padding:10px 10px 12px 8px;margin:4px 0}
-.guide li.now .mk{grid-column:2;justify-self:start;color:var(--chassis);background:var(--ink);padding:1px 6px;border-radius:1px}
-.guide li.now .lb{grid-column:2;font-weight:600;font-size:1rem;line-height:1.35}
-.guide li.now .acts{grid-column:2;display:flex;flex-direction:column;gap:8px;min-width:0;margin-top:2px}
-.roundkeys{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--scribe);padding-top:12px}
+/* The step table (owner 2026-11-16: "the steps should feel like a table ... with the status and a
+   call-to-action button"). One grid per row, the same four cells on every row: number, step (the row
+   header), status (Done / Now / blank), action. Rows are ruled by scribe hairlines, so the columns read
+   as a table; no row is a card. Done rows are quiet (muted, smaller, tighter); later rows are plain ink;
+   the current row is the one recess, edge to edge across the table, with the ink-filled Now tag in the
+   status column. Only the current row has keys. In a phone-width table the action cell sits under the
+   step words (second grid line); from 34rem it takes its own column at the row's end. */
+.map{display:flex;flex-direction:column;gap:8px}
+.guide{container-type:inline-size;display:flex;flex-direction:column;border-top:1px solid var(--scribe)}
+.guide .tr{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto;grid-template-areas:"n w s" ". a a";column-gap:8px;row-gap:0;align-items:baseline;padding:8px;border-bottom:1px solid var(--scribe)}
+.guide .n{grid-area:n;font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.guide .rh{grid-area:w;min-width:0;overflow-wrap:anywhere;font-weight:400}
+.guide .mk{grid-area:s;justify-self:end;font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.guide .act{grid-area:a;min-width:0}
+.guide .tr.done{padding-block:5px}
+.guide .tr.done .rh{color:var(--muted);font-size:.8125rem}
+.guide .tr.now{background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);padding-block:12px;row-gap:10px}
+.guide .tr.now .mk{color:var(--chassis);background:var(--ink);padding:1px 6px;border-radius:1px}
+.guide .tr.now .rh{font-weight:600;font-size:1rem;line-height:1.35}
+.guide .tr.now .act{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.guide .tr.now .act:empty{display:none}
+.guide .tr.now.own .rh{display:flex}
+.guide .tr.now .k{display:inline-flex;align-items:center;justify-content:center;max-width:100%}
+@container (min-width:34rem){.guide .tr{grid-template-columns:1.5rem minmax(0,1fr) auto minmax(0,auto);grid-template-areas:"n w s a"}.guide .tr.now .act{align-items:flex-end;container-type:normal}}
+@container (max-width:14rem){.guide .tr{grid-template-columns:1.5rem minmax(0,1fr);grid-template-areas:"n w" ". s" "a a"}.guide .mk{justify-self:start}.guide .tr.done .mk{margin-top:2px}.guide .tr.now .rh{font-size:.9375rem}}
+.roundkeys{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
+.instrs{display:flex;flex-direction:column;gap:6px}
+.instr{margin:0;font-size:.875rem;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
 .stephead{display:flex;flex-direction:column;gap:4px}
 .k.primary{min-height:2.25rem;font-size:.8125rem;padding:6px 16px;display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;width:auto;max-width:100%}
 .k.primary:not(.commit):not(.danger):not(.out){border:2px solid var(--ink);padding:5px 15px;box-shadow:inset 0 1px 0 0 rgb(255 255 255/.24),0 1px 3px 0 rgb(0 0 0/.4)}
@@ -218,9 +230,7 @@ dl.fl.txf dt{font-family:"Azeret Mono",ui-monospace,monospace;font-weight:400;fo
 /* Progress and result keys wrap at word boundaries only, never mid-word (320px, 200% text): the
    column is a size container, and when it is narrow for its text size (15rem follows the user's text
    size) the key drops its legend tracking and side padding so the longest word, TRANSACTION, fits. */
-.guide li.now .acts,.resultkeys,.keptcancel,.scan{container-type:inline-size}
-.guide li.now .acts .k,.resultkeys .k,.keptcancel .k,.scan .k{overflow-wrap:break-word;word-break:normal;hyphens:none}
-@container (max-width:15rem){.guide li.now .acts .k,.resultkeys .k,.keptcancel .k,.scan .k{letter-spacing:0;padding-inline:8px}}
-/* A narrow list (320px at 200% text): the current row's keys take the row's full width, under the number. */
-@container (max-width:14rem){.guide li.now .acts{grid-column:1/-1}}
+.guide .tr.now .act,.guide .tr.now .rh,.resultkeys,.keptcancel,.scan{container-type:inline-size}
+.guide .tr.now .k,.resultkeys .k,.keptcancel .k,.scan .k{overflow-wrap:break-word;word-break:normal;hyphens:none}
+@container (max-width:15rem){.guide .tr.now .act .k,.guide .tr.now .rh .k,.resultkeys .k,.keptcancel .k,.scan .k{letter-spacing:0;padding-inline:8px}}
 </style></head><body><h1 class="page">Round guide: index and draft strings</h1><p class="intro">Owner feedback 2026-11-15: round pages are task screens with no tab bar (focus mode); each phone has its own step list with waiting steps the person marks complete; the round has a progress page and one page per own step; every hand-off plate has a QR / Text switch and Copy; the flows are split by who starts. Each phone has its own numbered list, in its own words: its own steps (make, show a code, scan a code, sign, send, record the result) and a waiting step for what the other phone must do. The current step is expanded in place in the list, with its key; nothing above the list repeats it. The person presses a waiting step's key when the other phone has done its part; that marks it Done and unlocks this phone's next step. A step is Done only after its event on that phone (its own action, a read with passing checks, or the press), so a list never runs ahead; a read also marks every earlier step Done. Each row is one moment with both phones side by side; every frame label starts with that phone's own step. Every string in the lists, the step pages, the switch and Copy is a <b>DRAFT</b> (see key-round-guide.html) and is not approved. Approved strings are copied unchanged. Text and every paste field use raw JSON, never the QR encoding. The spine (../EXPERIENCE.md, "Round guide") wins on conflict.</p><div class="row"><p class="cap"><b>Two flows, by who starts.</b> Each has its own page, with each phone's own list at every moment.</p><div class="dev"><section class="plate"><h2 class="legend">Pages</h2><p><a href="key-round-offline-starts.html">The offline wallet starts</a> (8 steps on the offline wallet, 5 on the Transmitter)</p><p><a href="key-round-transmitter-starts.html">The Transmitter starts</a> (5 steps on the Transmitter, 5 on the offline wallet)</p></section></div><div class="dev"><section class="plate"><h2 class="legend">Draft strings on this page (not approved)</h2><dl class="fl"><div><dt>P-66</dt><dd>Steps</dd></div><div><dt>P-67-done</dt><dd>Done</dd></div><div><dt>P-67-now</dt><dd>Now</dd></div><div><dt>P-68, Offline wallet, offline starts</dt><dd>1. Make the transaction. · 2. Show the request. · 3. Wait for the Transmitter to show the data to sign. · 4. Scan the data to sign. · 5. Sign the transaction. · 6. Show the signed transaction. · 7. Wait for the Transmitter to send the transaction and show the result. · 8. Record the result.</dd></div><div><dt>P-68, Transmitter wallet, offline starts</dt><dd>1. Scan the request. · 2. Show the data to sign. · 3. Wait for the offline wallet to sign the transaction and show it. · 4. Scan the signed transaction. · 5. Send the transaction.</dd></div><div><dt>P-68, Transmitter wallet, Transmitter starts</dt><dd>1. Make the transaction. · 2. Show the unsigned transaction. · 3. Wait for the offline wallet to sign the transaction and show it. · 4. Scan the signed transaction. · 5. Send the transaction.</dd></div><div><dt>P-68, Offline wallet, Transmitter starts</dt><dd>1. Scan the unsigned transaction. · 2. Sign the transaction. · 3. Show the signed transaction. · 4. Wait for the Transmitter to send the transaction and show the result. · 5. Record the result.</dd></div><div><dt>P-70-qr</dt><dd>QR code</dd></div><div><dt>P-70-text</dt><dd>Text</dd></div><div><dt>P-71-key</dt><dd>Copy the text</dd></div><div><dt>P-71-done</dt><dd>The app copied the text.</dd></div><div><dt>P-72</dt><dd>This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet.</dd></div><div><dt>P-75</dt><dd>Step {n} of {total}</dd></div><div><dt>P-76</dt><dd>Back to the steps</dd></div><div><dt>P-77-data</dt><dd>Show the data to sign</dd></div><div><dt>P-77-signed</dt><dd>Show the signed transaction</dd></div><div><dt>P-77-unsigned</dt><dd>Show the unsigned transaction</dd></div><div><dt>P-79-off</dt><dd>The offline wallet starts</dd></div><div><dt>P-79-tx</dt><dd>The Transmitter starts</dd></div><div><dt>P-74-tx</dt><dd>This transaction does not name a network. The app sends it on {net}.</dd></div><div><dt>P-74-off</dt><dd>This transaction does not name a network. The app signs it for {net}.</dd></div><div><dt>P-73-tx-idle</dt><dd>Scan a code from the offline wallet.</dd></div><div><dt>P-73-tx-signed</dt><dd>Scan the signed transaction from the offline wallet.</dd></div><div><dt>P-73-off-unsigned</dt><dd>Scan the unsigned transaction from the Transmitter wallet.</dd></div><div><dt>P-80</dt><dd>Last validated ledger: {n}</dd></div><div><dt>P-81</dt><dd>{n} ledgers until the time limit</dd></div><div><dt>P-82</dt><dd>Network: {net}, not checked</dd></div><div><dt>P-83</dt><dd>Record the result.</dd></div><div><dt>P-84-sent</dt><dd>The transaction was sent</dd></div><div><dt>P-84-not</dt><dd>The transaction was not sent</dd></div><div><dt>P-85</dt><dd>If you do not know the result, check the transaction hash on the Transmitter wallet first.</dd></div><div><dt>P-87-tx-data</dt><dd>Wait for the Transmitter to show the data to sign.</dd></div><div><dt>P-87-off-sign</dt><dd>Wait for the offline wallet to sign the transaction and show it.</dd></div><div><dt>P-87-tx-result</dt><dd>Wait for the Transmitter to send the transaction and show the result.</dd></div><div><dt>P-88-tx-data</dt><dd>The Transmitter shows the data to sign</dd></div><div><dt>P-88-off-sign</dt><dd>The offline wallet shows the signed transaction</dd></div><div><dt>P-88-tx-result</dt><dd>The Transmitter shows the result</dd></div></dl></section></div></div></body></html>

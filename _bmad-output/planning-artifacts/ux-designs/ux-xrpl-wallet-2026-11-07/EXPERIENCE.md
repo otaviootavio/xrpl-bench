@@ -275,9 +275,9 @@ Behavioural. The visual specs are in `DESIGN.md`.
 |---|---|---|
 | **Kind radios** | Quiz step 1 | Native radio group, legend "Online wallet or offline wallet?". **No default**: neither is checked on arrival, so the consequences are read before a choice. Choosing one shows its text in place below the group. Switching resets that text's acknowledgements. Network locks after step 1, as today. |
 | **Consequence block** | Texts A–E | Plain lines are a list. Each WARNING is a caution Alert. Where acknowledgement is required, a checkbox (P-6) follows each warning Alert and the step's forward key is `aria-disabled` with P-7 in visible text until every box is ticked. Nothing is collapsed or behind a "more" key. |
-| **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row. *Changed 2026-11-15:* no scan count; the **Round guide** above the plate says which step this is and which device to use. Under the Network row, a **QR / Text switch** (P-70) and a **Copy** key (P-71) on both views (see §Round guide). Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance on a timer: "Back to the steps" from the plate is the user's explicit advance (§Round guide, "Each phone has its own list"). |
+| **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row. *Changed 2026-11-15:* no scan count; the **Round guide** above the plate says which step this is and which device to use. Under the Network row, a **QR / Text switch** (P-70) and a **Copy** key (P-71) on both views (see §Round guide). *Changed 2026-11-16 (owner): instruction before the code.* Order: title, Network row, the plate's lines (P-9, P-33, P-57, P-12), the switch, the view's own line (P-64 or P-72) directly above the code, the code, then Copy. Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance on a timer: "Back to the steps" from the plate is the user's explicit advance (§Round guide, "Each phone has its own list"). |
 | **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts raw data, in every scan flow: the JSON that the other plate's Copy gives (see §Round guide, "Raw text"). A pasted transaction that names no network is taken as this Wallet's Network, with P-74 (a Caution alert) before Sign or Send. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
-| **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide, "Each phone has its own list" (owner 2026-11-15). Each phone shows its own numbered list in its own words: its own steps (make, show a code, scan a code, sign, send, record the result) and waiting steps (P-87) for what the other phone must do. Done steps say P-67 "Done", the current one P-67 "Now". The current row is expanded in place and holds the page's one filled key: on an own step the key is the row's label (it opens the step page); on a waiting step the words come first, then the key the person presses when the other phone has done its part (P-88), which marks it Done and unlocks this phone's next step. The outline "Show …" key sits under it when there is one. Nothing above the list repeats the current step. A list never runs ahead: a step is Done only after its event on that phone (its action, a read with passing checks, or the press); a read also completes every earlier step. Each own step has its own page with a short header (P-75) and "Back to the steps" (P-76); a waiting step has none. |
+| **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide, "Each phone has its own list" (owner 2026-11-15). Each phone shows its own numbered list in its own words: its own steps (make, show a code, scan a code, sign, send, record the result) and waiting steps (P-87) for what the other phone must do. Done steps say P-67 "Done", the current one P-67 "Now". The current row is expanded in place and holds the page's one filled key: on an own step the key is the row's label (it opens the step page); on a waiting step the words come first, then the key the person presses when the other phone has done its part (P-88), which marks it Done and unlocks this phone's next step. The outline "Show …" key sits under it when there is one. Nothing above the list repeats the current step. A list never runs ahead: a step is Done only after its event on that phone (its action, a read with passing checks, or the press); a read also completes every earlier step. Each own step has its own page with a short header (P-75) and "Back to the steps" (P-76); a waiting step has none. *Changed 2026-11-16 (owner):* the list is a **step table**: number, step words, status (Done / Now / blank), action; only the current row has keys; an own step's filled key is its step cell (the words once); a waiting step's P-88 key is in its action cell. See §Round guide, "The current row and its keys". |
 | **QR / Text switch and Copy** (2026-11-15, drafts) | Every QR hand-off plate (request, Data to Sign, Unsigned, Signed) | A two-tab switch (P-70), QR code first and selected on arrival. Text shows the payload as **raw data, never the QR's `ur:` encoding** (owner 2026-11-15): the transaction JSON for an Unsigned or Signed Transaction, readable JSON for a request or a Data to Sign. It is what every paste field accepts. Copy (P-71) copies that text on both views; P-71's line shows in `role="status"` and stays. On the Signed plate, Copy also shows P-24 (approved, reused) as a caution under it, and it stays (owner 2026-11-15). |
 | **Transmit scanner** | Transmitter | One scanner. A Data-to-Sign Request opens the answer screen. A Signed Transaction opens the Transmit step. An Unsigned Transaction gets "Scan this with the offline wallet, not here." |
 | **Read-placeholder** | Offline New transaction forms | In the exact slot of the online reading: legend unchanged, value replaced by P-1 in body text. Never "0", "—", a skeleton, or a cached figure. |
@@ -420,6 +420,10 @@ never pushed below the fold:
   "Wallets" (layout pass 2026-11-15, so the exit key never moves between
   screens), then the identity line: the kind stamp (first), the wallet name,
   the Network and "Real funds" on Mainnet. No wallet heading block, no tab bar.
+  *Changed 2026-11-16 (owner: the one-line identity "is just ugly"):* the
+  identity is the shipped wallet card's: the wallet name first, as the main
+  text, then one quiet row with the kind stamp, the Network and "Real funds"
+  on Mainnet.
   Network stays on every route screen.
 - **Progress and step content stay separated** (owner 2026-11-15, correcting an
   earlier reading that hid the list). The progress page always shows **all the steps**
@@ -582,12 +586,20 @@ Transmit tab, the Sign tab). The Transmitter's list ends at Send: its outcome
 replaces the list. It has no trailing waiting step.
 
 **The current row and its keys** (point a). The progress page has one filled
-key, inside the current row:
+key, inside the current row. *Changed 2026-11-16 (owner: "the steps should
+feel like a table"):* the list is a table with the same four cells on every
+row: number, step words (the row header), status ("Done", "Now", or blank for
+a later row) and action. Only the current row has keys. On an own step the
+filled key is the step cell itself (its legend is the step words, so they show
+once) and the action cell holds only the outline "Show …" key; on a waiting
+step the words are the step cell and the action cell holds the P-88 key, then
+the outline key. No "Waiting" status: STE has no progressive form, and the
+words already say "Wait for …".
 
 | The current row is… | The row shows | Filled key | Outline key |
 |---|---|---|---|
-| an own step | the number, "Now", then the key (the words once, as its legend) | the step's words: "Show the request" (P-37) · "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction" (P-77) · "Scan the data to sign" · "Scan the signed transaction" (P-57) · "Sign the transaction" · "Send the transaction" · "Record the result." (P-83); it opens the step page | "Show …" for the last code this phone showed, when there is one |
-| a waiting step | the number, "Now", the waiting words (P-87), then the keys | the person's report (P-88): "The Transmitter shows the data to sign" · "The offline wallet shows the signed transaction" · "The Transmitter shows the result"; it marks the step Done and moves Now to this phone's next own step | the same "Show …", when there is one |
+| an own step | the number, the key in the step cell (the words once, as its legend), "Now" in the status cell | the step's words: "Show the request" (P-37) · "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction" (P-77) · "Scan the data to sign" · "Scan the signed transaction" (P-57) · "Sign the transaction" · "Send the transaction" · "Record the result." (P-83); it opens the step page | "Show …" for the last code this phone showed, when there is one |
+| a waiting step | the number, the waiting words (P-87) in the step cell, "Now", then the keys in the action cell | the person's report (P-88): "The Transmitter shows the data to sign" · "The offline wallet shows the signed transaction" · "The Transmitter shows the result"; it marks the step Done and moves Now to this phone's next own step | the same "Show …", when there is one |
 
 Send on the progress page only opens the Transmit step page; the commit key
 there is unchanged.
@@ -1030,14 +1042,19 @@ Everything in the inherited floor applies. In addition:
 
 ### Round guide and raw text (2026-11-15)
 
-- The guide is an ordered list (`ol`) with the current step marked
-  `aria-current="step"`. "Done" and "Now" are visible words, and each step
-  carries "Step {n} of {total}." for screen readers.
+- The guide is a table (2026-11-16; was an ordered list): `role="table"`
+  named by the "Steps" legend, one `role="row"` per step, the step cell
+  `role="rowheader"`, the number, status and action cells `role="cell"`
+  (explicit roles on a grid, so the narrow layout keeps the table semantics).
+  The current row is marked `aria-current="step"`. "Done" and "Now" are
+  visible words, and each number cell carries "Step {n} of {total}." for
+  screen readers. Reading order in a row: number, step, status, action.
 - On the progress page (per-phone lists, 2026-11-15), focus goes to the
   current row's filled key (the one filled key, inside the row marked
-  `aria-current="step"`). Reading order in that row: "Step {n} of {total}.",
-  "Now", then a waiting step's words, then the filled key, then the outline
-  "Show …" key. On an own step the key's name is the step's words, so they
+  `aria-current="step"`). Reading order in that row (2026-11-16, table):
+  "Step {n} of {total}.", the step cell (an own step's filled key, or a
+  waiting step's words), "Now", then the action cell (a waiting step's filled
+  key, then the outline "Show …" key). On an own step the key's name is the step's words, so they
   are heard once. A waiting step's key is announced with the words before it
   (the key is described by the row's words, `aria-describedby`), so a
   screen-reader user hears what to wait for before the report they give.

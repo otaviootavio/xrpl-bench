@@ -131,34 +131,46 @@ EXTRA_CSS = """
 .k.ic{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .hdr{padding-bottom:10px}
 .hdr .k{flex:none}
-.ident{display:flex;flex-wrap:wrap;align-items:center;gap:4px;min-width:0}
-.ident .wname{font-weight:600;font-size:.875rem;overflow-wrap:anywhere}
-.ident .stamp,.ident .netlabel{white-space:nowrap;letter-spacing:.05em}
-.ident .stamp{padding:1px 4px}
-.ident .stamp.kind{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:.75rem;letter-spacing:.08em;padding:2px 5px;border:2px solid var(--ink);color:var(--ink);line-height:1.25}
+/* Wallet identity (owner 2026-11-16: the one-line stamp row "is just ugly"). The shipped WalletCard
+   anatomy: the wallet name is the primary text, then one quiet row under it: the kind as the shipped
+   outline stamp (1px edge, KindStamp), the Network label, and Real funds on Mainnet. No hairline. */
+.ident{display:flex;flex-direction:column;gap:6px;min-width:0;margin-bottom:8px}
+.ident .wname{margin:0;font-weight:600;font-size:1rem;line-height:1.25;overflow-wrap:anywhere}
+.ident .irow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
+.ident .stamp,.ident .netlabel{white-space:nowrap}
+.ident .stamp.kind{white-space:normal;overflow-wrap:anywhere;max-width:100%}
 .phone{gap:16px}
 .k.wide{display:inline-flex;align-items:center;justify-content:center;width:auto;max-width:100%;align-self:flex-start}
 .k.wide.ic{display:inline-flex}
 .steptitle{font-weight:600;font-size:1.1875rem;line-height:1.25;margin:0;overflow-wrap:anywhere}
-.map{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--scribe);padding-top:12px}
-.guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-.guide li{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto;column-gap:8px;row-gap:2px;align-items:baseline;padding:6px 8px;border-radius:2px}
-.guide{container-type:inline-size}
-@container (max-width:14rem){.guide li{grid-template-columns:1.5rem minmax(0,1fr)}.guide li .mk{grid-column:2;justify-self:start}.guide li .mk:empty{display:none}}
-.guide li .n{font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
-.guide li .body{display:flex;flex-direction:column;gap:1px;min-width:0}
-.guide li .lb{overflow-wrap:anywhere}
-.guide li .mk{font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
-.guide li.done{padding-top:3px;padding-bottom:3px}
-.guide li.done .lb{color:var(--muted);font-size:.8125rem}
-.guide li.done .body{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:8px}
-/* The current row, expanded in place (owner 2026-11-15, point a): number and the Now tag on its first
-   line, then a waiting step's words, then its key(s). The key is the row's label on an own step. */
-.guide li.now{grid-template-columns:1.5rem minmax(0,1fr);row-gap:8px;align-items:baseline;background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);padding:10px 10px 12px 8px;margin:4px 0}
-.guide li.now .mk{grid-column:2;justify-self:start;color:var(--chassis);background:var(--ink);padding:1px 6px;border-radius:1px}
-.guide li.now .lb{grid-column:2;font-weight:600;font-size:1rem;line-height:1.35}
-.guide li.now .acts{grid-column:2;display:flex;flex-direction:column;gap:8px;min-width:0;margin-top:2px}
-.roundkeys{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--scribe);padding-top:12px}
+/* The step table (owner 2026-11-16: "the steps should feel like a table ... with the status and a
+   call-to-action button"). One grid per row, the same four cells on every row: number, step (the row
+   header), status (Done / Now / blank), action. Rows are ruled by scribe hairlines, so the columns read
+   as a table; no row is a card. Done rows are quiet (muted, smaller, tighter); later rows are plain ink;
+   the current row is the one recess, edge to edge across the table, with the ink-filled Now tag in the
+   status column. Only the current row has keys. In a phone-width table the action cell sits under the
+   step words (second grid line); from 34rem it takes its own column at the row's end. */
+.map{display:flex;flex-direction:column;gap:8px}
+.guide{container-type:inline-size;display:flex;flex-direction:column;border-top:1px solid var(--scribe)}
+.guide .tr{display:grid;grid-template-columns:1.5rem minmax(0,1fr) auto;grid-template-areas:"n w s" ". a a";column-gap:8px;row-gap:0;align-items:baseline;padding:8px;border-bottom:1px solid var(--scribe)}
+.guide .n{grid-area:n;font-family:"Azeret Mono",ui-monospace,monospace;font-size:.75rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.guide .rh{grid-area:w;min-width:0;overflow-wrap:anywhere;font-weight:400}
+.guide .mk{grid-area:s;justify-self:end;font-weight:600;font-size:.6875rem;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.guide .act{grid-area:a;min-width:0}
+.guide .tr.done{padding-block:5px}
+.guide .tr.done .rh{color:var(--muted);font-size:.8125rem}
+.guide .tr.now{background:var(--recess);box-shadow:inset 0 1px 2px 0 rgb(0 0 0/.14);padding-block:12px;row-gap:10px}
+.guide .tr.now .mk{color:var(--chassis);background:var(--ink);padding:1px 6px;border-radius:1px}
+.guide .tr.now .rh{font-weight:600;font-size:1rem;line-height:1.35}
+.guide .tr.now .act{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.guide .tr.now .act:empty{display:none}
+.guide .tr.now.own .rh{display:flex}
+.guide .tr.now .k{display:inline-flex;align-items:center;justify-content:center;max-width:100%}
+@container (min-width:34rem){.guide .tr{grid-template-columns:1.5rem minmax(0,1fr) auto minmax(0,auto);grid-template-areas:"n w s a"}.guide .tr.now .act{align-items:flex-end;container-type:normal}}
+@container (max-width:14rem){.guide .tr{grid-template-columns:1.5rem minmax(0,1fr);grid-template-areas:"n w" ". s" "a a"}.guide .mk{justify-self:start}.guide .tr.done .mk{margin-top:2px}.guide .tr.now .rh{font-size:.9375rem}}
+.roundkeys{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
+.instrs{display:flex;flex-direction:column;gap:6px}
+.instr{margin:0;font-size:.875rem;line-height:1.45;color:var(--ink);overflow-wrap:anywhere}
 .stephead{display:flex;flex-direction:column;gap:4px}
 .k.primary{min-height:2.25rem;font-size:.8125rem;padding:6px 16px;display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;width:auto;max-width:100%}
 .k.primary:not(.commit):not(.danger):not(.out){border:2px solid var(--ink);padding:5px 15px;box-shadow:inset 0 1px 0 0 rgb(255 255 255/.24),0 1px 3px 0 rgb(0 0 0/.4)}
@@ -270,11 +282,9 @@ dl.fl.txf dt{font-family:"Azeret Mono",ui-monospace,monospace;font-weight:400;fo
 /* Progress and result keys wrap at word boundaries only, never mid-word (320px, 200% text): the
    column is a size container, and when it is narrow for its text size (15rem follows the user's text
    size) the key drops its legend tracking and side padding so the longest word, TRANSACTION, fits. */
-.guide li.now .acts,.resultkeys,.keptcancel,.scan{container-type:inline-size}
-.guide li.now .acts .k,.resultkeys .k,.keptcancel .k,.scan .k{overflow-wrap:break-word;word-break:normal;hyphens:none}
-@container (max-width:15rem){.guide li.now .acts .k,.resultkeys .k,.keptcancel .k,.scan .k{letter-spacing:0;padding-inline:8px}}
-/* A narrow list (320px at 200% text): the current row's keys take the row's full width, under the number. */
-@container (max-width:14rem){.guide li.now .acts{grid-column:1/-1}}
+.guide .tr.now .act,.guide .tr.now .rh,.resultkeys,.keptcancel,.scan{container-type:inline-size}
+.guide .tr.now .k,.resultkeys .k,.keptcancel .k,.scan .k{overflow-wrap:break-word;word-break:normal;hyphens:none}
+@container (max-width:15rem){.guide .tr.now .act .k,.guide .tr.now .rh .k,.resultkeys .k,.keptcancel .k,.scan .k{letter-spacing:0;padding-inline:8px}}
 """
 
 def key_words(words):
@@ -299,7 +309,10 @@ import itertools
 _IDS = itertools.count(1)
 
 def guide(route, here, now):
-    """This phone's list, which IS the progress page's working area (owner 2026-11-15, point a):
+    """This phone's step TABLE (owner 2026-11-16: "the steps should feel like a table"): role=table,
+    one role=row per step with the same four cells (number, step = rowheader, status, action).
+    Earlier notes below still hold for what each row holds:
+    This phone's list, which IS the progress page's working area (owner 2026-11-15, point a):
     Done rows are quiet, later rows are plain, and the current row is the one recess, expanded in
     place with its key(s), so the step's words never repeat in a key above the list.
     - Own step: the filled key is the row's label (the words once, as the key's legend).
@@ -309,27 +322,36 @@ def guide(route, here, now):
     The mark "Now" sits beside the number as the row's first line; "Done" sits at the row's end."""
     st = steps(route, here)
     n_all = len(st)
-    lis = ''
+    uid = next(_IDS)  # unique per frame (a storyboard page repeats frames)
+    rows_ = ''
     for i, (w, kind, kid) in enumerate(st, 1):
         state = 'done' if i < now else 'now' if i == now else 'next'
-        num = f'<span class="n" aria-label="Step {i} of {n_all}.">{i}</span>'
-        cls = f'{state} {kind}'
+        num = f'<span class="n" role="cell" aria-label="Step {i} of {n_all}.">{i}</span>'
+        cls = f'tr {state} {kind}'
         if state != 'now':
             mk = DRAFT['P-67-done'] if state == 'done' else ''
-            lis += f'<li class="{cls}">{num}<span class="body"><span class="lb">{esc(w)}</span></span><span class="mk">{esc(mk)}</span></li>'
+            rows_ += (f'<div class="{cls}" role="row">{num}<span class="rh" role="rowheader">{esc(w)}</span>'
+                      f'<span class="mk" role="cell">{esc(mk)}</span><span class="act" role="cell"></span></div>')
             continue
         ag = again_key(route, here, now)
-        out = f'<span class="k out wide">{esc(ag)}</span>' if ag else ''
+        out = f'<span class="k out">{esc(ag)}</span>' if ag else ''
         if kind == 'own':
-            lead, fk, desc = '', key_words(w), ''
+            # An own step's key legend IS its step words (approved P-37 / P-57, drafts P-77 / P-83), so the
+            # key sits in the step cell, as the row header's content: the words once, never twice.
+            head = f'<span class="k primary" tabindex="-1">{esc(key_words(w))}</span>'
+            act = out
         else:
-            # The waiting key is announced with the words before it (what to wait for, then the report).
-            wid = f'w-{route}-{here}-{i}-{next(_IDS)}'  # unique per frame (a storyboard page repeats frames)
-            lead, fk, desc = f'<span class="lb" id="{wid}">{esc(w)}</span>', DRAFT[kid], f' aria-describedby="{wid}"'
-        acts = f'<span class="acts"><span class="k wide primary" tabindex="-1"{desc}>{esc(fk)}</span>{out}</span>'
-        lis += (f'<li class="{cls}" aria-current="step">{num}<span class="mk">{esc(DRAFT["P-67-now"])}</span>'
-                f'{lead}{acts}</li>')
-    return f'<section class="map"><h2 class="legend">{esc(DRAFT["P-66"])}</h2><ol class="guide">{lis}</ol></section>'
+            # A waiting step: its words are the row header; the person's report (P-88) is the action,
+            # announced with the words before it.
+            wid = f'w-{route}-{here}-{i}-{uid}'
+            head = esc(w)
+            act = f'<span class="k primary" tabindex="-1" aria-describedby="{wid}">{esc(DRAFT[kid])}</span>{out}'
+        hid = f' id="w-{route}-{here}-{i}-{uid}"' if kind == 'wait' else ''
+        rows_ += (f'<div class="{cls}" role="row" aria-current="step">{num}<span class="rh" role="rowheader"{hid}>{head}</span>'
+                  f'<span class="mk" role="cell">{esc(DRAFT["P-67-now"])}</span><span class="act" role="cell">{act}</span></div>')
+    gid = f'g-{route}-{here}-{uid}'
+    return (f'<section class="map"><h2 class="legend" id="{gid}">{esc(DRAFT["P-66"])}</h2>'
+            f'<div class="guide" role="table" aria-labelledby="{gid}">{rows_}</div></section>')
 
 P37 = 'Show the request'
 P57_SCAN_DATA = 'Scan the data to sign'
@@ -447,13 +469,16 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
     seg = (f'<div class="seg" role="tablist" aria-label="{esc(title)}">'
            f'<span role="tab" class="{"on" if view == "qr" else ""}" aria-selected="{str(view == "qr").lower()}">{esc(DRAFT["P-70-qr"])}</span>'
            f'<span role="tab" class="{"on" if view == "text" else ""}" aria-selected="{str(view == "text").lower()}">{esc(DRAFT["P-70-text"])}</span></div>')
+    # Instruction before the thing it instructs (owner 2026-11-16: a line under the QR "will not be
+    # read"): a line that belongs to one view (P-64 for an animated code, P-72 for the Text) sits under
+    # the switch and directly above the code it is about; Pause / Next frame stay under the code.
     if view == 'qr':
         face = qr_fill(seed, f'QR code: {title.lower()} for {net}')
         if animated:
-            face += keys(k('Continue' if paused else 'Pause', 'out sm'), k('Next frame', 'out sm'))
-            face += f'<p class="cap2">{esc(P64_CAP)}</p>'
+            face = (f'<p class="instr">{esc(P64_CAP)}</p>' + face
+                    + keys(k('Continue' if paused else 'Pause', 'out sm'), k('Next frame', 'out sm')))
     else:
-        face = f'<pre class="raw" tabindex="0" aria-label="Text of the code">{raw_html(RAW[raw])}</pre><p class="cap2">{esc(DRAFT["P-72"])}</p>'
+        face = f'<p class="instr">{esc(DRAFT["P-72"])}</p><pre class="raw" tabindex="0" aria-label="Text of the code">{raw_html(RAW[raw])}</pre>'
     tools = f'<div class="tools">{seg}</div>'
     copy = f'<div class="copyrow"><span class="k out sm">{esc(DRAFT["P-71-key"])}</span></div>'
     st = ''
@@ -461,13 +486,16 @@ def handoff(title, net, lines, seed, view='qr', copied=False, signed=False, anim
         st += f'<p class="copied" role="status">{esc(DRAFT["P-71-done"])}</p>'
         if signed:
             st += warning_sentence(P24[route])
-    ls = ''.join(f'<p class="cap2" style="color:var(--ink)">{esc(x)}</p>' for x in lines)
+    # The plate's approved lines (P-9, P-33, P-57, P-12) are the instruction: they come right under
+    # the title and Network row, before the switch and the code (owner 2026-11-16).
+    ls = '<div class="instrs">' + ''.join(f'<p class="instr">{esc(x)}</p>' for x in lines) + '</div>'
+    hs = ''
     if title == 'Signed transaction':
-        # The offline phone shows the full grouped hash after signing (owner 2026-11-15), under the
-        # code and its lines, so the QR still comes right after the switch.
-        ls += txfl([('Transaction hash', hashgrp(TXHASH))], {'Transaction hash': ''})
+        # The offline phone shows the full grouped hash after signing (owner 2026-11-15). It is data,
+        # not an instruction, so it stays under the code.
+        hs = txfl([('Transaction hash', hashgrp(TXHASH))], {'Transaction hash': ''})
     head = f'<div class="ptitle"><h2 class="title">{esc(title)}</h2>{stamps_net(net)}</div>'
-    return plate('', f'{head}{tools}<div class="face">{face}{ls}</div>{copy}{st}{extra}')
+    return plate('', f'{head}{ls}{tools}<div class="face">{face}{hs}</div>{copy}{st}{extra}')
 
 def qr_fill(seed, label, modules=37):
     """The step page's code (critique 2 P2, 2026-11-15): the white plate fills the hand-off
@@ -507,7 +535,7 @@ def scan(title, line, pasted=None, head=True):
              f'<div class="field"><span class="legend">Or paste the text of {esc(title)}</span><div class="in" style="font-family:Azeret Mono,monospace;font-size:.75rem;overflow-wrap:anywhere;white-space:pre-wrap">{val}</div></div>'
              + (keys(k('Use the pasted text', 'sm')) if pasted else ''))
     h = f'<h2 class="title">Scan {esc(title)}</h2>' if head else ''
-    return plate('', f'{h}<p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan">{inner}</div>')
+    return plate('', f'{h}<p class="instr">{esc(line)}</p><div class="scan">{inner}</div>')
 
 def scan_live(title, line, percent=None, head=True):
     """The scan plate with the camera on: the viewfinder, P-65 progress for an animated code
@@ -524,11 +552,11 @@ def scan_live(title, line, percent=None, head=True):
     if read:
         inner = prog
         h = f'<h2 class="title">Scan {esc(title)}</h2>' if head else ''
-        return plate('', f'{h}<p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan scan-read">{inner}</div>')
+        return plate('', f'{h}<p class="instr">{esc(line)}</p><div class="scan scan-read">{inner}</div>')
     inner = (f'<div class="viewfinder" role="img" aria-label="Camera view"><span></span></div>{prog}'
              f'<span class="k out sm">{esc(STOP_CAMERA)}</span>')
     h = f'<h2 class="title">Scan {esc(title)}</h2>' if head else ''
-    return plate('', f'{h}<p class="cap2" style="color:var(--ink)">{esc(line)}</p><div class="scan">{inner}</div>')
+    return plate('', f'{h}<p class="instr">{esc(line)}</p><div class="scan">{inner}</div>')
 
 def filmstrip(seed, n=4, current=2):
     """Mock annotation only, outside the phone: the frames an animated code loops through."""
@@ -764,7 +792,7 @@ def result_page(route):
     result keys; both end the round and return the Sign tab to its ready scanner."""
     n = total(route, 'off')
     sent, nots = DRAFT['P-84-sent'], DRAFT['P-84-not']
-    why = f'<p class="cap2" style="color:var(--ink)">{esc(DRAFT["P-85"])}</p>'
+    why = f'<p class="instr">{esc(DRAFT["P-85"])}</p>'
     if route == 'R1':
         body = plate(P18_TITLE, kept_summary() + f'<p style="margin:0">{esc(P18_LINE)}</p>' + why
                      + '<div class="resultkeys">' + k(sent, 'primary wide') + k(P18_KEYS[1], 'out wide') + '</div>'
@@ -812,10 +840,11 @@ def shell(who, body, exit_label, wallet, kind, net, tabs=None, active=None):
     compact line under it. A round page has no tab bar (focus mode)."""
     warn = '<span class="stamp warn">Real funds</span>' if net == 'Mainnet' else ''
     hdr = f'<div class="hdr"><span class="nameplate">XRPL Bench</span><span class="k out sm ic">{ARROW}{esc(exit_label)}</span></div>'
-    # Kind first (critique 2 P3): the kind stamp leads the identity line, larger and ink-edged,
-    # the same for every kind, so only its word tells the phones apart (Wallet kind is not a colour).
-    ident = (f'<div class="ident"><span class="stamp kind">{esc(kind)}</span><span class="wname">{esc(wallet)}</span>'
-             f'<span class="netlabel">{esc(net)}</span>{warn}</div>')
+    # The shipped WalletCard anatomy (owner 2026-11-16: the one-line stamp row "is just ugly"): the
+    # wallet name is the primary text; under it one quiet row: the kind as the shipped outline stamp
+    # (KindStamp, 1px edge, the word tells the kinds apart), the Network label, Real funds on Mainnet.
+    ident = (f'<div class="ident"><p class="wname">{esc(wallet)}</p><div class="irow"><span class="stamp kind">{esc(kind)}</span>'
+             f'<span class="netlabel">{esc(net)}</span>{warn}</div></div>')
     tb = ''
     if tabs:
         t = TABS[tabs]

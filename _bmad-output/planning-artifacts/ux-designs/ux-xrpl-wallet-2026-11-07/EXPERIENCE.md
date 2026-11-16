@@ -422,7 +422,7 @@ never pushed below the fold:
   Network stays on every route screen.
 - **Progress and step content stay separated** (owner 2026-11-15, correcting an
   earlier reading that hid the list). The progress page always shows **all the steps**
-  and this phone's keys (filled key, then the hand-over line or the outline "Show …" key), on both phones and
+  and this phone's keys (filled key, then the outline "Show …" key when there is one), on both phones and
   at every step, including after signing. Everything specific to one step (the Kept
   transaction summary with amount, destination, tag and hash; the last step's result keys;
   the P-61 confirm) lives **only on that step's page** in focus mode. The Kept
@@ -546,14 +546,15 @@ Now, and no phone ever shows Now on a step the person already did.
 
 - **What moves Now.** A scan, a signature or a send that finishes on this
   phone moves Now to the next step. "Back to the steps" from a page that shows
-  a code moves Now to **this phone's next own step**: the other phone's steps
-  in between (scan that code, and sign, when that follows) are what the person
-  does there before coming back, so they count as Done. Example, offline
+  a code moves Now to **this phone's next own step** (its next part of a Both
+  step): what lies in between (the other phone's scan of that code, and the
+  sign, when that follows) is what the person does there before coming back,
+  so it counts as Done. Example, offline
   starts: the Transmitter shows the data to sign (step 3) and comes back; its
   list shows steps 3 and 4 Done and step 5 "Scan the signed transaction" Now,
   which is where the person is when they next look at it. The jumps are: offline
-  starts, offline 2 → 3, Transmitter 3 → 5, offline 5 → 6 (Both); the Transmitter
-  starts, Transmitter 2 → 4, offline 4 → 5 (Both). On the Both step a send does
+  starts, offline 2 → 3, Transmitter 3 → 5, offline 5 → 6; the Transmitter
+  starts, Transmitter 2 → 4, offline 4 → 5. On the last step a send does
   not move Now: the round's last step ends when the offline phone records the
   result (the Transmitter's outcome page replaces its list).
 - **Which key is filled.** The progress page has one filled key, first, which
@@ -972,7 +973,7 @@ Everything in the inherited floor applies. In addition:
   always first in reading order, 2026-11-15): this phone's part of the
   current step ("One current step"). After "Back to the steps" Now moves, so
   `aria-current="step"` moves to the new step and focus goes to the new filled
-  key. The hand-over line or the outline "Show …" key follows it in reading
+  key. The outline "Show …" key, when there is one, follows it in reading
   order.
   On a step page, focus goes to the header's bold line, in place of the plate
   title in §Announcements: the step's words on a step only this phone takes,

@@ -927,7 +927,7 @@ them until the owner approves them.
 | P-69 | **Withdrawn 2026-11-15** (owner, per-phone lists): a waiting step (P-87) says it in the list, with its key. The id is not reused | ~~"Use the {device} now."~~ |
 | P-70 | QR / Text switch | "QR code" · "Text" |
 | P-71 | Copy key, and its line after a copy | Key "Copy the text". Line: "The app copied the text." |
-| P-72 | Text view, under the text | "This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet." |
+| P-72 | Text view, directly above the text (2026-11-16; was under it) | "This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet." |
 | P-75 | Step page header, first line (legend). *Changed 2026-11-15 (per-phone lists):* no device | "Step {n} of {total}" (this phone's list). The heading under it is this phone's step words (P-68) |
 | P-76 | Step page, last key | "Back to the steps" |
 | P-77 | Progress key when this phone shows a code | "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction". ("Show the request" is the approved P-37) |

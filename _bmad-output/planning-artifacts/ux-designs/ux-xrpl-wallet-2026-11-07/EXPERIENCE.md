@@ -300,7 +300,7 @@ Behavioural. The visual specs are in `DESIGN.md`.
 |---|---|---|
 | Building | New transaction: the type, then its form with read-placeholders | Review |
 | Reviewed | Online-style review plate, any Same Build notice (P-19), key "Show the request" `[ASSUMPTION P-37]` | Show the request |
-| **Request shown** | Progress page at offline step 2: "Show the request" (the filled key of the current row); the request QR plate ("Data to sign needed", P-9, P-10) is its step page. After "Back to the steps": step 3 Now, the waiting row "Wait for the Transmitter to show the data to sign." with "The Transmitter shows the data to sign" filled and "Show the request" outline; after that press, step 4 Now, "Scan the data to sign" filled (P-11 on its step page), "Show the request" outline. The Build fields are read-only. | Data to Sign scanned; Change the transaction (back to Building with a new request ID) |
+| **Request shown** | Progress page at offline step 2: "Show the request" (the filled key of the current row); the request QR plate ("Data to sign needed", P-9, P-10) is its step page. After "Back to the steps": step 3 Now, the waiting row "Wait for the Transmitter to show the data to sign." pressed as "The Transmitter shows the data to sign", and the Done row "Show the request." pressable; after that press, step 4 Now, the row "Scan the data to sign" (P-11 on its step page), the Done row "Show the request." still pressable. The Build fields are read-only. | Data to Sign scanned; Change the transaction (back to Building with a new request ID) |
 | Data refused | Refusal Alert (P-16/P-17) under the scan plate. The request QR stays. | Another scan |
 | **Signing review** | Signing-network well, complete field list, P-13, P-14 when tripped, W1–W5 when they apply | Sign → Signing Check; Do not sign → Request shown |
 | **Signed** | Progress page at offline step 6: "Show the signed transaction" filled. After "Back to the steps": step 7 Now, the waiting row "Wait for the Transmitter to send the transaction and show the result." with "The Transmitter shows the result" filled; after that press, step 8 Now, "Record the result." (P-83) filled; "Show the signed transaction" is the outline key on both. No Send key anywhere. | "Record the result." → Result |
@@ -344,7 +344,7 @@ is accepted.
 | State | Synced Transmitter | Offline Wallet |
 |---|---|---|
 | Building | New transaction: the type, then its online form with live reads. Review key P-38 | Sign screen (P-3), scanner ready |
-| Unsigned shown | Progress page at Transmitter step 2: "Show the unsigned transaction" filled; the Unsigned QR plate (P-33) is its step page. After "Back to the steps": step 3 Now, the waiting row with "The offline wallet shows the signed transaction" filled and "Show the unsigned transaction" outline; after that press, step 4 Now, "Scan the signed transaction" filled | Scans. A wrong kind gets P-36 |
+| Unsigned shown | Progress page at Transmitter step 2: the row "Show the unsigned transaction"; the Unsigned QR plate (P-33) is its step page. After "Back to the steps": step 3 Now, the waiting row, pressed as "The offline wallet shows the signed transaction", and the Done row "Show the unsigned transaction." pressable; after that press, step 4 Now, the row "Scan the signed transaction" | Scans. A wrong kind gets P-36 |
 | Refused on the offline side | Still waiting | P-16/P-17 under the scanner, nothing signed, scanner ready |
 | Signing review | Waiting | As the Offline-builds review, plus P-13 in ledgers, P-15 when longer than usual, P-53 under risky rows, W1/W3 where they apply |
 | Do not sign | Waiting; the user goes back on this device by hand | P-34, back to the Sign screen |
@@ -396,14 +396,23 @@ never pushed below the fold:
   step's words and its key sat together at the top and repeated each other).*
   Order → the **validity window** (on the Transmitter, when it knows the
   window, see below) → **this phone's own list** (always every step of this
-  phone's list), with the **current row expanded in place**: on an own step
-  the filled key is the row's label (the words once, as the key's legend); on
-  a waiting step the row shows the words, then the filled key that completes
-  it (P-88); under either, the outline "Show …" key when there is one →
+  phone's list), with the **current row as the call to action**: on an own
+  step the whole row is pressed (the words once); on a waiting step the row
+  is pressed with its own words (P-87) and opens its question page (Yes /
+  No); an earlier "Show …" step is pressed on its own Done row
+  (see "The current row and its keys") →
   the round-level keys apart (P-10 "Change the transaction"). Nothing above
   the list repeats the current step: no key, no hand-over line.
-- **Step page.** One page for each **own** step of this phone (a waiting step
-  has no step page: its row is its whole interface). Order: the step header
+- **Step page.** One page for each step of this phone. *Changed 2026-11-16
+  (owner: a waiting step is "first the call to action, then the user clicks,
+  then the yes or no question, that marks this as closed"):* a waiting step
+  has a step page too, with the step header and one question (P-88 as a
+  question: "Does the Transmitter show the data to sign?" · "Does the offline
+  wallet show the signed transaction?" · "Does the Transmitter show the
+  result?"), then "Yes" (filled) and "No" (outline). Yes marks the step Done
+  and opens the progress page with this phone's next own step Now; No opens
+  the progress page with the step still Now. All three questions, "Yes" and
+  "No" are drafts, not approved. For an own step: Order: the step header
   (P-75 "Step {n} of {total}" as the small legend, then this phone's step
   words as the page's one heading, which takes focus) → the content: the QR
   hand-off plate (title, Network row, switch, QR or Text, Copy, its approved
@@ -586,7 +595,21 @@ Transmit tab, the Sign tab). The Transmitter's list ends at Send: its outcome
 replaces the list. It has no trailing waiting step.
 
 **The current row and its keys** (point a). The progress page has one filled
-key, inside the current row. *Changed 2026-11-16 (owner: "the steps should
+call to action: the current row, or the key under the list on a waiting step.
+*Changed again 2026-11-16 (owner: "the button inside the table … is terrible
+… just make the row clickable"; "Show the request" is "basically some previous
+step"):* no key sits inside a row. An own current row is itself the press
+target, filled with the key colour, its step words as the legend, with a
+chevron at the row end. A waiting current row is pressed the same way, with
+its own words (P-87) as the legend; it opens its question page (see "Step
+page"), and only the Yes there marks it Done. Every row keeps the same
+columns: a fixed 3.5rem status column (an empty, invisible cell on later
+rows) and a 16px action column, empty on most rows, so the status and the
+step words line up on every row. The outline "Show …" key is gone: the earlier
+Done row "Show …" is pressed instead (a chevron marks it; only those rows,
+never Make, Sign or Send). The row stays a table row; the press element is a
+button in its step cell whose hit area covers the row. *Before that, the same
+day:* *Changed 2026-11-16 (owner: "the steps should
 feel like a table"):* the list is a table with the same four cells on every
 row: number, step words (the row header), status ("Done", "Now", or blank for
 a later row) and action. Only the current row has keys. On an own step the
@@ -596,10 +619,10 @@ step the words are the step cell and the action cell holds the P-88 key, then
 the outline key. No "Waiting" status: STE has no progressive form, and the
 words already say "Wait for …".
 
-| The current row is… | The row shows | Filled key | Outline key |
+| The current row is… | The row shows | The call to action | Show the code again |
 |---|---|---|---|
-| an own step | the number, the key in the step cell (the words once, as its legend), "Now" in the status cell | the step's words: "Show the request" (P-37) · "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction" (P-77) · "Scan the data to sign" · "Scan the signed transaction" (P-57) · "Sign the transaction" · "Send the transaction" · "Record the result." (P-83); it opens the step page | "Show …" for the last code this phone showed, when there is one |
-| a waiting step | the number, the waiting words (P-87) in the step cell, "Now", then the keys in the action cell | the person's report (P-88): "The Transmitter shows the data to sign" · "The offline wallet shows the signed transaction" · "The Transmitter shows the result"; it marks the step Done and moves Now to this phone's next own step | the same "Show …", when there is one |
+| an own step | the number, the step words, "Now" in the status cell, a chevron; the whole row is pressed | the row itself, legend the step's words: "Show the request" (P-37) · "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction" (P-77) · "Scan the data to sign" · "Scan the signed transaction" (P-57) · "Sign the transaction" · "Send the transaction" · "Record the result." (P-83); it opens the step page | press the Done row "Show …" for the last code this phone showed, when there is one |
+| a waiting step | the number, the waiting words (P-87), "Now", a chevron; the whole row is pressed | the row itself, legend the waiting words; it opens the question page, whose Yes marks the step Done and moves Now to this phone's next own step | the same Done row, when there is one |
 
 Send on the progress page only opens the Transmit step page; the commit key
 there is unchanged.
@@ -611,8 +634,8 @@ event on this phone.
 - An own step: its action (a review key starts the round; a read whose checks
   pass; a signature; a send; a result key), or "Back to the steps" from a
   page that shows a code (that "Show …" step only).
-- A waiting step: the person's press of its key, when the other phone shows
-  what the step waits for. The press is the person's word, not a proof; it
+- A waiting step: the person's Yes on its question page, when the other phone shows
+  what the step waits for. The Yes is the person's word, not a proof; it
   unlocks only this phone's next own step, which then proves it (a read
   checks the code) or does not need it.
 - **A read completes every step before it** (decided 2026-11-15: yes, the
@@ -648,8 +671,8 @@ event on this phone.
 | 5 Send | never: after Send its outcome replaces the list | 5 Record the result | a result key ends the round |
 
 - **"Show …" again** (decided 2026-11-15: it stays). After "Back to the
-  steps" the "Show …" key stays as the outline key of the current row (the
-  waiting row, then the next own row), to show the code again if the other
+  steps" the Done row "Show …" stays pressable (while the waiting row, then
+  the next own row, is current), to show the code again if the other
   phone did not read it. It stays until this phone's next read proves the
   other phone read the code, and on "Record the result." (nothing proves the
   Transmitter read the signed code). If the person presses a waiting key too

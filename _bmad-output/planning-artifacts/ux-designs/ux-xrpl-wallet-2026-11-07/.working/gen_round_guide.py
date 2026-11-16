@@ -60,15 +60,16 @@ DRAFT = {
     # Owner 2026-11-15: the send and the record-the-result steps are one last step that BOTH phones
     # take (the Transmitter sends; the offline wallet records the result). Its list words are the two
     # existing instructions together; each phone's step header names only its own part (BOTH_PART).
-    # Who acts (the tag on each step): the phone the person uses for that step. On a hand-off step
-    # (one phone shows a code, the other scans it) that is the SCANNING phone; the showing phone's
-    # part is its filled "Show ..." key (owner may flip this rule).
+    # Who acts (the tag on each step), owner 2026-11-15: a step only one phone takes (make the
+    # transaction, sign) names that phone; a hand-off step (one phone shows a code, the other scans
+    # it) and the last step are "Both" (P-86). On a Both step each phone's header and progress key
+    # name its own part (PARTS below).
     'R1': ['Make the transaction.', 'Scan the request.', 'Scan the data to sign.', 'Sign the transaction.',
            'Scan the signed transaction.', 'Send the transaction. Record the result.'],
-    'R1-dev': ['off', 'tx', 'off', 'off', 'tx', 'both'],
+    'R1-dev': ['off', 'both', 'both', 'off', 'both', 'both'],
     'R2': ['Make the transaction.', 'Scan the unsigned transaction.', 'Sign the transaction.',
            'Scan the signed transaction.', 'Send the transaction. Record the result.'],
-    'R2-dev': ['tx', 'off', 'off', 'tx', 'both'],
+    'R2-dev': ['tx', 'both', 'off', 'both', 'both'],
     'P-69': 'Use the {device} now.',
     'P-70-qr': 'QR code',
     'P-70-text': 'Text',
@@ -104,7 +105,9 @@ DRAFT = {
 SEND_WORDS = 'Send the transaction.'
 BOTH_PART = {'tx': SEND_WORDS, 'off': DRAFT['P-83']}
 assert DRAFT['R1'][-1] == DRAFT['R2'][-1] == f"{BOTH_PART['tx']} {BOTH_PART['off']}"
-assert DRAFT['R1-dev'][-1] == DRAFT['R2-dev'][-1] == 'both' and 'both' not in DRAFT['R1-dev'][:-1] + DRAFT['R2-dev'][:-1]
+assert DRAFT['R1-dev'][-1] == DRAFT['R2-dev'][-1] == 'both'
+# One-phone steps are exactly "make" and "sign"; every other step is a hand-off or the last step (Both).
+assert all((dv != 'both') == (w.startswith('Make') or w.startswith('Sign')) for r in ('R1', 'R2') for w, dv in zip(DRAFT[r], DRAFT[r + '-dev']))
 assert len(DRAFT['R1']) == len(DRAFT['R1-dev']) == 6 and len(DRAFT['R2']) == len(DRAFT['R2-dev']) == 5
 
 def tag(dv):
@@ -287,6 +290,22 @@ P37 = 'Show the request'
 P57_SCAN_DATA = 'Scan the data to sign'
 P57_SCAN_SIGNED = 'Scan the signed transaction'
 
+# Each phone's part of a Both step (owner 2026-11-15): the step header's bold line and the progress
+# key on that phone. The showing phone's part is its "Show ..." key words (P-37 approved, P-77); the
+# scanning phone's part is the step's words; the last step is "Send the transaction." / P-83.
+PARTS = {
+    ('R1', 2): {'off': P37, 'tx': DRAFT['R1'][1]},
+    ('R1', 3): {'tx': DRAFT['P-77-data'], 'off': DRAFT['R1'][2]},
+    ('R1', 5): {'off': DRAFT['P-77-signed'], 'tx': DRAFT['R1'][4]},
+    ('R1', 6): BOTH_PART,
+    ('R2', 2): {'tx': DRAFT['P-77-unsigned'], 'off': DRAFT['R2'][1]},
+    ('R2', 4): {'off': DRAFT['P-77-signed'], 'tx': DRAFT['R2'][3]},
+    ('R2', 5): BOTH_PART,
+}
+assert {k_ for k_ in PARTS} == {(r, i) for r in ('R1', 'R2') for i, dv in enumerate(DRAFT[r + '-dev'], 1) if dv == 'both'}
+def same_words(a, b):
+    return a.rstrip('.') == b.rstrip('.')
+
 def progress(route, now, dev_here, key_text, again=None, extra_keys=(), tail_html='', window=None):
     """The progress page (owner 2026-11-15, "one current step"). The round has ONE current step,
     the step the person is on, and both phones' lists show it as Now. Now moves when the person
@@ -301,18 +320,29 @@ def progress(route, now, dev_here, key_text, again=None, extra_keys=(), tail_htm
       phone showed last, to show it again. It stays until this phone's next own step finishes
       (that scan or signature proves the other phone read it), so it is on the step right after
       a code was shown, and on the last step (nothing proves the Transmitter read the signed code).
-    - the current step is a Both step (the last one): each phone's filled key is its own part
-      ("Send the transaction" / "Record the result."), and there is no hand-over line. Now stays on
-      it after the send, until the offline phone records the result.
+    - the current step is a Both step (a hand-off, or the last step; owner 2026-11-15): the filled
+      key is this phone's part (PARTS): "Show ..." on the phone that shows the code, "Scan ..." on
+      the phone that scans it, "Send the transaction" / "Record the result." on the last step. No
+      hand-over line: both phones act. On the last step Now stays after the send, until the
+      offline phone records the result.
+    The first case (P-69) needs a one-phone step of the OTHER phone as Now, which the rule above
+    never produces ("Back to the steps" skips the other phone's make/sign step), so no frame shows
+    P-69; the branch stays only so a later step model cannot silently drop the hand-over.
     The filled key is tall (3rem) and first, and takes focus on arrival; the outline key is the
     standard 2.25rem, so weight never depends on colour. The list is the map below; the round-level
     keys sit apart under it."""
     devs = DRAFT[route + '-dev']
     other = not acts(devs[now - 1], dev_here)
+    if devs[now - 1] == 'both':
+        part = PARTS[(route, now)][dev_here]
+        assert same_words(key_text, part), (route, now, dev_here, key_text, part)
+        assert not (part.startswith('Show') and again), (route, now, again)
     if other:
         assert key_text and key_text.startswith('Show') and not again, (route, now, dev_here, key_text)
-    else:
+    elif devs[now - 1] != 'both':
         assert not key_text.startswith('Show') and (again is None or again.startswith('Show')), (route, now, key_text)
+    else:
+        assert again is None or again.startswith('Show'), (route, now, again)
     first = f'<span class="k wide primary" tabindex="-1">{esc(key_text)}</span>'
     then = handover(devs[now - 1], focus=False) if other else ''
     if again:
@@ -325,9 +355,10 @@ def progress(route, now, dev_here, key_text, again=None, extra_keys=(), tail_htm
     return top + vw + guide(route, now) + tail + tail_html
 
 def stephead(route, n, dev, here=None):
-    """Step header. On a Both step (`dev` is 'both') P-75 names "Both" and the bold line is THIS
-    phone's part of the step (`here` is required): "Send the transaction." on the Transmitter,
-    "Record the result." on the offline phone. No hand-over line: both phones act. On a step this phone takes (scan, sign, send; `here` is None or equals
+    """Step header. On a Both step (`dev` is 'both': a hand-off or the last step) P-75 names "Both"
+    and the bold line is THIS phone's part of the step (`here` is required, PARTS): "Show ..." on
+    the phone that shows the code, "Scan ..." on the phone that scans it, "Send the transaction." /
+    "Record the result." on the last step. No hand-over line: both phones act. On a step this phone takes (scan, sign, send; `here` is None or equals
     `dev`), the step's words are the bold line. On a step the OTHER phone takes (this phone
     only shows a code), device first: the bold line is the hand-over line P-69 naming the
     device that acts, and the step's words follow as the secondary line. P-75 stays the small
@@ -336,8 +367,7 @@ def stephead(route, n, dev, here=None):
     assert dev == DRAFT[route + '-dev'][n - 1], (route, n, dev)
     head = DRAFT['P-75'].format(n=n, total=total, device=tag(dev))
     if dev == 'both':
-        assert here in BOTH_PART, (route, n, here)
-        words = esc(BOTH_PART[here])
+        words = esc(PARTS[(route, n)][here])
     else:
         words = esc(DRAFT[route][n - 1])
     if here and not acts(dev, here):
@@ -840,30 +870,30 @@ def scan_refused(route, n, dev, title, line, refusal_html, who, S, pasted=None):
     ready): the field is cleared and the camera key is the primary again, so no filled key
     offers the refused text a second time. After a refused camera read the camera stays on."""
     body = scan(title, line) if pasted else scan_live(title, line)
-    return fphone(lab(route, n, who), stephead(route, n, dev) + body + refusal_html + back(), **S)
+    return fphone(lab(route, n, who), stephead(route, n, 'both', dev) + body + refusal_html + back(), **S)
 
 R = 'R1'
 rows_off = [
-    row(cap(R, 2, 'The offline wallet made the payment. The Transmitter must scan the request, so the offline phone\'s filled key shows it, and "Use the Transmitter wallet now." follows. The Transmitter scans from its Transmit tab and checks the account on the ledger.'),
+    row(cap(R, 2, 'The offline wallet made the payment. Step 2 is Both: the offline phone\'s part is "Show the request" (its filled key and its step header), the Transmitter\'s part is the scan. The Transmitter scans from its Transmit tab and checks the account on the ledger.'),
         fphone(lab(R, 2, 'Offline wallet: progress page'), progress(R, 2, 'off', P37, extra_keys=(P10_KEY,)), **OFF),
-        fphone(lab(R, 2, 'Offline wallet: step page'), stephead(R, 2, 'tx', 'off') + handoff('Data to sign needed', NET, [P9], 11) + back(), **OFF),
+        fphone(lab(R, 2, 'Offline wallet: step page'), stephead(R, 2, 'both', 'off') + handoff('Data to sign needed', NET, [P9], 11) + back(), **OFF),
         phone(lab(R, 2, 'Transmitter wallet: Transmit tab'), scan('a code', DRAFT['P-73-tx-idle']), active='Transmit', **TX),
         fphone(lab(R, 2, 'Transmitter wallet: reading the ledger'), plate('', f'<h2 class="checking">Checking <span class="data">{addr(ACCOUNT)}</span> on Mainnet</h2><p class="idle">Reading the ledger…</p>'), **TX)),
     row(cap(R, 3, 'The Transmitter read the request, so step 2 is done on both phones. The Transmitter shows the data to sign. On the offline phone, "Back to the steps" from the request moved Now to step 3: "Scan the data to sign" is the filled key, and "Show the request" stays as an outline key. The scan reads the code or the pasted text.'),
         fphone(lab(R, 3, 'Transmitter wallet: progress page'), progress(R, 3, 'tx', DRAFT['P-77-data']), **TX),
-        fphone(lab(R, 3, 'Transmitter wallet: step page'), stephead(R, 3, 'off', 'tx') + handoff('Data to sign', NET, [P57_DATA], 12) + back(), **TX),
+        fphone(lab(R, 3, 'Transmitter wallet: step page'), stephead(R, 3, 'both', 'tx') + handoff('Data to sign', NET, [P57_DATA], 12) + back(), **TX),
         fphone(lab(R, 3, 'Offline wallet: progress page'), progress(R, 3, 'off', P57_SCAN_DATA, again=P37, extra_keys=(P10_KEY,)), **OFF),
-        fphone(lab(R, 3, 'Offline wallet: step page (scan)'), stephead(R, 3, 'off') + scan('the data to sign', P11) + back(), **OFF),
-        fphone(lab(R, 3, 'Offline wallet: step page (paste)'), stephead(R, 3, 'off') + scan('the data to sign', P11, pasted='data') + back(), **OFF)),
+        fphone(lab(R, 3, 'Offline wallet: step page (scan)'), stephead(R, 3, 'both', 'off') + scan('the data to sign', P11) + back(), **OFF),
+        fphone(lab(R, 3, 'Offline wallet: step page (paste)'), stephead(R, 3, 'both', 'off') + scan('the data to sign', P11, pasted='data') + back(), **OFF)),
     row(cap(R, 4, 'The scan read, so Now is step 4. "Sign the transaction" opens the signing review: the well, every field, Sign and Do not sign.'),
         fphone(lab(R, 4, 'Offline wallet: progress page'), progress(R, 4, 'off', 'Sign the transaction'), **OFF),
         fphone(lab(R, 4, 'Offline wallet: step page (signing review)'), review_page(R, 4, P13_OFF), **OFF)),
     row(cap(R, 5, 'The offline phone signed. Its filled key shows the signed transaction (the full hash under the code; Copy shows P-24). On the Transmitter, "Back to the steps" from the data to sign moved Now to step 5: "Scan the signed transaction" is the filled key. The Transmit paste field also takes a hex <code>tx_blob</code> from another tool (planned; not built yet).'),
         fphone(lab(R, 5, 'Offline wallet: progress page'), progress(R, 5, 'off', DRAFT['P-77-signed']), **OFF),
-        fphone(lab(R, 5, 'Offline wallet: step page'), stephead(R, 5, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2[R]], 13, view='text', copied=True, signed=True, raw='signed-R1', route=R) + back(), **OFF),
+        fphone(lab(R, 5, 'Offline wallet: step page'), stephead(R, 5, 'both', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2[R]], 13, view='text', copied=True, signed=True, raw='signed-R1', route=R) + back(), **OFF),
         fphone(lab(R, 5, 'Transmitter wallet: progress page'), progress(R, 5, 'tx', P57_SCAN_SIGNED, again=DRAFT['P-77-data']), **TX),
-        fphone(lab(R, 5, 'Transmitter wallet: step page (scan)'), stephead(R, 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), **TX),
-        fphone(lab(R, 5, 'Transmitter wallet: step page (paste hex)'), stephead(R, 5, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed'], pasted='hex') + back(), **TX)),
+        fphone(lab(R, 5, 'Transmitter wallet: step page (scan)'), stephead(R, 5, 'both', 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), **TX),
+        fphone(lab(R, 5, 'Transmitter wallet: step page (paste hex)'), stephead(R, 5, 'both', 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed'], pasted='hex') + back(), **TX)),
     row(cap(R, 6, 'The Transmitter read the signed transaction, so Now is step 6, which both phones take. The Transmitter\'s part is "Send the transaction"; it now shows the time limit against the ledger. The Transmit page shows the checks, every field, then Send alone. From a pasted hex blob the network is not checked: P-74 sits above the checks and the network line is P-82. Not built yet: today\'s app refuses a hex paste.'),
         fphone(lab(R, 6, 'Transmitter wallet: progress page'), progress(R, 6, 'tx', 'Send the transaction', window=CUR['R1-p6']), **TX),
         fphone(lab(R, 6, 'Transmitter wallet: step page (Transmit)'), transmit_page(R, 6, current=CUR['R1-t6']), **TX),
@@ -893,24 +923,24 @@ rows_off = [
 
 R = 'R2'
 rows_tx = [
-    row(cap(R, 2, 'The Transmitter made the unsigned transaction with live reads and wrote its time limit, which it shows from now on. Its filled key shows the code, and "Use the Offline wallet now." follows. The offline phone scans from its Sign tab, or takes the pasted text.'),
+    row(cap(R, 2, 'The Transmitter made the unsigned transaction with live reads and wrote its time limit, which it shows from now on. Step 2 is Both: the Transmitter\'s part is "Show the unsigned transaction", the offline phone\'s part is the scan. The offline phone scans from its Sign tab, or takes the pasted text.'),
         fphone(lab(R, 2, 'Transmitter wallet: progress page'), progress(R, 2, 'tx', DRAFT['P-77-unsigned'], window=CUR['R2-p2']), **TX),
-        fphone(lab(R, 2, 'Transmitter wallet: step page'), stephead(R, 2, 'off', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, animated=True) + back(), **TX),
-        fphone(lab(R, 2, 'Transmitter wallet: step page, Text view'), stephead(R, 2, 'off', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned') + back(), **TX),
+        fphone(lab(R, 2, 'Transmitter wallet: step page'), stephead(R, 2, 'both', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, animated=True) + back(), **TX),
+        fphone(lab(R, 2, 'Transmitter wallet: step page, Text view'), stephead(R, 2, 'both', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned') + back(), **TX),
         phone(lab(R, 2, 'Offline wallet: Sign tab'), SIGN_READY, active='Sign', **OFF),
-        fphone(lab(R, 2, 'Offline wallet: step page (paste)'), stephead(R, 2, 'off') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned'], pasted='unsigned') + back(), **OFF)),
+        fphone(lab(R, 2, 'Offline wallet: step page (paste)'), stephead(R, 2, 'both', 'off') + scan('the unsigned transaction', DRAFT['P-73-off-unsigned'], pasted='unsigned') + back(), **OFF)),
     row(cap(R, 3, 'The offline phone read the transaction, so Now is step 3. The signing review gives the time limit in ledgers ("Time limit: 150 ledgers").'),
         fphone(lab(R, 3, 'Offline wallet: progress page'), progress(R, 3, 'off', 'Sign the transaction'), **OFF),
         fphone(lab(R, 3, 'Offline wallet: step page (signing review)'), review_page(R, 3, P13_TX_T.format(n=WINDOW[R])), **OFF)),
     row(cap(R, 3, 'The same payment with a destination tag, as a deposit to an exchange needs: the tag sits under Destination at the same size.'),
         fphone(lab(R, 3, 'Offline wallet: step page (signing review, with a tag)'), review_page(R, 3, P13_TX_T.format(n=WINDOW[R]), tag=TAG_EXAMPLE), **OFF)),
     row(cap(R, 2, 'The Text view of that tagged transaction has the same <code>DestinationTag</code>.'),
-        fphone(lab(R, 2, 'Transmitter wallet: step page, Text view (with a tag)'), stephead(R, 2, 'off', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned-tag') + back(), **TX)),
+        fphone(lab(R, 2, 'Transmitter wallet: step page, Text view (with a tag)'), stephead(R, 2, 'both', 'tx') + handoff('Unsigned transaction', NET, [P33], 14, view='text', raw='unsigned-tag') + back(), **TX)),
     row(cap(R, 4, 'The offline phone signed; its filled key shows the signed transaction. On the Transmitter, "Back to the steps" from the unsigned code moved Now to step 4: "Scan the signed transaction" is the filled key.'),
         fphone(lab(R, 4, 'Offline wallet: progress page'), progress(R, 4, 'off', DRAFT['P-77-signed']), **OFF),
-        fphone(lab(R, 4, 'Offline wallet: step page'), stephead(R, 4, 'tx', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2[R]], 15, route=R) + back(), **OFF),
+        fphone(lab(R, 4, 'Offline wallet: step page'), stephead(R, 4, 'both', 'off') + handoff('Signed transaction', NET, [P12_1, P12_2[R]], 15, route=R) + back(), **OFF),
         fphone(lab(R, 4, 'Transmitter wallet: progress page'), progress(R, 4, 'tx', P57_SCAN_SIGNED, again=DRAFT['P-77-unsigned'], window=CUR['R2-p4']), **TX),
-        fphone(lab(R, 4, 'Transmitter wallet: step page (scan)'), stephead(R, 4, 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), **TX)),
+        fphone(lab(R, 4, 'Transmitter wallet: step page (scan)'), stephead(R, 4, 'both', 'tx') + scan('the signed transaction', DRAFT['P-73-tx-signed']) + back(), **TX)),
     row(cap(R, 5, 'The Transmitter read the signed transaction, so Now is step 5, which both phones take. The Transmitter\'s part is "Send the transaction": the Transmit page shows the checks with the time limit, every field, then Send alone.'),
         fphone(lab(R, 5, 'Transmitter wallet: progress page'), progress(R, 5, 'tx', 'Send the transaction', window=CUR['R2-p5']), **TX),
         fphone(lab(R, 5, 'Transmitter wallet: step page (Transmit)'), transmit_page(R, 5, current=CUR['R2-t5']), **TX)),
@@ -936,14 +966,14 @@ rows_tx = [
 def code_row(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line, raw, lines, seed, who_show, who_scan, kind_show):
     S = OFF if dev_show == 'off' else TX
     R = OFF if dev_scan == 'off' else TX
-    sp = lambda body, label: fphone(lab(route, n, f'{who_show}: {label}'), stephead(route, n, dev_scan, dev_show) + body + back(), **S)
+    sp = lambda body, label: fphone(lab(route, n, f'{who_show}: {label}'), stephead(route, n, 'both', dev_show) + body + back(), **S)
     return row(caption,
         sp(handoff(title, NET, lines, seed, route=route), 'step page, QR code (one frame)'),
         sp(handoff(title, NET, lines, seed, view='text', raw=raw, route=route), 'step page, Text'),
         sp(handoff(title, NET, lines, seed, animated=True, route=route), 'step page, animated QR code'),
         filmstrip(seed),
-        fphone(lab(route, n, f'{who_scan}: step page, camera on'), stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 50) + back(), **R),
-        fphone(lab(route, n, f'{who_scan}: step page, code read (then the progress page opens)'), stephead(route, n, dev_scan) + scan_live(scan_title, scan_line, 100) + back(), **R))
+        fphone(lab(route, n, f'{who_scan}: step page, camera on'), stephead(route, n, 'both', dev_scan) + scan_live(scan_title, scan_line, 50) + back(), **R),
+        fphone(lab(route, n, f'{who_scan}: step page, code read (then the progress page opens)'), stephead(route, n, 'both', dev_scan) + scan_live(scan_title, scan_line, 100) + back(), **R))
 
 def code_row_compact(caption, route, n, dev_show, dev_scan, title, scan_title, scan_line, raw, lines, seed, who_show, who_scan):
     """A smaller code (critique 2 polish): the same four views as the full set (one QR code,
@@ -961,7 +991,7 @@ def codes_heading(text):
     return f'<h2 class="page" style="margin:8px 0 12px">{text}</h2>'
 
 def write(fname, title, lead, rows):
-    intro = (lead + ' One person moves between the two phones, so the round has one current step: both lists show it as Now, and every row and frame label starts with it. Each step names who acts: one wallet, or Both on the last step (the Transmitter sends; the offline wallet records the result). On a hand-off step the wallet that scans acts; the wallet that shows the code has its "Show …" key.' + ' Every string in the guide, the step pages, the switch and Copy is a <b>DRAFT (P-66 to P-86)</b> and is not approved. '
+    intro = (lead + ' One person moves between the two phones, so the round has one current step: both lists show it as Now, and every row and frame label starts with it. Each step names who acts: one wallet (make, sign), or Both (every hand-off, where one wallet shows the code and the other scans it, and the last step, where the Transmitter sends and the offline wallet records the result). On a Both step each phone\'s header and filled key name its own part.' + ' Every string in the guide, the step pages, the switch and Copy is a <b>DRAFT (P-66 to P-86)</b> and is not approved. '
              'Approved strings are copied unchanged. Text and every paste field use raw JSON, never the QR encoding. '
              'The spine (../EXPERIENCE.md, "Round guide") wins on conflict. See also key-round-guide.html (the other start and the draft list).')
     doc = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'

@@ -277,7 +277,7 @@ Behavioural. The visual specs are in `DESIGN.md`.
 | **Consequence block** | Texts A–E | Plain lines are a list. Each WARNING is a caution Alert. Where acknowledgement is required, a checkbox (P-6) follows each warning Alert and the step's forward key is `aria-disabled` with P-7 in visible text until every box is ticked. Nothing is collapsed or behind a "more" key. |
 | **QR hand-off plate** | Request, Data to Sign, Unsigned, Signed | Shows one payload, as a UR with fountain codes (OS-FR-24): one still code when it fits, else an animated QR that loops at not more than three frames each second, with **Pause** and **Next frame** keys (P-64). Under reduced motion it starts paused and the user steps with Next frame. It names the payload in its title and the Network in its second row. *Changed 2026-11-15:* no scan count; the **Round guide** above the plate says which step this is and which device to use. Under the Network row, a **QR / Text switch** (P-70) and a **Copy** key (P-71) on both views (see §Round guide). Re-rendering for a changed payload replaces the image. A stale code is never shown under a new title (today's `QrCode` already guarantees this). No auto-advance on a timer: "Back to the steps" from the plate is the user's explicit advance (§Round guide, "One current step"). |
 | **Scan plate** | Every receive | Camera key plus paste field (today's `QrScanner`). The paste field accepts raw data, in every scan flow: the JSON that the other plate's Copy gives (see §Round guide, "Raw text"). A pasted transaction that names no network is taken as this Wallet's Network, with P-74 (a Caution alert) before Sign or Send. For an animated QR it keeps reading and shows its progress (P-65, `role="status"` at each quarter, not each frame). It accepts the payload only when it is complete and its checksum is correct, and every check runs on the whole payload. It accepts only the payload kinds this screen expects. Any other kind is answered with "This is a {kind}. This screen needs a {kind}." `[ASSUMPTION P-36]`, and the scanner stays ready. |
-| **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide. An ordered list of every step of the round, each naming who acts (P-68 one wallet for make and sign, or P-86 "Both" for every hand-off and the last step). Done steps say P-67 "Done", the current one P-67 "Now". Read-only: it is not navigation. Above it: the one filled key, which is this phone's part of the current step ("Show …" on the phone that shows a code; else this phone's next action, with an outline "Show …" to show its last code again; never a hand-over line on a Both step). A list never runs ahead: each phone's list moves only on a real action on that phone, so it may lag behind the other phone's, and no step shows Done before it happened (owner 2026-11-15, option B; §Round guide, "One current step"). When Now is the other phone's own step, P-69 leads the page. The last step is taken by both phones (P-86 "Both", owner 2026-11-15): the Transmitter sends and the offline wallet records the result (§Round guide, "The last step"). Each step has its own page with a short header (P-75) and "Back to the steps" (P-76). |
+| **Round guide** (2026-11-15, drafts) | The round's progress page, both routes, both devices | See §Round guide, "Each phone has its own list" (owner 2026-11-15). Each phone shows its own numbered list in its own words: its own steps (make, show a code, scan a code, sign, send, record the result) and waiting steps (P-87) for what the other phone must do. Done steps say P-67 "Done", the current one P-67 "Now". The current row is expanded in place and holds the page's one filled key: on an own step the key is the row's label (it opens the step page); on a waiting step the words come first, then the key the person presses when the other phone has done its part (P-88), which marks it Done and unlocks this phone's next step. The outline "Show …" key sits under it when there is one. Nothing above the list repeats the current step. A list never runs ahead: a step is Done only after its event on that phone (its action, a read with passing checks, or the press); a read also completes every earlier step. Each own step has its own page with a short header (P-75) and "Back to the steps" (P-76); a waiting step has none. |
 | **QR / Text switch and Copy** (2026-11-15, drafts) | Every QR hand-off plate (request, Data to Sign, Unsigned, Signed) | A two-tab switch (P-70), QR code first and selected on arrival. Text shows the payload as **raw data, never the QR's `ur:` encoding** (owner 2026-11-15): the transaction JSON for an Unsigned or Signed Transaction, readable JSON for a request or a Data to Sign. It is what every paste field accepts. Copy (P-71) copies that text on both views; P-71's line shows in `role="status"` and stays. On the Signed plate, Copy also shows P-24 (approved, reused) as a caution under it, and it stays (owner 2026-11-15). |
 | **Transmit scanner** | Transmitter | One scanner. A Data-to-Sign Request opens the answer screen. A Signed Transaction opens the Transmit step. An Unsigned Transaction gets "Scan this with the offline wallet, not here." |
 | **Read-placeholder** | Offline New transaction forms | In the exact slot of the online reading: legend unchanged, value replaced by P-1 in body text. Never "0", "—", a skeleton, or a cached figure. |
@@ -285,7 +285,7 @@ Behavioural. The visual specs are in `DESIGN.md`.
 | **Kind stamp, Was-online stamp** | Card, Local settings heading, Wallet kind plate | Static text, no interaction. The Was-online stamp is always followed by P-4. |
 | **Signing-network well** | Signing review | Not a control. Holds the screen's heading (above). |
 | **Transaction field list** | Signing review, Transmit step, show-before-sending | One row per field and flag, in words. `SendMax` reads "At most {amount} can leave your account". A risky row (route-checks.md list) carries its caution Alert directly under it, in the words of P-53. A refused field ends the list with the P-16/P-17 refusal, and the Sign key is not rendered, because there is nothing left to sign. |
-| **Kept transaction plate** | Offline, after signing | P-18 title and line. It stays on New transaction while the Wallet is unlocked, and New transaction opens on it until the result is recorded. *Changed 2026-11-15 (owner, drafts):* on the progress page it shows the summary and the line with **no keys**; its keys move to the last step's page, "Record the result." (the offline part of the last step, Both), where "The transaction was sent" erases the Build at once, "The transaction was not sent" asks first (P-61), and "Start the request again" (approved, unchanged) re-opens the request QR with a new request ID, using the same Build. P-18's "I know the result" and "Cancel this transaction" are superseded there, pending owner approval (§Round guide, "The last step"). |
+| **Kept transaction plate** | Offline, after signing | P-18 title and line. It stays on New transaction while the Wallet is unlocked, and New transaction opens on it until the result is recorded. *Changed 2026-11-15 (owner, drafts):* on the progress page it shows the summary and the line with **no keys**; its keys move to the last step's page, "Record the result." (the offline phone's last step), where "The transaction was sent" erases the Build at once, "The transaction was not sent" asks first (P-61), and "Start the request again" (approved, unchanged) re-opens the request QR with a new request ID, using the same Build. P-18's "I know the result" and "Cancel this transaction" are superseded there, pending owner approval (§Round guide, "The last step"). |
 | **Earlier-signing record** | Retry, Signed-by-this-wallet plate | Read-only. Holds no blob and no key. Survives a lock. |
 | **Irreversible confirm** | Change to an online wallet; master key off | Today's master-key pattern: typed phrase on Mainnet (held key until typed), then the Signing Check. |
 | **Commit key** | Transmit step only | See §State Patterns, "Transmit step". At most one per screen. |
@@ -300,11 +300,11 @@ Behavioural. The visual specs are in `DESIGN.md`.
 |---|---|---|
 | Building | New transaction: the type, then its form with read-placeholders | Review |
 | Reviewed | Online-style review plate, any Same Build notice (P-19), key "Show the request" `[ASSUMPTION P-37]` | Show the request |
-| **Request shown** | Progress page at step 2 (Both): "Show the request" (filled, this phone's part); the request QR plate ("Data to sign needed", P-9, P-10) is its step page. After "Back to the steps": step 3 Now, "Scan the data to sign" filled (P-11 on its step page), "Show the request" outline. The Build fields are read-only. | Data to Sign scanned; Change the transaction (back to Building with a new request ID) |
+| **Request shown** | Progress page at offline step 2: "Show the request" (the filled key of the current row); the request QR plate ("Data to sign needed", P-9, P-10) is its step page. After "Back to the steps": step 3 Now, the waiting row "Wait for the Transmitter to show the data to sign." with "The Transmitter shows the data to sign" filled and "Show the request" outline; after that press, step 4 Now, "Scan the data to sign" filled (P-11 on its step page), "Show the request" outline. The Build fields are read-only. | Data to Sign scanned; Change the transaction (back to Building with a new request ID) |
 | Data refused | Refusal Alert (P-16/P-17) under the scan plate. The request QR stays. | Another scan |
 | **Signing review** | Signing-network well, complete field list, P-13, P-14 when tripped, W1–W5 when they apply | Sign → Signing Check; Do not sign → Request shown |
-| **Signed** | Progress page at step 5 (Both): "Show the signed transaction" (filled, this phone's part). After "Back to the steps": step 6 (Both) Now, "Record the result." (P-83, this phone's part) filled, "Show the signed transaction" outline. No Send key anywhere. | "Record the result." → Result |
-| **Result** (2026-11-15, drafts) | Step 6 page (this phone's part of the Both step): the Kept transaction plate, P-85, then "The transaction was sent" · "Start the request again" · "The transaction was not sent" (P-84). Nothing is logged. | Sent → Building (empty); Not sent → P-61 → Building (empty); Start the request again → Request shown |
+| **Signed** | Progress page at offline step 6: "Show the signed transaction" filled. After "Back to the steps": step 7 Now, the waiting row "Wait for the Transmitter to send the transaction and show the result." with "The Transmitter shows the result" filled; after that press, step 8 Now, "Record the result." (P-83) filled; "Show the signed transaction" is the outline key on both. No Send key anywhere. | "Record the result." → Result |
+| **Result** (2026-11-15, drafts) | Offline step 8 page: the Kept transaction plate, P-85, then "The transaction was sent" · "Start the request again" · "The transaction was not sent" (P-84). Nothing is logged. | Sent → Building (empty); Not sent → P-61 → Building (empty); Start the request again → Request shown |
 | Locked at any point | The kept Build and request ID are erased. On the next unlock the tab opens empty. The signed list stays. | — |
 
 ### Retry (OS-FR-16)
@@ -334,7 +334,7 @@ is accepted.
 | Read failed | P-28. No QR. "Read again" |
 | A check refuses | The online Send words for that check (destination, tag required, reserve, spendable, trust line, frozen line, fee cap). No QR |
 | Key change | Key state plate: Regular Key, Master key (On / Off / P-29), Signer list. W5 if a Regular Key is set; W4 with "Test the Regular Key" if the request turns the master key off. Then the QR |
-| Answered | Check results as a list (each "passed" in words), then the progress page at step 3 (Both): "Show the data to sign" (filled, this phone's part); the Data to Sign QR plate (Network row) is its step page. After "Back to the steps": step 3 Done (only step 3), step 4 (Offline wallet · Sign) Now, P-69 "Use the Offline wallet now." leads, "Scan the signed transaction" filled, "Show the data to sign" outline. A passing read of the signed code turns steps 4 and 5 Done at once (§Round guide, "One current step") |
+| Answered | Check results as a list (each "passed" in words), then the progress page at Transmitter step 2: "Show the data to sign" filled; the Data to Sign QR plate (Network row) is its step page. After "Back to the steps": step 3 Now, the waiting row "Wait for the offline wallet to sign the transaction and show it." with "The offline wallet shows the signed transaction" filled and "Show the data to sign" outline; after that press, step 4 Now, "Scan the signed transaction" filled (§Round guide, "Each phone has its own list") |
 | Wrong Network, or Synced to another address | P-55. No QR |
 
 ### Transmitter-builds round (OS-UJ-2), both devices
@@ -344,12 +344,12 @@ is accepted.
 | State | Synced Transmitter | Offline Wallet |
 |---|---|---|
 | Building | New transaction: the type, then its online form with live reads. Review key P-38 | Sign screen (P-3), scanner ready |
-| Unsigned shown | Progress page at step 2 (Both): "Show the unsigned transaction" (filled, this phone's part); the Unsigned QR plate (P-33) is its step page. After "Back to the steps": step 2 Done (only step 2), step 3 (Offline wallet · Sign) Now, P-69 "Use the Offline wallet now." leads, "Scan the signed transaction" filled, "Show the unsigned transaction" outline. A passing read of the signed code turns steps 3 and 4 Done at once | Scans. A wrong kind gets P-36 |
+| Unsigned shown | Progress page at Transmitter step 2: "Show the unsigned transaction" filled; the Unsigned QR plate (P-33) is its step page. After "Back to the steps": step 3 Now, the waiting row with "The offline wallet shows the signed transaction" filled and "Show the unsigned transaction" outline; after that press, step 4 Now, "Scan the signed transaction" filled | Scans. A wrong kind gets P-36 |
 | Refused on the offline side | Still waiting | P-16/P-17 under the scanner, nothing signed, scanner ready |
 | Signing review | Waiting | As the Offline-builds review, plus P-13 in ledgers, P-15 when longer than usual, P-53 under risky rows, W1/W3 where they apply |
 | Do not sign | Waiting; the user goes back on this device by hand | P-34, back to the Sign screen |
-| Signed | Scans → Transmit step (checks, fields, Send) | Round guide at step 4 (Both) with "Show the signed transaction" (this phone's part); after "Back to the steps", step 5 (Both) Now with "Record the result." (P-83, this phone's part). The signing joins "Signed by this wallet", and Same Build detection applies on later Builds of this Wallet. No kept Build: the Build is the Transmitter's |
-| Result (2026-11-15, drafts) | Outcome, with no hand-over line (the last step is Both) | Step 5 page (this phone's part of the Both step): summary, P-85, "The transaction was sent" · "The transaction was not sent" (P-84). Either ends the round: the Sign scanner is ready again. Nothing is logged |
+| Signed | Scans → Transmit step (checks, fields, Send) | Offline step 3, "Show the signed transaction"; after "Back to the steps", step 4 Now, the waiting row with "The Transmitter shows the result"; after that press, step 5 Now with "Record the result." (P-83). The signing joins "Signed by this wallet", and Same Build detection applies on later Builds of this Wallet. No kept Build: the Build is the Transmitter's |
+| Result (2026-11-15, drafts) | Outcome (it replaces the Transmitter's list) | Offline step 5 page: summary, P-85, "The transaction was sent" · "The transaction was not sent" (P-84). Either ends the round: the Sign scanner is ready again. Nothing is logged |
 | Window passed | "Expired. Nothing was sent." The Unsigned plate offers to make it again with new values | — |
 | Transmitter locked, or Sync removed, mid-round | The Unsigned Transaction is dropped. A signed QR scanned later still enters the Transmit step; with no Sync and no answered request, the expected Account is confirmed on screen (P-27) | — |
 | Offline locked mid-round | — | Nothing is kept. The Unsigned QR can be scanned again after unlock |
@@ -392,27 +392,26 @@ never pushed below the fold:
 
 - **Progress page.** The round's main page, in the tab where the round runs
   (New transaction on the Offline Wallet; Transmit or New transaction on the
-  Transmitter). Order (2026-11-15, critique P1-2: the order of operations) → P-69
-  "Use the {device} now." only when this phone's Now is the other phone's own
-  step (option B, see "One current step") → **the
-  primary key** (the one filled key: this phone's part of the current
-  step, see "One current step" below) → the outline "Show …" key (to show
-  this phone's last code again) →
-  the **validity window** (on the
-  Transmitter only, see below) → the Round guide plate (always every step)
-  → the round-level keys (P-10 "Change the transaction").
-- **Step page.** One page for each step this phone takes part in. Order: the
-  step header (P-75 line, then the bold line, which takes focus: the step's
-  words on a step only this phone takes (make, sign); on a Both step, this
-  phone's part only: "Show …" on the phone that shows the code, the step's
-  "Scan …" words on the phone that scans it, "Send the transaction." or
-  "Record the result." on the last step. *Withdrawn 2026-11-15 (owner, hand-offs
-  are Both):* the device-first header (P-69 as the bold line on a step the other
-  phone takes); no step is the other phone's alone while this phone has a page
-  for it) → the QR
+  Transmitter). *Changed 2026-11-15 (owner, per-phone lists and point a: the
+  step's words and its key sat together at the top and repeated each other).*
+  Order → the **validity window** (on the Transmitter, when it knows the
+  window, see below) → **this phone's own list** (always every step of this
+  phone's list), with the **current row expanded in place**: on an own step
+  the filled key is the row's label (the words once, as the key's legend); on
+  a waiting step the row shows the words, then the filled key that completes
+  it (P-88); under either, the outline "Show …" key when there is one →
+  the round-level keys apart (P-10 "Change the transaction"). Nothing above
+  the list repeats the current step: no key, no hand-over line.
+- **Step page.** One page for each **own** step of this phone (a waiting step
+  has no step page: its row is its whole interface). Order: the step header
+  (P-75 "Step {n} of {total}" as the small legend, then this phone's step
+  words as the page's one heading, which takes focus) → the content: the QR
   hand-off plate (title, Network row, switch, QR or Text, Copy, its approved
-  lines) **or** the scan plate **or** the signing review **or** the Transmit
-  step → "Back to the steps" (P-76).
+  lines) **or** the scan plate (with no title of its own on a step page: the
+  header is the title; tab screens keep it) **or** the signing review **or**
+  the Transmit step **or** the result → "Back to the steps" (P-76). No key on
+  the page repeats the header. *Withdrawn 2026-11-15:* the Both header (this
+  phone's part of a shared step) and the device-first header.
 - **Focus mode** (owner 2026-11-15), on **both** the Offline Wallet and the
   Transmitter. The wallet's top area (nameplate, wallet heading, tab bar)
   takes too much height during a round. So the progress page and every step
@@ -498,7 +497,7 @@ never pushed below the fold:
     guide, and on the Transmit step page under the P-25 "Time limit" check.
     Transmitter-builds: from step 2 on, because the Transmitter wrote the
     LastLedgerSequence. Offline-builds: only after the Transmitter read the
-    signed transaction (step 6, the Both step, and the Transmit page). Before that it has only
+    signed transaction (its step 5, "Send the transaction.", and the Transmit page). Before that it has only
     the ledger index it sent; a LastLedgerSequence derived from it plus a
     constant is a figure the device has not read (two builds may differ), so
     it is not shown.
@@ -522,110 +521,138 @@ never pushed below the fold:
     live region: a ledger closes about every 4 seconds, so `role="status"`
     would talk without stop. One announcement only, when the lamp turns
     caution (`[ASSUMPTION]`, words are P-81 as shown).
-- **Moving between them.** The progress key opens the step page. A step that
-  finishes on this phone (a code read, a transaction signed) returns to the
-  progress page, which then marks it Done. A camera read (critique 3 minor,
-  2026-11-15) first stops the camera and shows P-65's complete words "The app
-  read the code." on the scan plate (`role="status"`, announced) with no
-  camera view and no "Stop the camera"; then the progress page opens and
-  focus goes to its primary key. A page that shows a code does not
-  finish by itself (no timer): the user presses "Back to the steps" when the
-  other phone has read it, and that press finishes that hand-off step only (see "One current step").
-  A refusal stays on its step page with the scanner on and Now does not move.
+- **Moving between them.** The progress key (the filled key of an own row)
+  opens the step page. A step that finishes on this phone (a code read, a
+  transaction signed, a send) returns to the progress page, which then marks
+  it Done. A camera read (critique 3 minor, 2026-11-15) first stops the camera
+  and shows P-65's complete words "The app read the code." on the scan plate
+  (`role="status"`, announced) with no camera view and no "Stop the camera";
+  then the progress page opens and focus goes to the new current row's filled
+  key. A page that shows a code does not finish by itself (no timer): the
+  user presses "Back to the steps", and that press finishes that "Show …"
+  step only. A waiting step finishes on the person's press of its key (see
+  "Each phone has its own list"). A refusal stays on its step page with the
+  scanner on and Now does not move.
 
-| The current step is… | Progress key on this phone |
-|---|---|
-| a hand-off (Both), and this phone shows its code | "Show the request" (P-37, approved) · "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction" (P-77), filled; no hand-over line. After "Back to the steps" it is the outline key under this phone's next action (see "One current step") |
-| only the OTHER phone's (sign), after this phone came back from showing a code | P-69 "Use the {device} now." leads the page; then this phone's part of the next step, filled ("Scan the signed transaction"); then the outline "Show …" |
-| the last step (Both): this phone's part | Transmitter: "Send the transaction" · offline: "Record the result." (P-83) |
-| a scan on this phone | "Scan the data to sign" · "Scan the signed transaction" (P-57 titles, approved) · "Scan the unsigned transaction" (P-68 words) |
-| Sign or Send on this phone | The step's words as the key: "Sign the transaction" · "Send the transaction" (P-68). Send on the progress page only opens the Transmit step page; the commit key there is unchanged |
+**Each phone has its own list** (owner 2026-11-15: "the steps between offline
+and transmitter do not need to be the same ... steps such as 'waiting for
+offline wallet to do x' ... the user marks this step as completed and that
+unlocks the next step"). This replaces the shared step list, the who-acts
+tag and the Both steps of the same day. Each phone shows its **own numbered
+list** for the round, in its own words, from its own point of view:
 
-**One current step, and the list never runs ahead** (owner 2026-11-15,
-"option B", overriding the same day's jump to "this phone's next own step").
-One person holds both phones, so the round has one current step: the step the
-person is on. But a phone knows only what happened on it, and **no step shows
-Done before it happened**. So each phone's list moves only on a real action
-on that phone: a list may **lag** behind the other phone's (the Transmitter
-still shows "Sign the transaction." Now after the offline phone signed), but
-it is **never ahead** of reality.
+- **Own steps**: what this phone does (make the transaction, show a code,
+  scan a code, sign, send, record the result), as an imperative.
+- **Waiting steps** (P-87): what the other phone must do before this phone's
+  next own step, as "Wait for the … to …" (ASD-STE100: no progressive
+  "Waiting"). The words name the other phone, so it is always clear which
+  wallet must act now.
 
-- **What moves Now.** A real action on this phone finishes a step:
-  - a read whose checks pass, a signature, a send, or a result key finishes
-    the step it belongs to **and every step before it at once** (a read of
-    the signed code also proves the signature);
-  - "Back to the steps" from a page that shows a code finishes **that
-    hand-off step only**, and Now moves to the **next** step, even when that
-    step is the other phone's alone. Example, the Transmitter starts: after
-    the Transmitter shows the unsigned transaction and comes back, its list
-    reads 1 Done, 2 Done, 3 Now (Offline wallet · "Sign the transaction.");
-    when it reads the signed code, 1 to 4 Done and 5 Now.
-  - On the last step a send does not move Now: the round's last step ends
-    when the offline phone records the result (the Transmitter's outcome page
-    replaces its list).
-  - A refusal moves nothing.
-- **Which key is filled.** The progress page has one filled key, and it is
-  always this phone's **next action**.
+One run of the other phone's actions between two own steps is **one**
+waiting step. The two lists differ in length: the offline phone makes,
+asks and records, so it has more steps.
 
-| The current step (this phone's Now) is… | Lead line | Filled key | Then |
+*The offline wallet starts (Offline-builds):*
+
+| # | Offline wallet (8 steps) | # | Transmitter wallet (5 steps) |
 |---|---|---|---|
-| a hand-off (Both), and this phone shows the code | — | "Show …" (P-37 / P-77) | nothing |
-| a hand-off (Both), and this phone scans | — | "Scan …" | the outline "Show …" for the code this phone showed last, when there is one |
-| only this phone's (make, sign), or the last step (Both, this phone's part) | — | its action ("Sign the transaction", "Send the transaction", "Record the result.") | the outline "Show …", when there is one |
-| only the OTHER phone's (sign), after this phone came back from showing a code | P-69 "Use the {device} now." (takes focus) | this phone's part of the next step: "Scan the signed transaction" | the outline "Show …" for the code it just showed |
+| 1 | Make the transaction. | 1 | Scan the request. |
+| 2 | Show the request. | 2 | Show the data to sign. |
+| 3 | *Wait for the Transmitter to show the data to sign.* | 3 | *Wait for the offline wallet to sign the transaction and show it.* |
+| 4 | Scan the data to sign. | 4 | Scan the signed transaction. |
+| 5 | Sign the transaction. | 5 | Send the transaction. |
+| 6 | Show the signed transaction. | | |
+| 7 | *Wait for the Transmitter to send the transaction and show the result.* | | |
+| 8 | Record the result. | | |
 
-**When each step is done** (owner 2026-11-15, option B). A step finishes only
-on a real action on the phone whose list it is: a read with passing checks, a
-signature, a send or outcome, a result key, or coming back from showing a code
-(that hand-off step only). A read or a signature also finishes every earlier
-step. Step 1 ("Make the transaction.") is outside the owner's five events: on
-the starting phone it is done when its review key starts the round; on the
-other phone, by its first read with passing checks.
+*The Transmitter starts (Transmitter-builds):*
 
-*The offline wallet starts (6 steps):*
+| # | Transmitter wallet (5 steps) | # | Offline wallet (5 steps) |
+|---|---|---|---|
+| 1 | Make the transaction. | 1 | Scan the unsigned transaction. |
+| 2 | Show the unsigned transaction. | 2 | Sign the transaction. |
+| 3 | *Wait for the offline wallet to sign the transaction and show it.* | 3 | Show the signed transaction. |
+| 4 | Scan the signed transaction. | 4 | *Wait for the Transmitter to send the transaction and show the result.* |
+| 5 | Send the transaction. | 5 | Record the result. |
 
-| Step | Done on the offline phone when… | Done on the Transmitter when… |
-|---|---|---|
-| 1 Make the transaction. (Offline wallet) | "Show the request" on the review starts the round | its read of the request passes the ledger checks ("Answered") |
-| 2 Scan the request. (Both) | it comes back from showing the request | the same read ("Answered"), not the camera read alone |
-| 3 Scan the data to sign. (Both) | its read of the data to sign passes the checks | it comes back from showing the data to sign |
-| 4 Sign the transaction. (Offline wallet) | it signs | its read of the signed transaction passes the checks |
-| 5 Scan the signed transaction. (Both) | it comes back from showing the signed transaction | the same read |
-| 6 Send the transaction. Record the result. (Both) | a result key ("The transaction was sent", or Erase after "The transaction was not sent") ends the round | never: after Send its outcome replaces the list |
+A phone's list starts with its round: on the starting phone after its review
+(step 1 Done), on the other phone after its first read whose checks pass
+(its step 1, a scan, Done). Before that the normal tabbed screens show (the
+Transmit tab, the Sign tab). The Transmitter's list ends at Send: its outcome
+replaces the list. It has no trailing waiting step.
 
-*The Transmitter starts (5 steps):*
+**The current row and its keys** (point a). The progress page has one filled
+key, inside the current row:
 
-| Step | Done on the Transmitter when… | Done on the offline phone when… |
-|---|---|---|
-| 1 Make the transaction. (Transmitter wallet) | its review makes the unsigned transaction | its read of the unsigned transaction passes the checks |
-| 2 Scan the unsigned transaction. (Both) | it comes back from showing the unsigned transaction | the same read |
-| 3 Sign the transaction. (Offline wallet) | its read of the signed transaction passes the checks | it signs |
-| 4 Scan the signed transaction. (Both) | the same read | it comes back from showing the signed transaction |
-| 5 Send the transaction. Record the result. (Both) | never: after Send its outcome replaces the list | a result key ends the round |
+| The current row is… | The row shows | Filled key | Outline key |
+|---|---|---|---|
+| an own step | the number, "Now", then the key (the words once, as its legend) | the step's words: "Show the request" (P-37) · "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction" (P-77) · "Scan the data to sign" · "Scan the signed transaction" (P-57) · "Sign the transaction" · "Send the transaction" · "Record the result." (P-83); it opens the step page | "Show …" for the last code this phone showed, when there is one |
+| a waiting step | the number, "Now", the waiting words (P-87), then the keys | the person's report (P-88): "The Transmitter shows the data to sign" · "The offline wallet shows the signed transaction" · "The Transmitter shows the result"; it marks the step Done and moves Now to this phone's next own step | the same "Show …", when there is one |
 
-- **"Show …" again.** After "Back to the steps" the "Show …" key stays as the
-  outline key, to show the code again if the other phone did not read it. It
-  stays until this phone's next read proves the other phone read the code,
-  so it is on every page between "Back to the steps" and that read, and on
-  the last step ("Record the result.": nothing proves the Transmitter read the
-  signed code).
-- **The hand-over line** P-69 (*decided 2026-11-15, option B; it returns*):
-  it shows on a progress page exactly when this phone's Now is the other
-  phone's own step (sign): after the Transmitter comes back from the data to
-  sign (offline starts, Now 4) or the unsigned transaction (Transmitter
-  starts, Now 3). The person must switch phones, so it is the page's lead
-  line, above the filled key, and takes focus; the filled key stays the only
-  filled key ("Scan the signed transaction", for when the person comes back).
-  It is never on a Both step and never on a step page or the outcome; the
-  device-first step header stays withdrawn (a step page is never the other
-  phone's alone).
-- *Withdrawn 2026-11-15:* P-78 ("Do this when the other wallet is ready."), the
-  early next-step outline key, the swap of filled and outline keys after the
-  code was shown, and the body-weight "paired" hand-over line (critique 3 P1,
-  critique 4 P2). With one current step the filled key is never early.
+Send on the progress page only opens the Transmit step page; the commit key
+there is unchanged.
 
-"Change the transaction" stays apart under the guide while it applies (offline
-starts, steps 2 and 3).
+**When a step is Done** (owner 2026-11-15). One current step per phone, no
+auto-advance, and **a list never runs ahead**: a step is Done only after its
+event on this phone.
+
+- An own step: its action (a review key starts the round; a read whose checks
+  pass; a signature; a send; a result key), or "Back to the steps" from a
+  page that shows a code (that "Show …" step only).
+- A waiting step: the person's press of its key, when the other phone shows
+  what the step waits for. The press is the person's word, not a proof; it
+  unlocks only this phone's next own step, which then proves it (a read
+  checks the code) or does not need it.
+- **A read completes every step before it** (decided 2026-11-15: yes, the
+  read proves it), a waiting step included, pressed or not. In this layout
+  the scan key opens only after the press (an un-pressed waiting step is the
+  current row, and the next own row has no key yet), so in the mocks the
+  rule never fires; it is the invariant the build keeps, so a read that
+  arrives another way can never leave a waiting step open behind it.
+- A refusal moves nothing. No early next-step key is shown on a waiting row
+  (that key was withdrawn, critique 3 P1).
+
+*The offline wallet starts:*
+
+| Offline step | Done on the offline phone when… | Transmitter step | Done on the Transmitter when… |
+|---|---|---|---|
+| 1 Make | "Show the request" on the review starts the round | 1 Scan the request | its read of the request passes the ledger checks ("Answered"); its round starts |
+| 2 Show the request | it comes back from showing the request | 2 Show the data to sign | it comes back from showing the data to sign |
+| 3 Wait (data to sign) | the person presses "The Transmitter shows the data to sign" (or a later read) | 3 Wait (sign and show) | the person presses "The offline wallet shows the signed transaction" (or a later read) |
+| 4 Scan the data to sign | its read passes the checks | 4 Scan the signed transaction | its read passes the checks |
+| 5 Sign | it signs | 5 Send | never: after Send its outcome replaces the list |
+| 6 Show the signed transaction | it comes back from showing it | | |
+| 7 Wait (result) | the person presses "The Transmitter shows the result" | | |
+| 8 Record the result | a result key ("The transaction was sent", or Erase after "The transaction was not sent") ends the round | | |
+
+*The Transmitter starts:*
+
+| Transmitter step | Done on the Transmitter when… | Offline step | Done on the offline phone when… |
+|---|---|---|---|
+| 1 Make | its review makes the unsigned transaction | 1 Scan the unsigned transaction | its Sign-tab read passes the checks; its round starts |
+| 2 Show the unsigned transaction | it comes back from showing it | 2 Sign | it signs |
+| 3 Wait (sign and show) | the person presses "The offline wallet shows the signed transaction" (or a later read) | 3 Show the signed transaction | it comes back from showing it |
+| 4 Scan the signed transaction | its read passes the checks | 4 Wait (result) | the person presses "The Transmitter shows the result" |
+| 5 Send | never: after Send its outcome replaces the list | 5 Record the result | a result key ends the round |
+
+- **"Show …" again** (decided 2026-11-15: it stays). After "Back to the
+  steps" the "Show …" key stays as the outline key of the current row (the
+  waiting row, then the next own row), to show the code again if the other
+  phone did not read it. It stays until this phone's next read proves the
+  other phone read the code, and on "Record the result." (nothing proves the
+  Transmitter read the signed code). If the person presses a waiting key too
+  early, the signed code can still be shown again: a money-safety point.
+- *Withdrawn 2026-11-15 (per-phone lists):* the who-acts tag (P-68 device
+  words "Offline wallet" · "Transmitter wallet", and P-86 "Both"): an own step
+  is this phone's by its imperative, and a waiting step names the other
+  phone. The hand-over line P-69 "Use the {device} now.": a waiting step says
+  it better, in the list, with its key. The shared step list and its Both
+  steps (one current step for the whole round, option B's lagging list, and
+  the "Both part" headers). P-78, the early next-step outline key, the swap
+  of filled and outline keys and the paired hand-over line stay withdrawn.
+
+"Change the transaction" stays apart under the list while it applies (offline
+starts, offline steps 2 to 4, before the data to sign is read).
 
 **Two flows, by who starts** (owner 2026-11-15). The guide, the mocks and the
 user's words follow who starts the round, because the two flows differ:
@@ -640,42 +667,30 @@ user's words follow who starts the round, because the two flows differ:
   offline wallet checks every field and signs, the Transmitter sends, and the
   offline wallet records the result. Two codes cross: unsigned, signed.
 
-| Who starts | Step | Who acts (P-68 / P-86) | Words (P-68, draft) | Shown on |
-|---|---|---|---|---|
-| The offline wallet | 1 | Offline | "Make the transaction." | Review, Request shown |
-| | 2 | Both | "Scan the request." Step header: offline "Show the request" · Transmitter "Scan the request." | Request shown (offline), Transmit scanner (Transmitter) |
-| | 3 | Both | "Scan the data to sign." Step header: Transmitter "Show the data to sign" · offline "Scan the data to sign." | Answered (Transmitter), Request shown after "Back to the steps" (offline) |
-| | 4 | Offline | "Sign the transaction." | Signing review |
-| | 5 | Both | "Scan the signed transaction." Step header: offline "Show the signed transaction" · Transmitter "Scan the signed transaction." | Signed (offline), Answered after "Back to the steps" (Transmitter) |
-| | 6 | Both | List: "Send the transaction. Record the result." Step header: Transmitter "Send the transaction." · offline "Record the result." (P-83) | Transmit step and outcome (Transmitter); Signed after "Back to the steps", Result (offline) |
-| The Transmitter | 1 | Transmitter | "Make the transaction." | Review |
-| | 2 | Both | "Scan the unsigned transaction." Step header: Transmitter "Show the unsigned transaction" · offline "Scan the unsigned transaction." | Unsigned shown (Transmitter), Sign scanner (offline) |
-| | 3 | Offline | "Sign the transaction." | Signing review |
-| | 4 | Both | "Scan the signed transaction." Step header: offline "Show the signed transaction" · Transmitter "Scan the signed transaction." | Signed (offline), Unsigned shown after "Back to the steps" (Transmitter) |
-| | 5 | Both | List: "Send the transaction. Record the result." Step header: Transmitter "Send the transaction." · offline "Record the result." (P-83) | Transmit step and outcome (Transmitter); Signed after "Back to the steps", Result (offline) |
+| Who starts | Phone | Step | Shown on |
+|---|---|---|---|
+| The offline wallet | Offline | 1 Make · 2 Show the request · 3 Wait · 4 Scan the data to sign · 5 Sign · 6 Show the signed transaction · 7 Wait · 8 Record the result. | Review; Request shown; its waiting row; Data to Sign scan; signing review; Signed; its waiting row; Result |
+| | Transmitter | 1 Scan the request · 2 Show the data to sign · 3 Wait · 4 Scan the signed transaction · 5 Send | Transmit scanner and Answered; Data to Sign plate; its waiting row; Signed scan; Transmit step and outcome |
+| The Transmitter | Transmitter | 1 Make · 2 Show the unsigned transaction · 3 Wait · 4 Scan the signed transaction · 5 Send | Review; Unsigned shown; its waiting row; Signed scan; Transmit step and outcome |
+| | Offline | 1 Scan the unsigned transaction · 2 Sign · 3 Show the signed transaction · 4 Wait · 5 Record the result. | Sign scanner; signing review; Signed; its waiting row; Result |
 
-**Who acts** (owner 2026-11-15: "a tag that says who acts on that step: both,
-just offline wallet, just transmitter"). The tag on each step (P-68 "Offline
-wallet" · "Transmitter wallet", or P-86 "Both") names who acts. **Owner decision 2026-11-15:** a **hand-off step** (one phone
-shows a code, the other scans it) is **"Both"**, and so is the last step (the
-Transmitter sends, the offline wallet records the result). Only make the
-transaction and sign keep one device. On a Both step each phone's step header
-and progress key name **its own part**: the showing phone "Show …" (P-37 /
-P-77, the key's words, so no new string), the scanning phone the step's
-"Scan …" words, and on the last step "Send the transaction." / "Record the
-result.". The list row keeps the step's words (on the last step the two
-instructions joined), so P-86 is the only new string. *Superseded the same
-day:* a first reading tagged a hand-off step with the scanning phone. *Merged 2026-11-15 (owner: "step 7 for the offline app is just step 6,
-we can merge it"):* the separate send and record-the-result steps; the routes
-went from 7 and 6 steps to 6 and 5.
+**Who acts** (*superseded 2026-11-15 by "Each phone has its own list"*). The
+who-acts tag (P-68 "Offline wallet" · "Transmitter wallet", P-86 "Both")
+and the Both steps are withdrawn: each phone's list holds only its own steps
+and its waiting steps, whose words name the other phone. *Earlier the same
+day:* a hand-off step and the last step were "Both", and before that the
+separate send and record-the-result steps were merged (7 and 6 steps to 6
+and 5); the per-phone lists now have 8 and 5 (offline starts) and 5 and 5
+(Transmitter starts).
 
 **The last step: the offline wallet records the result** (owner 2026-11-15:
 "you are missing a step that is the last step of confirming the tx on the
 offline wallet ... We will not keep the log of this last stage, we keep the log
 only of the signed ones. This last step is just to end the flow on the offline
-wallet side."). Drafts P-83 to P-85. *Changed 2026-11-15 (owner):* it is
-the offline phone's part of the last step, which both phones take (P-86); the
-Transmitter's part is the send.
+wallet side."). Drafts P-83 to P-85. *Changed 2026-11-15 (owner, per-phone lists):* it is
+the last step of the offline phone's own list, after its waiting step "Wait for
+the Transmitter to send the transaction and show the result."; the
+Transmitter's list ends at its send.
 
 - **Words.** The step is "Record the result." (P-83): it echoes the approved
   P-18 line "This device keeps the transaction until you record the result."
@@ -716,13 +731,13 @@ Transmitter's part is the send.
 - **Nothing is logged** for this step on either route. The signing stays in
   "Signed by this wallet" as today, and Same Build detection still applies.
 - **The progress page leads to it.** After signing, "Show the signed
-  transaction" is filled (this phone's part of the Both hand-off); "Back to the steps" from the signed code
-  moves Now to the last step (Both), and "Record the result." is the filled key, with
-  "Show the signed transaction" as the outline key ("One current step").
-- **The outcome has no hand-over line** (*changed 2026-11-15, owner, Both
-  step; it had P-69 "Use the Offline wallet now."*). The outcome is on the
-  last step, which both phones take; the offline phone's list already shows
-  it as Now with "Record the result." filled.
+  transaction" is filled; "Back to the steps" from the signed code moves Now
+  to the waiting step, whose key "The Transmitter shows the result" the
+  person presses when the Transmitter shows its outcome; then "Record the
+  result." is the filled key, with "Show the signed transaction" as the
+  outline key on both rows.
+- **The outcome has no hand-over line** (P-69 withdrawn 2026-11-15). The
+  offline phone's waiting row says what to wait for.
 - **Supersedes** (owner approval needed): P-18's keys "I know the result" ·
   "Cancel this transaction" and their place on the Kept transaction plate;
   and the bullet "The happy-path ending keeps P-61" below. Approved words are
@@ -734,8 +749,8 @@ Transmitter's part is the send.
 longer keeps Now on the other device's step; "Back to the steps" moves it.
 
 **Outcomes.** After Send, the outcome replaces the guide (today's outcome
-words), with no hand-over line (2026-11-15: the last step is Both, so the
-offline phone's part is already Now there). On a refusal (P-16/P-17, P-26, P-36, P-55) the guide stays on the
+words), with no hand-over line (2026-11-15: the offline phone's own list
+waits on it with its waiting step). On a refusal (P-16/P-17, P-26, P-36, P-55) the guide stays on the
 current step; the refusal says what to do.
 
 **How a round ends, and when something goes wrong** (2026-11-15, critique
@@ -759,7 +774,7 @@ P1-4; mocks: the last rows of each flow page). No new words.
   resend key on any outcome.
 - **The offline phone, the offline wallet starts.** *Superseded 2026-11-15
   by "The last step" above for the keys:* the plate keeps its summary and line
-  but no keys, and the round ends on the last step (Both). The history below is kept as the
+  but no keys, and the round ends on the offline phone's last step. The history below is kept as the
   record. It cannot know the
   outcome, so it stays at step 5 with the Kept transaction plate (P-18, keys
   in P-18 order); every step-5 frame shows it. *Changed 2026-11-15 (critique
@@ -789,7 +804,7 @@ P1-4; mocks: the last rows of each flow page). No new words.
   the user marks the wrong result. With Amount and Destination above the
   question, the user sees which transaction they erase.
 - **The offline phone, the Transmitter starts.** No kept Build. After its
-  code it waits on "Record the result." (its part of step 5, the Both step, 2026-11-15), which ends its
+  code it waits on "Record the result." (its step 5, after its waiting step, 2026-11-15), which ends its
   side and returns the Sign tab to ready; the signing is in "Signed by this
   wallet" (Sequence, hash, valid until ledger, signed at).
 - **Failures on a step page.** A refusal sits under the scan plate with the
@@ -896,12 +911,12 @@ them until the owner approves them.
 |---|---|---|
 | P-66 | Round guide plate title | "Steps" |
 | P-67 | Round guide marks (visible words, never colour alone) | "Done" · "Now". Screen readers also hear "Step {n} of {total}." before each step |
-| P-68 | Round guide who-acts tags and step words | Tags: "Offline wallet" · "Transmitter wallet" (and P-86). Steps: the table above |
-| P-69 | Hand-over line, the progress page's lead line when this phone's Now is the other phone's own step (option B, owner 2026-11-15: the Transmitter after "Back to the steps" from the data to sign or the unsigned transaction, Now on "Sign the transaction."); never on a Both step, a step page or the outcome | "Use the {device} now." ({device} is a P-68 tag) |
+| P-68 | Each phone's own step words (changed 2026-11-15, per-phone lists). *The who-acts tags "Offline wallet" · "Transmitter wallet" are withdrawn* | The lists in §Round guide, "Each phone has its own list": "Make the transaction." · "Show the request." · "Show the data to sign." · "Show the unsigned transaction." · "Show the signed transaction." · "Scan the request." · "Scan the data to sign." · "Scan the unsigned transaction." · "Scan the signed transaction." · "Sign the transaction." · "Send the transaction." · "Record the result." (P-83) |
+| P-69 | **Withdrawn 2026-11-15** (owner, per-phone lists): a waiting step (P-87) says it in the list, with its key. The id is not reused | ~~"Use the {device} now."~~ |
 | P-70 | QR / Text switch | "QR code" · "Text" |
 | P-71 | Copy key, and its line after a copy | Key "Copy the text". Line: "The app copied the text." |
 | P-72 | Text view, under the text | "This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet." |
-| P-75 | Step page header, first line (legend) | "Step {n} of {total} · {device}" ({device} is the who-acts tag: P-68 or P-86). The second line is the step's P-68 words; on a Both step, this phone's part only |
+| P-75 | Step page header, first line (legend). *Changed 2026-11-15 (per-phone lists):* no device | "Step {n} of {total}" (this phone's list). The heading under it is this phone's step words (P-68) |
 | P-76 | Step page, last key | "Back to the steps" |
 | P-77 | Progress key when this phone shows a code | "Show the data to sign" · "Show the unsigned transaction" · "Show the signed transaction". ("Show the request" is the approved P-37) |
 | P-78 | **Withdrawn 2026-11-15** (owner, "One current step"): the early next-step key it captioned no longer exists. The id is not reused | ~~"Do this when the other wallet is ready."~~ |
@@ -910,10 +925,12 @@ them until the owner approves them.
 | P-80 | Validity window, Transmitter only: the ledger it last read (progress page and Transmit page) | "Last validated ledger: {n}" |
 | P-81 | Validity window, Transmitter only: the word beside the lamp | "{n} ledgers until the time limit" |
 | P-82 | Transmit step page, P-25 check list, in place of "Network: {Network}" wherever P-74 shows (a pasted hex blob or JSON with no network): the Network is assumed, not checked (critique 4 P1) | "Network: {Network}, not checked" |
-| P-83 | The offline phone's part of the last step (Both) on both routes: its progress key and step header; the list row joins it after "Send the transaction." | "Record the result." |
+| P-83 | The offline phone's last step on both routes: its row key and step header | "Record the result." |
 | P-84 | Last step page, the result keys (both routes; replace P-18's "I know the result" and "Cancel this transaction", which need owner approval to remove) | "The transaction was sent" · "The transaction was not sent" |
 | P-85 | Last step page, under the summary, above the keys (both routes) | "If you do not know the result, check the transaction hash on the Transmitter wallet first." |
-| P-86 | Round guide who-acts tag of a step both phones take (every hand-off and the last step); P-75's {device} on its step pages (2026-11-15, owner) | "Both" |
+| P-86 | **Withdrawn 2026-11-15** (owner, per-phone lists): no step is shared; each phone lists only its own steps and its waiting steps. The id is not reused | ~~"Both"~~ |
+| P-87 | Waiting step words in a phone's list (2026-11-15, owner: per-phone lists). STE imperative, not "Waiting for" | Offline phone, offline starts, step 3: "Wait for the Transmitter to show the data to sign." · Transmitter, both routes, step 3: "Wait for the offline wallet to sign the transaction and show it." · Offline phone, offline starts step 7 and Transmitter starts step 4: "Wait for the Transmitter to send the transaction and show the result." |
+| P-88 | The filled key in a waiting step's row: the person's report that the other phone did its part; it marks the step Done and unlocks this phone's next step. Not P-67 "Done" (one word, one meaning); never "sent" (the result can be Expired or Unknown) | "The Transmitter shows the data to sign" · "The offline wallet shows the signed transaction" · "The Transmitter shows the result" |
 | P-73 | Scan plate lines where none is approved | Transmit, before a scan: "Scan a code from the offline wallet." · Transmit, waiting for the signed code: "Scan the signed transaction from the offline wallet." · Offline Sign: "Scan the unsigned transaction from the Transmitter wallet." |
 
 **Approved words this change removes (owner approval needed to remove them):**
@@ -937,11 +954,13 @@ the Transmit page and the Kept transaction (issue #68: a word-reuse point,
   so Copy on the offline phone helps only when both wallets are on devices
   that share a clipboard (for example two windows on one computer, for a test).
   OS-SM-1: three scans and no field typed twice.
-- **Round guide** (*replaces "Scan count", owner 2026-11-15*). The
-  Offline-builds route has 6 steps and the Transmitter-builds route 5 (P-68
-  lists; 2026-11-15, each ends with one step for Both: the Transmitter sends,
-  the offline phone records the result). Both devices show the same list with the same step marked, so the
-  user can look from one phone to the other and see the same place. A device
+- **Round guide** (*replaces "Scan count", owner 2026-11-15*). *Changed
+  2026-11-15 (owner, per-phone lists):* each phone shows its own list, in its
+  own words, with waiting steps (P-87) for what the other phone must do,
+  which the person marks complete (P-88). Offline-builds: 8 steps on the
+  offline phone, 5 on the Transmitter; Transmitter-builds: 5 and 5. The user
+  looks from one phone to the other and sees, on each, what that phone does
+  now or what it waits for. A device
   that cannot know the round yet (the Transmitter's Transmit tab before it
   scans a request; the Offline Sign tab before it scans an Unsigned
   Transaction) shows no guide.
@@ -1010,19 +1029,20 @@ Everything in the inherited floor applies. In addition:
 - The guide is an ordered list (`ol`) with the current step marked
   `aria-current="step"`. "Done" and "Now" are visible words, and each step
   carries "Step {n} of {total}." for screen readers.
-- On the progress page, focus goes to the primary key (the one filled key,
-  first in reading order, 2026-11-15): this phone's next action ("One
-  current step"). After "Back to the steps" Now moves, so
-  `aria-current="step"` moves to the new step and focus goes to the new filled
-  key. Exception (option B, 2026-11-15): when Now is the other phone's own
-  step, P-69 "Use the {device} now." is first in reading order and takes
-  focus (`tabindex="-1"`), so the first thing heard is to switch phones; the
-  filled key follows it. The outline "Show …" key, when there is one, follows it in reading
-  order.
-  On a step page, focus goes to the header's bold line, in place of the plate
-  title in §Announcements: the step's words on a step only this phone takes,
-  or this phone's part on a Both step, so the first thing heard is what to
-  do on this phone (the legend names who acts).
+- On the progress page (per-phone lists, 2026-11-15), focus goes to the
+  current row's filled key (the one filled key, inside the row marked
+  `aria-current="step"`). Reading order in that row: "Step {n} of {total}.",
+  "Now", then a waiting step's words, then the filled key, then the outline
+  "Show …" key. On an own step the key's name is the step's words, so they
+  are heard once. A waiting step's key is announced with the words before it
+  (the key is described by the row's words, `aria-describedby`), so a
+  screen-reader user hears what to wait for before the report they give.
+  After a press, a read or "Back to the steps", Now moves, `aria-current`
+  moves to the new row and focus goes to its filled key. No hand-over line
+  (P-69 withdrawn).
+  On a step page, focus goes to the header's heading (this phone's step
+  words), in place of the plate title in §Announcements, so the first thing
+  heard is what to do on this phone. A waiting step has no step page.
 - One press more per hand-off than before (open the step page, then back) is
   the cost of the split; no step is ever reached only by a gesture.
 - The QR / Text switch is a two-tab `tablist`; arrow keys move between the
@@ -1118,11 +1138,11 @@ Left is the offline phone, right is the daily phone. See
 | # | Offline Wallet (old phone) | Transmitter Wallet (daily phone) |
 |---|---|---|
 | 1 | New transaction → Payment: destination, tag, amount. Spendable, destination check and fee show P-1. **Review** | — |
-| 2 | Review → "Show the request": QR plate "Data to sign needed", Mainnet; guide step 2 (Both), "Show the request" | Transmit → scanner |
-| 3 | Waits; the scan plate for Data to Sign is ready below | Scans. "Checking {address} on Mainnet" with the full address in groups of four (polish 2026-11-15: never shortened, as on the money pages). The destination exists, the tag is given, and reserve, spendable and fee cap pass, each shown in words. Guide step 3, "Use the Offline wallet now.", Data to Sign QR |
+| 2 | Review → "Show the request": QR plate "Data to sign needed", Mainnet; offline step 2, "Show the request"; back, then the waiting row | Transmit → scanner |
+| 3 | Waits; the scan plate for Data to Sign is ready below | Scans. "Checking {address} on Mainnet" with the full address in groups of four (polish 2026-11-15: never shortened, as on the money pages). The destination exists, the tag is given, and reserve, spendable and fee cap pass, each shown in words. Its list starts: step 2 "Show the data to sign", Data to Sign QR; back, then its waiting row "Wait for the offline wallet to sign the transaction and show it." |
 | 4 | Scans. Checks pass. **Signing review**: well "You are signing for **Mainnet**", the complete transaction, "Time limit: approximately 10 minutes" | Waits on Transmit |
 | 5 | **Sign** → Signing Check → signed QR, guide step 5, P-12; Kept transaction plate below | Scans the signed QR (guide step 5) → checks (P-25), the fields, and the orange **Send** |
-| 6 | Step 6 (Both): the progress page's filled key is "Record the result.". After the send he matches the hash with the Transmitter's outcome and presses "The transaction was sent". The Build is cleared; nothing is logged (2026-11-15). | Step 6 (Both): Send → **Climax: "Validated"** with amount and hash |
+| 6 | Offline steps 7 and 8: he presses "The Transmitter shows the result", then "Record the result.". After the send he matches the hash with the Transmitter's outcome and presses "The transaction was sent". The Build is cleared; nothing is logged (2026-11-15). | Transmitter step 5: Send → **Climax: "Validated"** with amount and hash |
 
 Edge, slow: at step 6 the window has passed. The Transmitter says "Expired.
 Nothing was sent." On the old phone he opens "Record the result." and
@@ -1157,7 +1177,7 @@ See `mockups/key-route-transmitter-builds.html`.
    reads. Its final
    review key is **Make the unsigned transaction** `[ASSUMPTION P-38]` (default
    key, not commit).
-2. Unsigned QR plate with the guide at step 2 (Both), "Show the unsigned transaction", P-33. The signed-QR scanner is below.
+2. Unsigned QR plate with Transmitter step 2, "Show the unsigned transaction", P-33. The signed-QR scanner is below.
 3. Old phone → Sign ("Sign a transaction from your Transmitter", P-3) →
    scans.
 4. Signing review: the well shows **Mainnet**, every field and flag in words,
@@ -1289,9 +1309,9 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
    continuous scan, "Make the code larger", spoken status). A typed text form of a
    2 KB payload is not offered. Confirm.
 
-10. **Round guide drafts P-66 to P-86** (2026-11-15) need owner approval,
+10. **Round guide drafts P-66 to P-88** (2026-11-15; P-69, P-78, P-86 withdrawn) need owner approval,
     and the removal of "Scan n of 3" / "Scan n of 2" too.
-11. *Resolved 2026-11-15: progress page and step pages are separate, so the code has its own page.* **Guide length on a phone**. Six steps (offline starts; five on Transmitter starts) take about a third
+11. *Resolved 2026-11-15: progress page and step pages are separate, so the code has its own page.* **Guide length on a phone**. Up to eight steps (the offline phone, offline starts; five on every other list) take about a third
     of a 390px screen above the QR. The mock keeps every step visible, as
     chosen. If the QR falls below the fold too often, a later option is to
     show the done steps as one line ("Done: 1 to 3") — new words, owner's call.
@@ -1338,8 +1358,8 @@ transaction. This transaction is for Testnet. This wallet is for Mainnet."
     round from New transaction on the Transmitter. No approved or shipped
     words point there from the Transmitter, so the mocks add none. Owner:
     words for a pointer (one per route), or keep the page as it is?
-    *(2026-11-15, Both step:)* the outcome has no hand-over line any more (the
-    last step is Both; the offline phone's list shows it as Now). On
+    *(2026-11-15, per-phone lists:)* the outcome has no hand-over line (the
+    offline phone's list waits on it with its own waiting step). On
     Transmitter-starts nothing says that a new try is a new round on the
     Transmitter.
 21. **P-24 on the Signed plate's QR view** (critique 2 polish, 2026-11-15).

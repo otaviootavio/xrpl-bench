@@ -137,8 +137,8 @@ EXTRA_CSS = """
 .ident .stamp{padding:1px 4px}
 .ident .stamp.kind{white-space:normal;overflow-wrap:anywhere;max-width:100%;font-size:.75rem;letter-spacing:.08em;padding:2px 5px;border:2px solid var(--ink);color:var(--ink);line-height:1.25}
 .phone{gap:16px}
-.k.wide{display:block;width:100%}
-.k.wide.ic{display:flex}
+.k.wide{display:inline-flex;align-items:center;justify-content:center;width:auto;max-width:100%;align-self:flex-start}
+.k.wide.ic{display:inline-flex}
 .steptitle{font-weight:600;font-size:1.1875rem;line-height:1.25;margin:0;overflow-wrap:anywhere}
 .map{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--scribe);padding-top:12px}
 .guide{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -160,8 +160,8 @@ EXTRA_CSS = """
 .guide li.now .acts{grid-column:2;display:flex;flex-direction:column;gap:8px;min-width:0;margin-top:2px}
 .roundkeys{display:flex;flex-wrap:wrap;gap:8px;border-top:1px solid var(--scribe);padding-top:12px}
 .stephead{display:flex;flex-direction:column;gap:4px}
-.k.primary{min-height:3rem;font-size:.875rem;padding:10px 16px;display:flex;align-items:center;justify-content:center}
-.k.primary:not(.commit):not(.danger):not(.out){border:2px solid var(--ink);padding:9px 15px;box-shadow:inset 0 1px 0 0 rgb(255 255 255/.24),0 1px 3px 0 rgb(0 0 0/.4)}
+.k.primary{min-height:2.25rem;font-size:.8125rem;padding:6px 16px;display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;width:auto;max-width:100%}
+.k.primary:not(.commit):not(.danger):not(.out){border:2px solid var(--ink);padding:5px 15px;box-shadow:inset 0 1px 0 0 rgb(255 255 255/.24),0 1px 3px 0 rgb(0 0 0/.4)}
 .ptitle{display:flex;flex-direction:column;gap:6px}
 .tabs.flow{display:flex;flex-wrap:wrap}
 .tabs.flow span{flex:1 1 auto;min-width:0}

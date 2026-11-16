@@ -334,7 +334,7 @@ is accepted.
 | Read failed | P-28. No QR. "Read again" |
 | A check refuses | The online Send words for that check (destination, tag required, reserve, spendable, trust line, frozen line, fee cap). No QR |
 | Key change | Key state plate: Regular Key, Master key (On / Off / P-29), Signer list. W5 if a Regular Key is set; W4 with "Test the Regular Key" if the request turns the master key off. Then the QR |
-| Answered | Check results as a list (each "passed" in words), then the Round guide at step 3 with P-69 (Offline), then the Data to Sign QR plate, Network row |
+| Answered | Check results as a list (each "passed" in words), then the progress page at step 3: "Show the data to sign" (filled) and P-69 (Offline); the Data to Sign QR plate (Network row) is its step page. After "Back to the steps": step 5 Now, "Scan the signed transaction" filled, "Show the data to sign" outline (§Round guide, "One current step") |
 | Wrong Network, or Synced to another address | P-55. No QR |
 
 ### Transmitter-builds round (OS-UJ-2), both devices
@@ -344,7 +344,7 @@ is accepted.
 | State | Synced Transmitter | Offline Wallet |
 |---|---|---|
 | Building | New transaction: the type, then its online form with live reads. Review key P-38 | Sign screen (P-3), scanner ready |
-| Unsigned shown | Round guide at step 2 with P-69 (Offline), Unsigned QR plate (P-33) and the signed-QR scanner below it | Scans. A wrong kind gets P-36 |
+| Unsigned shown | Progress page at step 2: "Show the unsigned transaction" (filled) and P-69 (Offline); the Unsigned QR plate (P-33) is its step page. After "Back to the steps": step 4 Now, "Scan the signed transaction" filled, "Show the unsigned transaction" outline | Scans. A wrong kind gets P-36 |
 | Refused on the offline side | Still waiting | P-16/P-17 under the scanner, nothing signed, scanner ready |
 | Signing review | Waiting | As the Offline-builds review, plus P-13 in ledgers, P-15 when longer than usual, P-53 under risky rows, W1/W3 where they apply |
 | Do not sign | Waiting; the user goes back on this device by hand | P-34, back to the Sign screen |

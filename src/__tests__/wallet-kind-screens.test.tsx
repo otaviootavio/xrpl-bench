@@ -104,7 +104,9 @@ async function openApp(kind: Kind, path = '/wallets/w1') {
   await waitFor(() => expect(screen.getAllByRole('tab').length).toBeGreaterThan(0))
 }
 
-const tabNames = () => screen.getAllByRole('tab').map((t) => t.textContent)
+// Scoped to the wallet's own function selector: a routed screen (Transmit, Sign) can carry its
+// own switch (the round scan plate, story 16), which is not this nav.
+const tabNames = () => within(screen.getByTestId('kind-nav')).getAllByRole('tab').map((t) => t.textContent)
 const plateTitles = () => [...document.querySelectorAll('[data-slot="config-plate"] > h2')].map((e) => e.textContent)
 
 async function openSettings() {

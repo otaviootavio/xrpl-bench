@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -94,9 +94,13 @@ function mount(w: TransmitterMeta = wallet) {
     </QueryClientProvider>,
   )
 }
+/** The Unsigned plate shown alongside the scanner carries its own "QR code"/"Text" switch
+ * (story 14), so the scanner's own is reached scoped to its `data-testid` (story 16). */
 function paste(text: string) {
-  fireEvent.change(screen.getByLabelText(/Or paste the text of a code/), { target: { value: text } })
-  fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' }))
+  const scanner = within(screen.getByTestId('qr-scanner'))
+  fireEvent.mouseDown(scanner.getByRole('tab', { name: 'Text' }), { button: 0 })
+  fireEvent.change(scanner.getByLabelText(/Paste the text of a code/), { target: { value: text } })
+  fireEvent.click(scanner.getByRole('button', { name: 'Use the pasted text' }))
 }
 const alertText = () => screen.getAllByRole('alert').map((a) => a.textContent).join(' ')
 function fillPayment() {
@@ -146,6 +150,8 @@ describe('Synced Transmitter: New transaction (OS-FR-17)', () => {
     expect(await screen.findByAltText('QR code: unsigned transaction for Testnet')).toBeTruthy()
     expect(screen.getByText(fill(W.CHECKED_ON, 'Testnet'))).toBeTruthy()
     expect(screen.getByText(W.SCAN_SIGNED_TITLE)).toBeTruthy()
+    // P-73 (story 16, CAP-22): the same "waiting for signed code" line as Transmit's own.
+    expect(screen.getByText(W.SCAN_LINE.waitingForSigned)).toBeTruthy()
     expect(screen.queryByText(/Scan \d of/)).toBeNull()
   })
 

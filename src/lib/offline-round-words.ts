@@ -132,6 +132,38 @@ export const COPIED_THE_TEXT = 'The app copied the text.'
 export const TEXT_VIEW_LINE =
   'This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet.'
 
+/**
+ * Story 16 (CAP-22, round-guide.md): the round scan plate's own line, where no
+ * single P-73 line serves every screen. Three of the round's four scanners get
+ * one of these; the offline Data-to-Sign scan keeps its own P-11
+ * (`SCAN_DATA_LINE`) untouched.
+ */
+export const SCAN_LINE = {
+  beforeScan: 'Scan a code from the offline wallet.',
+  waitingForSigned: 'Scan the signed transaction from the offline wallet.',
+  offlineSign: 'Scan the unsigned transaction from the Transmitter wallet.',
+} as const
+
+/**
+ * Story 16: every scanner-specific string in `QrScanner.tsx`, in one
+ * `fill()`-based home. `pasteTheTextOf` is P-91; the rest are shipped words
+ * relocated out of inline literals, not reworded.
+ */
+export const SCANNER = {
+  pasteTheTextOf: 'Paste the text of {payload}',
+  scanWithCamera: 'Scan {payload} with the camera',
+  stopTheCamera: 'Stop the camera',
+  usePastedText: 'Use the pasted text',
+  pasteFirst: 'Paste the text first.',
+  cannotScanFallback: 'This browser cannot scan a QR code, so paste the text of {payload} instead.',
+  cameraUnsupported: 'This browser cannot scan a QR code. Paste the text instead.',
+  cameraFailed: 'The camera could not be opened. Paste the text instead.',
+  /** Own invented a11y label, not an approved P-string: names this switch apart from a hand-off
+   * plate's own QR/Text switch (story 14) when both sit on one screen (a screen reader has no
+   * other way to tell them apart, neither carrying a label otherwise). */
+  switchLabel: 'Scan or paste {payload}',
+} as const
+
 /** P-28: the Transmitter answer screen, failed read, and its key. */
 export const ANSWER_READ_FAILED = 'The app cannot read the ledger. The app did not make data to sign.'
 export const READ_AGAIN = 'Read again'

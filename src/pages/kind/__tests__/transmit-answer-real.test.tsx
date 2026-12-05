@@ -55,7 +55,8 @@ describe('Transmit, real answerRequest, failed read (OS-FR-15, FR-59)', () => {
         </TooltipProvider>
       </QueryClientProvider>,
     )
-    fireEvent.change(screen.getByLabelText(/Or paste the text of a code/), { target: { value: REQUEST } })
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Text' }), { button: 0 })
+    fireEvent.change(screen.getByLabelText(/Paste the text of a code/), { target: { value: REQUEST } })
     fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' }))
     expect(await screen.findByText(R.ANSWER_READ_FAILED)).toBeTruthy()
     expect(screen.queryByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeNull()

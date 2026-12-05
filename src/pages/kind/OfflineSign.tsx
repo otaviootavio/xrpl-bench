@@ -95,6 +95,7 @@ export function OfflineSign({ wallet }: { wallet: KeyWalletMeta }) {
       <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
         {state.kind === 'scanning' && (
           <>
+            <p className="text-sm">{W.SCAN_LINE.offlineSign}</p>
             <div ref={scannerRef}>
               <QrScanner onPayload={(t) => void onPayload(t)} label="a code" />
             </div>

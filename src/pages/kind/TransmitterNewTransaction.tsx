@@ -144,6 +144,7 @@ export function TransmitterNewTransaction({ wallet, address }: { wallet: Transmi
               <h3 id="tx-scan-signed" className="panel-legend">
                 {W.SCAN_SIGNED_TITLE}
               </h3>
+              <p className="text-sm">{W.SCAN_LINE.waitingForSigned}</p>
               <div ref={scannerRef}>
                 <QrScanner onPayload={(t) => onSigned(phase.made, t)} label="a code" />
               </div>

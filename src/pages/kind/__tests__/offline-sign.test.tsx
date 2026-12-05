@@ -94,8 +94,10 @@ function mount(w: KeyWalletMeta = wallet) {
     </TooltipProvider>,
   )
 }
+/** Selects the scanner's Text view (round-guide.md "Scan plate", story 16), then pastes. */
 function paste(text: string) {
-  fireEvent.change(screen.getByLabelText(/Or paste the text of a code/), { target: { value: text } })
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Text' }), { button: 0 })
+  fireEvent.change(screen.getByLabelText(/Paste the text of a code/), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' }))
 }
 const alertText = () => screen.getAllByRole('alert').map((a) => a.textContent).join(' ')
@@ -131,7 +133,9 @@ describe('Offline Sign screen: the signing review (OS-FR-18)', () => {
   it('has P-3 as its title and a scanner; reads nothing from the ledger', () => {
     mount()
     expect(screen.getByRole('heading', { name: 'Sign a transaction from your Transmitter wallet' })).toBeTruthy()
-    expect(screen.getByLabelText(/Or paste the text of a code/)).toBeTruthy()
+    // P-73 (story 16, CAP-22): its own scan plate line, above the scanner, no collision with P-3.
+    expect(screen.getByText(W.SCAN_LINE.offlineSign)).toBeTruthy()
+    expect(screen.getByLabelText(/Paste the text of a code/)).toBeTruthy()
     expect(h.getXrplClient).not.toHaveBeenCalled()
     expect(h.holdXrplClient).not.toHaveBeenCalled()
   })
@@ -271,7 +275,7 @@ describe('Offline Sign screen: refusals (OS-FR-18)', () => {
     await waitFor(() => expect(alertText()).toContain(reason))
     expect(alertText()).toContain(W.NOT_SIGNED)
     expect(screen.queryByRole('button', { name: 'Sign' })).toBeNull()
-    expect(screen.getByLabelText(/Or paste the text of a code/)).toBeTruthy()
+    expect(screen.getByLabelText(/Paste the text of a code/)).toBeTruthy()
     expect(h.sign).not.toHaveBeenCalled()
   })
 })
@@ -322,7 +326,7 @@ describe('Offline Sign screen: sign, decline, lock (OS-FR-18, OS-FR-16)', () => 
     paste(unsigned(payment))
     fireEvent.click(await screen.findByRole('button', { name: W.DO_NOT_SIGN }))
     expect(screen.getAllByRole('status').some((s) => s.textContent === W.NOT_SIGNED)).toBe(true)
-    expect(screen.getByLabelText(/Or paste the text of a code/)).toBeTruthy()
+    expect(screen.getByLabelText(/Paste the text of a code/)).toBeTruthy()
     expect(h.sign).not.toHaveBeenCalled()
   })
 

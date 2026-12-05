@@ -17,7 +17,7 @@ import { WRAPPING_KEYS } from '@/components/wallet/wrapping-keys'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import * as R from '@/lib/offline-round-words'
 import { fill } from '@/lib/transmit-words'
-import { TRANSMIT_SCANNER_LINE, UNSIGNED_ON_TRANSMIT } from '@/lib/transmitter-words'
+import { UNSIGNED_ON_TRANSMIT } from '@/lib/transmitter-words'
 import { TRANSMITTER_SCREENS } from '@/lib/wallet-kind-words'
 import { NETWORKS, type NetworkId } from '@/lib/xrpl/networks'
 import { forgetSyncedAddress } from '@/lib/teardown'
@@ -123,7 +123,7 @@ export function TransmitScreen({ wallet }: { wallet: TransmitterMeta }) {
   const ready = state.kind === 'ready' || state.kind === 'sending' ? state.ready : null
   return (
     <KindScreenPlate title={TRANSMITTER_SCREENS.transmit.title}>
-      <p className="text-sm">{TRANSMIT_SCANNER_LINE}</p>
+      <p className="text-sm">{answered.size > 0 ? R.SCAN_LINE.waitingForSigned : R.SCAN_LINE.beforeScan}</p>
       <div ref={scannerRef}>
         <QrScanner onPayload={onPayload} label="a code" />
       </div>

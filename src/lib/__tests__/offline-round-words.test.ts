@@ -13,7 +13,6 @@ const FIXED = readFileSync('_bmad-output/specs/spec-offline-signing/consequence-
 const SEND_TAB = readFileSync('src/pages/tabs/SendTab.tsx', 'utf8')
 const FUNDS = readFileSync('src/lib/xrpl/funds-check.ts', 'utf8')
 const TRUST_TAB = readFileSync('src/pages/tabs/TrustLinesTab.tsx', 'utf8').replace(/\s+/g, ' ')
-const QR_SCANNER = readFileSync('src/components/wallet/QrScanner.tsx', 'utf8')
 const CREATE_FLOW = readFileSync('src/components/wallet/CreateWalletFlow.tsx', 'utf8')
 
 function row(id: string): string {
@@ -190,7 +189,9 @@ describe('Offline-builds round words (OS-FR-11, OS-FR-13 to OS-FR-16)', () => {
     expect(K.masterKeyOff).toBe('Master key off')
     expect(K.offPhrase).toBe('turn off')
     expect(K.offPhraseLabel).toBe(`Type “${K.offPhrase}” to confirm`)
-    expect(QR_SCANNER).toContain(`'${K.cameraFailed}'`)
+    // Story 16 moved QrScanner's own copy of this line into `SCANNER.cameraFailed`
+    // (same words, relocated, not reworded): both constants hold the one literal.
+    expect(W.SCANNER.cameraFailed).toBe(K.cameraFailed)
     expect(CREATE_FLOW).toContain(`title: '${K.review}'`)
   })
 
@@ -261,6 +262,28 @@ describe('Offline-builds round words (OS-FR-11, OS-FR-13 to OS-FR-16)', () => {
     expect(rowFixed('P-71')).toContain(quoted(W.COPY_THE_TEXT))
     expect(rowFixed('P-71')).toContain(quoted(W.COPIED_THE_TEXT))
     expect(rowFixed('P-72')).toContain(quoted(W.TEXT_VIEW_LINE))
+  })
+
+  // Story 16 (CAP-22): the round scan plate's own line (where none was approved) and the Text view's paste-field label.
+  it('story 16: P-73\'s three lines and P-91 hold the approved words, from consequence-texts.md', () => {
+    expect(rowFixed('P-73')).toContain(quoted(W.SCAN_LINE.beforeScan))
+    expect(rowFixed('P-73')).toContain(quoted(W.SCAN_LINE.waitingForSigned))
+    expect(rowFixed('P-73')).toContain(quoted(W.SCAN_LINE.offlineSign))
+    expect(rowFixed('P-91')).toContain(quoted(W.SCANNER.pasteTheTextOf))
+  })
+
+  it('story 16: every other SCANNER word is pinned as written', () => {
+    // P-57 (EXPERIENCE.md): "today's scanner words", reused verbatim, just relocated
+    // out of QrScanner.tsx's own inline literals into this one fill()-based home.
+    expect(row('P-57')).toContain(quoted(W.SCANNER.scanWithCamera))
+    expect(row('P-57')).toContain(quoted(W.SCANNER.stopTheCamera))
+    // No source file for the rest (shipped before any P-number existed, or this
+    // story's own invented a11y label): pinned as the literals they are.
+    expect(W.SCANNER.usePastedText).toBe('Use the pasted text')
+    expect(W.SCANNER.pasteFirst).toBe('Paste the text first.')
+    expect(W.SCANNER.cannotScanFallback).toBe('This browser cannot scan a QR code, so paste the text of {payload} instead.')
+    expect(W.SCANNER.cameraUnsupported).toBe('This browser cannot scan a QR code. Paste the text instead.')
+    expect(W.SCANNER.switchLabel).toBe('Scan or paste {payload}')
   })
 
   it('story 15 (CAP-21): the offline P-74 form is shown above the field list when a pasted Unsigned Transaction names no Network', () => {

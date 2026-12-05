@@ -52,7 +52,9 @@ function KindShell({
   const value = tab === SETTINGS.value || panels.some((p) => p.value === tab) ? tab : first
   return (
     <Tabs value={value} onValueChange={setTab}>
-      <TabsList count={count}>
+      {/* `data-testid`: a routed screen (Transmit, Sign) can carry its own switch (the round
+          scan plate, story 16), so a test distinguishes the wallet's own function selector. */}
+      <TabsList count={count} data-testid="kind-nav">
         {panels.map((p) => (
           <TabsTrigger key={p.value} value={p.value}>
             {p.label}

@@ -58,9 +58,13 @@ function mount(wallet: TransmitterMeta = unsynced, client: QueryClient = new Que
     </QueryClientProvider>,
   )
 }
+/** The Data to Sign plate shown alongside the scanner carries its own "QR code"/"Text" switch
+ * (story 14), so the scanner's own is reached scoped to its `data-testid` (story 16). */
 function paste(text: string) {
-  fireEvent.change(screen.getByLabelText(/Or paste the text of a code/), { target: { value: text } })
-  fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' }))
+  const scanner = within(screen.getByTestId('qr-scanner'))
+  fireEvent.mouseDown(scanner.getByRole('tab', { name: 'Text' }), { button: 0 })
+  fireEvent.change(scanner.getByLabelText(/Paste the text of a code/), { target: { value: text } })
+  fireEvent.click(scanner.getByRole('button', { name: 'Use the pasted text' }))
 }
 
 beforeEach(() => {
@@ -73,9 +77,13 @@ describe('Transmit answers a Data-to-Sign Request (OS-FR-15)', () => {
   it('shows what was checked on its Network, then the Data to Sign QR, its heading focused', async () => {
     h.answer.mockResolvedValue(answered())
     mount()
+    expect(screen.getByText(R.SCAN_LINE.beforeScan)).toBeTruthy()
     paste(REQUEST)
     const heading = await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })
     await waitFor(() => expect(document.activeElement).toBe(heading))
+    // P-73 (story 16, CAP-22): the scanner's own line switches once a request was answered.
+    expect(screen.getByText(R.SCAN_LINE.waitingForSigned)).toBeTruthy()
+    expect(screen.queryByText(R.SCAN_LINE.beforeScan)).toBeNull()
     expect(screen.getByText('Checked on Testnet')).toBeTruthy()
     for (const v of [R.CHECK_RESULT.found, R.CHECK_RESULT.sufficient, R.CHECK_RESULT.underFeeLimit]) expect(screen.getByText(v)).toBeTruthy()
     expect(screen.queryByText(R.CHECK_RESULT.supplied)).toBeNull()
@@ -102,7 +110,8 @@ describe('Transmit answers a Data-to-Sign Request (OS-FR-15)', () => {
     mount()
     paste(REQUEST)
     await waitFor(() => expect(screen.getAllByRole('status').some((s) => s.textContent === `Checking ${master} on Testnet`)).toBe(true))
-    expect(document.activeElement).toBe(screen.getByLabelText(/Or paste the text of a code/))
+    // The switch reset to "QR code" on the hand-off, so that tab is the scanner's first control (story 16).
+    expect(document.activeElement).toBe(within(screen.getByTestId('qr-scanner')).getByRole('tab', { name: 'QR code' }))
     finish(answered())
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.getAllByRole('status').some((s) => s.textContent?.startsWith('Checking'))).toBe(false)
@@ -114,8 +123,8 @@ describe('Transmit answers a Data-to-Sign Request (OS-FR-15)', () => {
     paste(REQUEST)
     await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent === R.SHIPPED.tagRequired)).toBe(true))
     expect(screen.queryByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeNull()
-    // Focus is on the scanner, which stays ready.
-    expect(document.activeElement).toBe(screen.getByLabelText(/Or paste the text of a code/))
+    // Focus is on the scanner, which stays ready; the switch reset to "QR code" (story 16).
+    expect(document.activeElement).toBe(within(screen.getByTestId('qr-scanner')).getByRole('tab', { name: 'QR code' }))
   })
 
   it('a failed read: P-28 and no QR; "Read again" asks again', async () => {

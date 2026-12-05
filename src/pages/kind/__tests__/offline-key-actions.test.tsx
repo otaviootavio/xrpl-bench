@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -81,9 +81,13 @@ function mount(w: KeyWalletMeta = wallet) {
     </TooltipProvider>,
   )
 }
+/** The request/signed plate shown alongside the scanner carries its own "QR code"/"Text" switch
+ * (story 14), so the scanner's own is reached scoped to its `data-testid` (story 16). */
 function paste(text: string) {
-  fireEvent.change(screen.getByLabelText(/Or paste the text of a code/), { target: { value: text } })
-  fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' }))
+  const scanner = within(screen.getByTestId('qr-scanner'))
+  fireEvent.mouseDown(scanner.getByRole('tab', { name: 'Text' }), { button: 0 })
+  fireEvent.change(scanner.getByLabelText(/Paste the text of a code/), { target: { value: text } })
+  fireEvent.click(scanner.getByRole('button', { name: 'Use the pasted text' }))
 }
 function keptRequest() {
   const r = roundOf(wallet.id)!

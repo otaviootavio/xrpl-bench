@@ -27,7 +27,6 @@ describe('Transmitter words (OS-FR-3, OS-FR-4, OS-FR-9, OS-FR-22)', () => {
     ['P-8', W.SAME_ADDRESS_OFFLINE_HERE],
     ['P-8', W.SAME_ADDRESS_TRANSMITTER_HERE],
     ['P-48', W.NO_KEY],
-    ['P-42', W.TRANSMIT_SCANNER_LINE],
     ['P-25', W.CHECK_LIST.signature],
     ['P-25', W.CHECK_LIST.account],
     ['P-25', W.CHECK_LIST.network],

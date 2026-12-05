@@ -66,7 +66,8 @@ function OnlineWallet() {
   if (isTaskRoute(route)) return <WalletScreens route={route} />
   return (
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList>
+      {/* `data-testid`: see `KindWallets.tsx`'s `KindShell`, which carries the same one for the same reason. */}
+      <TabsList data-testid="kind-nav">
         {PANELS.map((p) => (
           <TabsTrigger key={p.value} value={p.value}>
             {p.label}

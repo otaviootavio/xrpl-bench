@@ -31,10 +31,6 @@ export const SAME_ADDRESS_TRANSMITTER_HERE =
 /** P-48, first line: the Transmitter's This wallet plate. */
 export const NO_KEY = 'This wallet has no key. It cannot sign.'
 
-/** P-42: the Transmit scanner line. */
-export const TRANSMIT_SCANNER_LINE =
-  'Scan a code from your offline wallet. The code can be a request for data to sign or a signed transaction.'
-
 /** P-25: the Transmit step check list. */
 export const CHECK_LIST = {
   signature: 'Signature: correct',

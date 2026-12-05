@@ -20,7 +20,8 @@ import { TransmitScreen } from '../TransmitScreen'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { encodeSigned, encodeUnsigned } from '@/lib/qr-codec'
 import type { TransmitterMeta } from '@/lib/crypto/keystore'
-import { CONFIRM_ACCOUNT, TRANSMIT_SCANNER_LINE, UNSIGNED_ON_TRANSMIT } from '@/lib/transmitter-words'
+import { SCAN_LINE } from '@/lib/offline-round-words'
+import { CONFIRM_ACCOUNT, UNSIGNED_ON_TRANSMIT } from '@/lib/transmitter-words'
 import { TransmitDeclinedError, TransmitRefusedError } from '@/lib/xrpl/writes'
 
 /**
@@ -69,7 +70,8 @@ function mount(wallet: TransmitterMeta) {
 
 /** Pastes a code into the scanner's text field, as a camera read would hand it up. */
 function paste(text: string) {
-  fireEvent.change(screen.getByLabelText(/Or paste the text of a code/), { target: { value: text } })
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Text' }), { button: 0 })
+  fireEvent.change(screen.getByLabelText(/Paste the text of a code/), { target: { value: text } })
   fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' }))
 }
 
@@ -80,9 +82,9 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('Transmit on a Synced Transmitter (OS-FR-9)', () => {
-  it('shows P-42, then P-25 and the fields of a good signed code, and sends nothing until Send', async () => {
+  it('shows P-73 before a scan, then P-25 and the fields of a good signed code, and sends nothing until Send', async () => {
     mount(transmitter())
-    expect(screen.getByText(TRANSMIT_SCANNER_LINE)).toBeTruthy()
+    expect(screen.getByText(SCAN_LINE.beforeScan)).toBeTruthy()
     const signed = GOOD
     paste(code(signed.tx_blob))
     expect(await screen.findByText('Signature: correct')).toBeTruthy()

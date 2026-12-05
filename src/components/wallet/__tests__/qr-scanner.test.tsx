@@ -3,11 +3,31 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 import { QrScanner } from '../QrScanner'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { SCANNER, VIEW_SWITCH } from '@/lib/offline-round-words'
+import { fill } from '@/lib/transmit-words'
 import { decodeSigned, encodeSigned } from '@/lib/qr-codec'
 import { planQr, type QrPlan } from '@/lib/qr-frames'
 import { encodeMinimal } from '@/lib/ur/bytewords'
 import { FountainEncoder, encodePartCbor } from '@/lib/ur/fountain'
 import { decodeSinglePart } from '@/lib/ur/ur'
+
+/** The text label of the Text view's paste field, for this test's `label="the code"`. */
+const PASTE_LABEL = fill(SCANNER.pasteTheTextOf, 'the code')
+
+/** Radix Tabs selects a trigger on pointer-down (`HandoffPlate`'s own test drives it this way), not on `click`. */
+function selectView(name: string) {
+  fireEvent.mouseDown(screen.getByRole('tab', { name }), { button: 0 })
+}
+
+/** The camera key's idle state is a `Tooltip` (App.tsx's own `TooltipProvider`, stood in here). */
+function renderScanner(props: { onPayload: (text: string) => void; label: string }) {
+  return render(
+    <TooltipProvider>
+      <QrScanner {...props} />
+    </TooltipProvider>,
+  )
+}
 
 /**
  * Review finding (stories 9–11): the camera branch of the scanner never ran in
@@ -52,7 +72,7 @@ describe('QrScanner camera path', () => {
   it('hands up a code with the xrplbench: prefix once, and stops the camera', async () => {
     cam.frames = [['xrplbench:u1:payload']]
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
+    renderScanner({ onPayload, label: 'the code' })
     await startScan()
     await waitFor(() => expect(onPayload).toHaveBeenCalledWith('xrplbench:u1:payload'))
     expect(onPayload).toHaveBeenCalledTimes(1)
@@ -63,7 +83,7 @@ describe('QrScanner camera path', () => {
   it('ignores a code without the prefix and keeps scanning', async () => {
     cam.frames = [['https://example.com'], ['xrplbench:u1:later']]
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
+    renderScanner({ onPayload, label: 'the code' })
     await startScan()
     await waitFor(() => expect(onPayload).toHaveBeenCalledWith('xrplbench:u1:later'), { timeout: 2000 })
     expect(onPayload).toHaveBeenCalledTimes(1)
@@ -71,7 +91,7 @@ describe('QrScanner camera path', () => {
 
   it('stops the camera when the screen unmounts mid-scan, handing up nothing', async () => {
     const onPayload = vi.fn()
-    const view = render(<QrScanner onPayload={onPayload} label="the code" />)
+    const view = renderScanner({ onPayload, label: 'the code' })
     await startScan()
     await waitFor(() => expect(cam.getUserMedia).toHaveBeenCalled())
     view.unmount()
@@ -81,17 +101,17 @@ describe('QrScanner camera path', () => {
 
   it('says to paste instead when the camera cannot be opened', async () => {
     cam.getUserMedia.mockRejectedValue(new Error('denied'))
-    render(<QrScanner onPayload={vi.fn()} label="the code" />)
+    renderScanner({ onPayload: vi.fn(), label: 'the code' })
     await startScan()
-    expect(await screen.findByText('The camera could not be opened. Paste the text instead.')).toBeTruthy()
+    expect(await screen.findByText(SCANNER.cameraFailed)).toBeTruthy()
   })
 
   it('a camera that opens after the scan was stopped is released at once', async () => {
     let open: (s: unknown) => void = () => {}
     cam.getUserMedia.mockImplementation(() => new Promise((resolve) => (open = resolve)))
-    render(<QrScanner onPayload={vi.fn()} label="the code" />)
+    renderScanner({ onPayload: vi.fn(), label: 'the code' })
     await startScan()
-    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Stop the camera' })))
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: SCANNER.stopTheCamera })))
     await act(async () => open({ getTracks: () => [track()] }))
     expect(cam.stopped).toBe(1)
   })
@@ -114,7 +134,7 @@ describe('QrScanner animated code', () => {
     for (let i = 5; frames.length < 200; i++) if (i % 3 !== 0) frames.push([plan.frameAt(i)])
     cam.frames = frames
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
+    renderScanner({ onPayload, label: 'the code' })
     await startScan()
     const heard = new Set<string>()
     await waitFor(
@@ -136,8 +156,8 @@ describe('QrScanner animated code', () => {
   it('pasted frames add up across pastes; the status changes at quarters, the line at each frame', async () => {
     delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
-    const box = screen.getByLabelText('Or paste the text of the code') as HTMLTextAreaElement
+    renderScanner({ onPayload, label: 'the code' })
+    const box = screen.getByLabelText(PASTE_LABEL) as HTMLTextAreaElement
     const lines: string[] = []
     const heard: string[] = []
     for (let i = 0; i < plan.seqLen && onPayload.mock.calls.length === 0; i++) {
@@ -162,9 +182,9 @@ describe('QrScanner animated code', () => {
   it('several frames pasted at once, out of order, complete in one paste', async () => {
     delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
+    renderScanner({ onPayload, label: 'the code' })
     const all = Array.from({ length: plan.seqLen + 4 }, (_, i) => plan.frameAt(i)).reverse().join('\n')
-    fireEvent.change(screen.getByLabelText('Or paste the text of the code'), { target: { value: all } })
+    fireEvent.change(screen.getByLabelText(PASTE_LABEL), { target: { value: all } })
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' })))
     expect(onPayload).toHaveBeenCalledTimes(1)
     expect(onPayload.mock.calls[0][0]).toBe(whole)
@@ -179,8 +199,8 @@ describe('QrScanner animated code', () => {
       return `ur:xrplbench-signed/${p.seqNum}-${p.seqLen}/${encodeMinimal(encodePartCbor(p))}`
     })
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
-    fireEvent.change(screen.getByLabelText('Or paste the text of the code'), { target: { value: frames.join(' ') } })
+    renderScanner({ onPayload, label: 'the code' })
+    fireEvent.change(screen.getByLabelText(PASTE_LABEL), { target: { value: frames.join(' ') } })
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' })))
     expect(onPayload).not.toHaveBeenCalled()
     expect(screen.getByRole('alert').textContent).toBe('That code could not be read.')
@@ -189,8 +209,8 @@ describe('QrScanner animated code', () => {
   it('any other pasted text is still handed up whole for the screen to judge', async () => {
     delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
-    fireEvent.change(screen.getByLabelText('Or paste the text of the code'), { target: { value: 'hello there' } })
+    renderScanner({ onPayload, label: 'the code' })
+    fireEvent.change(screen.getByLabelText(PASTE_LABEL), { target: { value: 'hello there' } })
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' })))
     expect(onPayload).toHaveBeenCalledWith('hello there')
     expect(screen.queryByTestId('scan-progress')).toBeNull()
@@ -198,17 +218,19 @@ describe('QrScanner animated code', () => {
 
   it('the status region is mounted, empty, before any frame, so its first text is announced', () => {
     delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector
-    render(<QrScanner onPayload={vi.fn()} label="the code" />)
+    renderScanner({ onPayload: vi.fn(), label: 'the code' })
     expect(screen.getByTestId('scan-status').getAttribute('role')).toBe('status')
     expect(screen.getByTestId('scan-status').textContent).toBe('')
   })
 
   it('camera on, a paste completes the payload: one hand-up, the camera stops', async () => {
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
+    renderScanner({ onPayload, label: 'the code' })
     await startScan()
     await waitFor(() => expect(cam.getUserMedia).toHaveBeenCalled())
-    fireEvent.change(screen.getByLabelText('Or paste the text of the code'), { target: { value: whole } })
+    // Switching to Text stops the camera (the camera is never left running behind a view not shown).
+    selectView(VIEW_SWITCH.text)
+    fireEvent.change(screen.getByLabelText(PASTE_LABEL), { target: { value: whole } })
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' })))
     // The same payload now in front of the camera must not be handed up again.
     cam.frames = [[whole], [whole], [whole]]
@@ -219,11 +241,12 @@ describe('QrScanner animated code', () => {
 
   it('camera on, pasted frames complete the payload: one hand-up, the camera stops', async () => {
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
+    renderScanner({ onPayload, label: 'the code' })
     await startScan()
     await waitFor(() => expect(cam.getUserMedia).toHaveBeenCalled())
+    selectView(VIEW_SWITCH.text)
     const all = Array.from({ length: plan.seqLen }, (_, i) => plan.frameAt(i)).join(' ')
-    fireEvent.change(screen.getByLabelText('Or paste the text of the code'), { target: { value: all } })
+    fireEvent.change(screen.getByLabelText(PASTE_LABEL), { target: { value: all } })
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' })))
     cam.frames = Array.from({ length: plan.seqLen }, (_, i) => [plan.frameAt(i)])
     await act(async () => void (await new Promise((r) => setTimeout(r, 900))))
@@ -234,11 +257,64 @@ describe('QrScanner animated code', () => {
   it('a paste of more frames than the cap is not read, and says the code could not be read', async () => {
     delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector
     const onPayload = vi.fn()
-    render(<QrScanner onPayload={onPayload} label="the code" />)
+    renderScanner({ onPayload, label: 'the code' })
     const many = Array.from({ length: 1025 }, (_, i) => plan.frameAt(i % plan.seqLen)).join(' ')
-    fireEvent.change(screen.getByLabelText('Or paste the text of the code'), { target: { value: many } })
+    fireEvent.change(screen.getByLabelText(PASTE_LABEL), { target: { value: many } })
     await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' })))
     expect(onPayload).not.toHaveBeenCalled()
     expect(screen.getByRole('alert').textContent).toBe('That code could not be read.')
+  })
+})
+
+/** Story 16 (CAP-22): the QR code / Text switch and the camera key's shape. */
+describe('QrScanner round scan plate (story 16)', () => {
+  it('"QR code" is selected, with a square icon-only camera key named by the full sentence', () => {
+    renderScanner({ onPayload: vi.fn(), label: 'the code' })
+    expect(screen.getByRole('tab', { name: VIEW_SWITCH.qrCode, selected: true })).toBeTruthy()
+    const camera = screen.getByRole('button', { name: 'Scan the code with the camera' })
+    expect(camera.textContent).toBe('') // no visible words, only the drawn icon
+  })
+
+  it('a browser with no camera support opens on "Text", not "QR code"; "QR code" still shows the fallback paragraph, not a dead key', () => {
+    delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector
+    renderScanner({ onPayload: vi.fn(), label: 'the code' })
+    expect(screen.getByRole('tab', { name: VIEW_SWITCH.text, selected: true })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: VIEW_SWITCH.qrCode })).toBeTruthy()
+    selectView(VIEW_SWITCH.qrCode)
+    expect(screen.getByText(fill(SCANNER.cannotScanFallback, 'the code'))).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /with the camera$/ })).toBeNull()
+  })
+
+  it('"Use the pasted text" is outline until text is pasted, then filled; the value survives a switch back to QR and back', () => {
+    delete (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector
+    renderScanner({ onPayload: vi.fn(), label: 'the code' })
+    const button = screen.getByRole('button', { name: 'Use the pasted text' })
+    expect(button.className).toContain('bg-card')
+    expect(button.className).not.toContain('bg-primary')
+    const box = screen.getByLabelText(PASTE_LABEL) as HTMLTextAreaElement
+    fireEvent.change(box, { target: { value: 'hello there' } })
+    expect(button.className).toContain('bg-primary')
+    expect(button.className).not.toContain('bg-card')
+    expect(box.value).toBe('hello there')
+  })
+
+  it('switching to Text while the camera is running stops it, with no paste needed', async () => {
+    renderScanner({ onPayload: vi.fn(), label: 'the code' })
+    await startScan()
+    await waitFor(() => expect(cam.getUserMedia).toHaveBeenCalled())
+    expect(cam.stopped).toBe(0)
+    selectView(VIEW_SWITCH.text)
+    await waitFor(() => expect(cam.stopped).toBeGreaterThanOrEqual(2)) // both tracks released
+  })
+
+  it('the view resets to "QR code" after a hand-off, unconditional on what the parent screen judges it to be', async () => {
+    const onPayload = vi.fn()
+    renderScanner({ onPayload, label: 'the code' })
+    selectView(VIEW_SWITCH.text)
+    fireEvent.change(screen.getByLabelText(PASTE_LABEL), { target: { value: 'hello there' } })
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' })))
+    expect(onPayload).toHaveBeenCalledWith('hello there')
+    expect(screen.getByRole('tab', { name: VIEW_SWITCH.qrCode, selected: true })).toBeTruthy()
+    expect(screen.getByRole('button', { name: /^Scan .* with the camera$/ })).toBeTruthy()
   })
 })

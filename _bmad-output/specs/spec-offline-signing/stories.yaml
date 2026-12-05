@@ -101,3 +101,51 @@
   spec_checkpoint: true
   invoke_dev_with: >-
     Fetch dev first. Pick and audit a JavaScript UR (BCR-2020-005) library with architecture before adding it. Test with the largest transactions the app makes. Finish with a real-browser pass using two browser contexts.
+- id: "14"
+  title: "Hand-off plates: QR code / Text switch, raw text and Copy"
+  description: >-
+    Give the request, Data to Sign, Unsigned and Signed plates a "QR code" / "Text" switch whose Text is the raw JSON with the xrplBench field, Copy in the Text view (P-24 on Signed), and make every paste field accept that text (CAP-20).
+    Screens, strings P-70 to P-72 and the browser check: round-guide.md "Story 14".
+  invoke_dev_with: >-
+    P-66 to P-91 are approved (consequence-texts.md, 2026-11-16); the "drafts, NOT approved" marks in EXPERIENCE.md are stale. Words tests find P-66 to P-88 as rows in EXPERIENCE.md and P-89 to P-91 in consequence-texts.md.
+    Fetch dev first. Words only from consequence-texts.md. The QR keeps UR fountain codes; only the text form changes. Finish with the browser check in round-guide.md "Story 14" (normal and private window, Copy and paste).
+- id: "15"
+  title: Pasted transaction with no network named
+  description: >-
+    Accept a hex tx_blob and JSON without xrplBench on Transmit, and Unsigned JSON without it on offline Sign, taking the Wallet's Network and saying so with P-74 and P-82 before Sign or Send (CAP-21).
+    Screens, strings and the browser check: round-guide.md "Story 15".
+  invoke_dev_with: >-
+    P-66 to P-91 are approved (consequence-texts.md, 2026-11-16); the "drafts, NOT approved" marks in EXPERIENCE.md are stale. Words tests find P-66 to P-88 as rows in EXPERIENCE.md and P-89 to P-91 in consequence-texts.md.
+    Fetch dev first. This changes what Transmit accepts: keep every Transmit check (signature, Account, window, partial payment, never resubmit) and prove it with the existing write tests. Finish with the browser check in round-guide.md "Story 15".
+- id: "16"
+  title: "Round scan plate: QR code / Text switch and the square camera key"
+  description: >-
+    Give the four round scanners the same switch: the QR code view holds a 4rem square camera key and the viewfinder, the Text view the paste field labelled P-91, with the P-73 lines (CAP-22).
+    Screens, strings and the browser check: round-guide.md "Story 16".
+  invoke_dev_with: >-
+    P-66 to P-91 are approved (consequence-texts.md, 2026-11-16); the "drafts, NOT approved" marks in EXPERIENCE.md are stale. Words tests find P-66 to P-88 as rows in EXPERIENCE.md and P-89 to P-91 in consequence-texts.md.
+    Fetch dev first. The camera key's accessible name and tooltip stay "Scan {payload} with the camera". Finish with the browser check in round-guide.md "Story 16", including a real camera read on localhost.
+- id: "17"
+  title: Round guide when the offline wallet starts
+  description: >-
+    Build the progress page step table with pressable rows, the step pages, the waiting-step question pages, focus mode and the offline last step "Record the result." for the Offline-builds route, on both phones; remove "Scan n of 3" and P-18's two keys (CAP-18, CAP-19).
+    Screens, strings and the browser check: round-guide.md "Story 17".
+  invoke_dev_with: >-
+    P-66 to P-91 are approved (consequence-texts.md, 2026-11-16); the "drafts, NOT approved" marks in EXPERIENCE.md are stale. Words tests find P-66 to P-88 as rows in EXPERIENCE.md and P-89 to P-91 in consequence-texts.md.
+    Fetch dev first. round-guide.md "Rules" is the current contract; where EXPERIENCE.md disagrees, the latest dated owner change wins. Mocks: key-round-offline-starts.html. Finish with the browser check in round-guide.md "Story 17".
+- id: "18"
+  title: Round guide when the Transmitter starts
+  description: >-
+    Apply story 17's round guide to the Transmitter-builds route (5 steps on each phone), with the offline last step without a retry key; remove "Scan n of 2" (CAP-18, CAP-19).
+    Screens, strings and the browser check: round-guide.md "Story 18".
+  invoke_dev_with: >-
+    P-66 to P-91 are approved (consequence-texts.md, 2026-11-16); the "drafts, NOT approved" marks in EXPERIENCE.md are stale. Words tests find P-66 to P-88 as rows in EXPERIENCE.md and P-89 to P-91 in consequence-texts.md.
+    Fetch dev first. Reuse story 17's components; no new pattern. Mocks: key-round-transmitter-starts.html. Finish with the browser check in round-guide.md "Story 18".
+- id: "19"
+  title: Validity window on the Transmitter
+  description: >-
+    Show P-51, a bar, the lamp with P-81 and P-80 on the Transmitter's progress and Transmit pages once it knows the LastLedgerSequence, dropping the count on a failed or stale read (CAP-23).
+    Screens, strings and the browser check: round-guide.md "Story 19".
+  invoke_dev_with: >-
+    P-66 to P-91 are approved (consequence-texts.md, 2026-11-16); the "drafts, NOT approved" marks in EXPERIENCE.md are stale. Words tests find P-66 to P-88 as rows in EXPERIENCE.md and P-89 to P-91 in consequence-texts.md.
+    Fetch dev first. Ledgers left come from one function; the read goes through the key factory and a failed read is never shown as current. Finish with the browser check in round-guide.md "Story 19".

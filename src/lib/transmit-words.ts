@@ -22,6 +22,11 @@ export const REFUSAL = {
 /** Fixed string: the Transmit step outcome when the window has passed before sending. */
 export const EXPIRED_NOTHING_SENT = 'Expired. Nothing was sent.'
 
+/** P-74 (Transmitter form, story 15, CAP-21): shown above the P-25 check list when a pasted
+ * payload names no Network. P-82 (`transmitter-words.ts` `CHECK_LIST.networkNotChecked`)
+ * replaces the check list's own network line in the same case. */
+export const NETWORK_NOT_NAMED = 'This transaction does not name a network. The app sends it on {Network}.'
+
 /**
  * Approved by the owner on 2026-11-08 (story 2, round two), exactly as written.
  * They have no source file, so `transmit-words.test.ts` pins them as literals.

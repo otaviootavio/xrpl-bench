@@ -51,9 +51,17 @@ describe('qr-codec', () => {
     expect(decodeSigned(main.text)).toMatchObject({ ok: true, value: { network: 'mainnet', network_id: 0 } })
     // No network_id: an older version, said so.
     expect(decodeSigned(ur('s', { v: 1, tx_blob: 'AB' }))).toEqual({ ok: false, kind: 'unknown-version', reason: UNKNOWN_VERSION })
-    for (const id of [3, 1.5, '1', null, 1024]) {
+    for (const id of [3, 1.5, '1', 1024]) {
       expect(decodeSigned(ur('s', { v: 1, network_id: id, tx_blob: 'AB' }))).toMatchObject({ ok: false, kind: 'bad-network' })
     }
+  })
+
+  it('a `network_id` of `null` is "legitimately not named" (story 15, CAP-21), never an older build and never bad-network', () => {
+    expect(decodeSigned(ur('s', { v: 1, network_id: null, tx_blob: 'AB' }))).toEqual({ ok: true, value: { v: 1, network_id: null, network: null, tx_blob: 'AB' } })
+    expect(decodeUnsignedForSigning(ur('u', { v: 1, network_id: null, ledger_index: 1, tx }))).toEqual({
+      ok: true,
+      value: { v: 1, network_id: null, network: null, ledger_index: 1, tx },
+    })
   })
 
   it('carries non-ASCII text intact', () => {
@@ -89,7 +97,7 @@ describe('qr-codec', () => {
   })
 
   it('rejects a non-integer or unknown network_id', () => {
-    for (const id of [3, -1, 1.5, '1', null, 1024]) {
+    for (const id of [3, -1, 1.5, '1', 1024]) {
       expect(decodeUnsignedForSigning(ur('u', { v: 1, network_id: id, ledger_index: 1, tx }))).toMatchObject({ ok: false, kind: 'bad-network' })
     }
   })
@@ -304,8 +312,98 @@ describe('qr-codec: raw-JSON payloads (story 14)', () => {
     })
   })
 
-  it('a missing xrplBench on Unsigned or Signed raw text is not read (story 15 adds that), never inferred', () => {
-    expect(decodeUnsignedForSigning(JSON.stringify(tx))).toEqual({ ok: false, kind: 'malformed', reason: 'That is not an XRPL Bench signing code.' })
+  it('a missing xrplBench on Unsigned or Signed raw text is read as a bare transaction naming no Network (story 15, CAP-21)', () => {
+    expect(decodeUnsignedForSigning(JSON.stringify(tx))).toEqual({
+      ok: true,
+      value: { v: 1, network_id: null, network: null, ledger_index: null, tx },
+    })
+  })
+
+  it('a body matching no recognizable shape at all is still refused as malformed, never guessed as a bare tx (story 15)', () => {
+    // No `xrplBench`, no Request/Data-to-Sign shape, and missing `Account`: not a bare tx either.
+    const { Account: _unused, ...noAccount } = tx
+    expect(payloadKindOf(JSON.stringify(noAccount))).toBeNull()
+    expect(decodeUnsignedForSigning(JSON.stringify(noAccount))).toEqual({ ok: false, kind: 'malformed', reason: 'That is not an XRPL Bench signing code.' })
+  })
+
+  // Story 15 (CAP-21): the Transmit paste field accepts, in addition to today's forms, a bare
+  // hex `tx_blob` and a Signed JSON with no `xrplBench`; the offline Sign paste/scan field
+  // accepts a bare Unsigned JSON the same way. Neither names a Network: `network`/`network_id`
+  // decode as `null`, the explicit "not named" sentinel.
+  const w = Wallet.generate()
+  const bareSigned = w.sign({
+    TransactionType: 'Payment' as const,
+    Account: w.classicAddress,
+    Destination: w.classicAddress,
+    Amount: '1000000',
+    Fee: '12',
+    Sequence: 1,
+    LastLedgerSequence: 99999,
+  } as never)
+
+  it('a bare hex tx_blob pasted with no envelope decodes as Signed, naming no Network', () => {
+    expect(payloadKindOf(bareSigned.tx_blob)).toBe('s')
+    expect(decodeSigned(bareSigned.tx_blob)).toEqual({
+      ok: true,
+      value: { v: 1, network_id: null, network: null, tx_blob: bareSigned.tx_blob.toUpperCase() },
+    })
+  })
+
+  it('a deliberately lowercase pasted hex blob is normalized to uppercase, like every other Signed-decode path', () => {
+    const lower = bareSigned.tx_blob.toLowerCase()
+    expect(lower).not.toBe(bareSigned.tx_blob) // sanity: the fixture really does contain letters to case-flip
+    expect(decodeSigned(lower)).toMatchObject({ ok: true, value: { tx_blob: bareSigned.tx_blob.toUpperCase() } })
+  })
+
+  it('an xrplBench wrapper that IS present but carries a literal null for its own field is malformed, never read as "not named"', () => {
+    const signedRaw = JSON.parse(signedRawText({ network: 'testnet', txBlob: bareSigned.tx_blob }))
+    expect(decodeSigned(JSON.stringify({ ...signedRaw, xrplBench: { network: null } }))).toMatchObject({ ok: false, kind: 'malformed' })
+    const unsignedRaw = JSON.parse(unsignedRawText({ network: 'testnet', tx, ledgerIndex: 1000 }))
+    expect(decodeUnsignedForSigning(JSON.stringify({ ...unsignedRaw, xrplBench: { ...unsignedRaw.xrplBench, network: null } }))).toMatchObject({ ok: false, kind: 'malformed' })
+    expect(decodeUnsignedForSigning(JSON.stringify({ ...unsignedRaw, xrplBench: { ...unsignedRaw.xrplBench, ledgerIndex: null } }))).toMatchObject({ ok: false, kind: 'malformed' })
+  })
+
+  it('a hex blob pasted on the Unsigned (offline Sign) kind is wrong-kind, never read as if it were one', () => {
+    expect(decodeUnsignedForSigning(bareSigned.tx_blob)).toMatchObject({ ok: false, kind: 'wrong-kind' })
+  })
+
+  it('an odd-length or non-hex string is never recognized as a bare blob, and is refused as not a code', () => {
+    expect(payloadKindOf('AB')).toBe('s') // sanity: a short even-length hex string does resolve to 's'
+    expect(payloadKindOf('ABC')).toBeNull() // odd length: not hex-blob-recognized
+    expect(decodeSigned('ABC')).toMatchObject({ ok: false, kind: 'malformed' })
+    expect(decodeSigned('not hex at all!!')).toMatchObject({ ok: false, kind: 'malformed' })
+  })
+
+  it('today\'s Signed Text with the xrplBench key deleted decodes identically to the bare hex blob', () => {
+    const rawWithXrplBench = JSON.parse(signedRawText({ network: 'testnet', txBlob: bareSigned.tx_blob }))
+    const { xrplBench: _xb, ...bareBody } = rawWithXrplBench
+    const raw = JSON.stringify(bareBody)
+    expect(payloadKindOf(raw)).toBe('s')
+    expect(decodeSigned(raw)).toEqual(decodeSigned(bareSigned.tx_blob))
+  })
+
+  it('today\'s Unsigned Text with the xrplBench key deleted decodes as Unsigned, naming no Network and no ledger index', () => {
+    const rawWithXrplBench = JSON.parse(unsignedRawText({ network: 'testnet', tx, ledgerIndex: 1000 }))
+    const { xrplBench: _xb, ...bareBody } = rawWithXrplBench
+    const raw = JSON.stringify(bareBody)
+    expect(payloadKindOf(raw)).toBe('u')
+    expect(decodeUnsignedForSigning(raw)).toEqual({ ok: true, value: { v: 1, network_id: null, network: null, ledger_index: null, tx: bareBody } })
+  })
+
+  it('a bare Signed JSON is told apart from a bare Unsigned JSON by TxnSignature alone, screen-agnostically', () => {
+    const unsignedBare = { TransactionType: 'Payment', Account: 'rA', Destination: 'rB', Amount: '1000000' }
+    expect(payloadKindOf(JSON.stringify(unsignedBare))).toBe('u')
+    const signedBare = decode(bareSigned.tx_blob)
+    expect('TxnSignature' in signedBare).toBe(true)
+    expect(payloadKindOf(JSON.stringify(signedBare))).toBe('s')
+  })
+
+  it('a bare tx whose own shape cannot be re-encoded is malformed, not silently dropped', () => {
+    // TxnSignature present: rawKindOf resolves this to Signed, but the binary codec cannot
+    // encode a non-numeric Amount, so it is refused rather than silently passed through.
+    const notATx = { TransactionType: 'Payment', Account: 'rA', Destination: 'rB', Amount: 'not an amount', TxnSignature: 'AB' }
+    expect(payloadKindOf(JSON.stringify(notATx))).toBe('s')
+    expect(decodeSigned(JSON.stringify(notATx))).toMatchObject({ ok: false, kind: 'malformed' })
   })
 
   it('refuses the wrong kind of raw-JSON text, exactly as it would a wrong-kind UR', () => {

@@ -204,14 +204,23 @@ export interface FieldRow {
 
 export interface JudgedUnsigned {
   ok: true
+  /** The Network signed for: the payload's own when it names one, else this Wallet's own
+   * (story 15, CAP-21 — see `networkNamed`). */
   network: NetworkId
-  /** The envelope's validated ledger index: P-13's window and P-14's reference. */
-  ledgerIndex: number
+  /** Whether the payload named a Network at all (story 15): `false` when `network` above was
+   * taken from the Wallet rather than checked against the payload. Drives the offline P-74 alert. */
+  networkNamed: boolean
+  /** The envelope's validated ledger index: P-13's window and P-14's reference. `null`: the
+   * payload names none (story 15) — only the highest-seen comparison (P-14) and its "seen"
+   * write are skipped; the window guard (P-15) keeps running, bounded by this device's own estimate. */
+  ledgerIndex: number | null
   /** The transaction the rows show and `signJudged` signs: the codec's reading of the judged object. */
   tx: SubmittableTransaction
   rows: FieldRow[]
-  /** LastLedgerSequence less the envelope's index (P-13); above `USUAL_WINDOW` is P-15. */
-  window: number
+  /** LastLedgerSequence less the envelope's index (P-13); above `USUAL_WINDOW` is P-15.
+   * `undefined`: no index to subtract from (story 15) — the duration DISPLAY is dropped, never
+   * the P-15 guard, which `windowOf` keeps computing from this device's own estimate. */
+  window: number | undefined
   /** The Same Build hash of this transaction, matching the Offline-builds hash where the shapes agree. */
   buildHash: string
 }
@@ -231,8 +240,15 @@ export function judgeUnsigned(text: string, wallet: { network: NetworkId; addres
   if (kind !== null && kind !== 'u') return refuse(fill(WRONG_KIND, PAYLOAD_NAMES[kind], PAYLOAD_NAMES.u))
   const decoded = decodeUnsignedForSigning(text)
   if (!decoded.ok) return refuse(DATA_REFUSAL.malformed)
-  const { network, ledger_index: ledgerIndex, tx } = decoded.value
-  if (network !== wallet.network) return refuse(fill(DATA_REFUSAL.network, NETWORKS[network].label, NETWORKS[wallet.network].label))
+  const { network: namedNetwork, ledger_index: ledgerIndex, tx } = decoded.value
+  // No Network named at all (story 15, CAP-21): take the Wallet's own, and say so (P-74) —
+  // every other check below still runs unchanged. A Network that IS named but does not match
+  // is still refused exactly as today: "not named" and "named wrong" are never collapsed.
+  const networkNamed = namedNetwork !== null
+  if (networkNamed && namedNetwork !== wallet.network) {
+    return refuse(fill(DATA_REFUSAL.network, NETWORKS[namedNetwork].label, NETWORKS[wallet.network].label))
+  }
+  const network = networkNamed ? namedNetwork : wallet.network
   if ('SigningPubKey' in tx || 'TxnSignature' in tx || 'Signers' in tx) return refuse(SIGN_REFUSAL.presigned)
   if (!isAddress(tx.Account)) return refuse(DATA_REFUSAL.malformed)
   if (tx.Account !== wallet.address) return refuse(fill(DATA_REFUSAL.account, tx.Account, wallet.address))
@@ -265,7 +281,14 @@ export function judgeUnsigned(text: string, wallet: { network: NetworkId; addres
   if (!isUint32(tx.Sequence)) return refuse(DATA_REFUSAL.malformed)
   if (tx.TicketSequence !== undefined ? tx.Sequence !== 0 : tx.Sequence === 0) return refuse(DATA_REFUSAL.malformed)
   // The window: a LastLedgerSequence above the index the Transmitter built on, inside UInt32.
-  if (!isUint32(tx.LastLedgerSequence) || ledgerIndex > MAX_RECEIVED_LEDGER_INDEX || tx.LastLedgerSequence <= ledgerIndex) {
+  // No ledger index named (story 15): the bound against the envelope's own (tighter) index is
+  // skipped, since there is none to compare, but the guard is never fully dropped — a
+  // LastLedgerSequence that has already passed the Network's own floor is still malformed,
+  // never signable with zero warning.
+  if (!isUint32(tx.LastLedgerSequence)) return refuse(DATA_REFUSAL.malformed)
+  if (ledgerIndex !== null) {
+    if (ledgerIndex > MAX_RECEIVED_LEDGER_INDEX || tx.LastLedgerSequence <= ledgerIndex) return refuse(DATA_REFUSAL.malformed)
+  } else if (tx.LastLedgerSequence <= LEDGER_FLOORS[wallet.network].index) {
     return refuse(DATA_REFUSAL.malformed)
   }
 
@@ -291,10 +314,11 @@ export function judgeUnsigned(text: string, wallet: { network: NetworkId; addres
   return {
     ok: true,
     network,
+    networkNamed,
     ledgerIndex,
     tx: shown as unknown as SubmittableTransaction,
     rows,
-    window: (tx.LastLedgerSequence as number) - ledgerIndex,
+    window: ledgerIndex === null ? undefined : (tx.LastLedgerSequence as number) - ledgerIndex,
     buildHash: sameBuildHashOf(shown),
   }
 }
@@ -359,6 +383,10 @@ function sendMaxAbove(sendMax: unknown, amount: unknown): boolean {
  * estimate from a floor four days old was ~29,000 ledgers behind and showed P-15 and "1962
  * minutes" on a correct round. The upper bound never warns on a correct round; a shift the
  * Transmitter keeps inside P-14's allowance stays hidden (recorded in the story).
+ *
+ * `judged.ledgerIndex === null` (story 15, CAP-21): no envelope index to bound against either,
+ * so the upper bound alone stands in for it — the P-15 guard keeps running, never relaxed by
+ * the absent field, only now bounded solely by this device's own estimate.
  */
 export function windowOf(
   judged: Pick<JudgedUnsigned, 'tx' | 'ledgerIndex'>,
@@ -368,7 +396,8 @@ export function windowOf(
 ): { ledgers: number; longer: boolean } {
   const reference = seen ?? LEDGER_FLOORS[network]
   const upper = reference.index + Math.ceil(Math.max(0, now - reference.at) / 1000 / LEDGER_JUMP_SECONDS_PER_LEDGER) + LEDGER_JUMP_MARGIN
-  const ledgers = (judged.tx.LastLedgerSequence as number) - Math.min(upper, judged.ledgerIndex)
+  const bound = judged.ledgerIndex === null ? upper : Math.min(upper, judged.ledgerIndex)
+  const ledgers = (judged.tx.LastLedgerSequence as number) - bound
   return { ledgers, longer: ledgers > USUAL_WINDOW }
 }
 
@@ -466,14 +495,17 @@ export async function signJudged(
   }
 }
 
-/** The signed list's record of this signing (OS-FR-16): no blob, no key. */
+/** The signed list's record of this signing (OS-FR-16): no blob, no key. `judged.ledgerIndex ??
+ * 0` (story 15, CAP-21): `0` is this codebase's established "never a real ledger index"
+ * sentinel (`decodeUnsignedForSigning` already refuses a real `ledger_index` of `0`), reused
+ * here rather than widening `SignedRecord.ledgerIndex`'s stored type. */
 export function recordOfJudged(judged: JudgedUnsigned, signed: SignedUnsigned): SignedRecord {
   return {
     buildHash: judged.buildHash,
     sequence: signed.sequence,
     hash: signed.hash,
     lastLedgerSequence: signed.lastLedgerSequence,
-    ledgerIndex: judged.ledgerIndex,
+    ledgerIndex: judged.ledgerIndex ?? 0,
     signedAt: signed.signedAt,
     account: judged.tx.Account,
   }

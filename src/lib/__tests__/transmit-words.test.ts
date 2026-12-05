@@ -8,6 +8,7 @@ import {
   EXPIRED_NOTHING_SENT,
   fill,
   LEDGER_UNREAD,
+  NETWORK_NOT_NAMED,
   NOT_SENT,
   REFUSAL,
   SEND_IT_QUESTION,
@@ -52,6 +53,10 @@ describe('Transmit step words (OS-FR-9, OS-FR-10)', () => {
   it('the fixed strings are in the spec table', () => {
     expect(TEXTS).toContain(`| Transmitter, window passed | "${EXPIRED_NOTHING_SENT}" |`)
     expect(TEXTS).toContain(`| Show-before-sending prompt | "${SEND_IT_QUESTION}" |`)
+  })
+
+  it('P-74 (Transmitter form, story 15, CAP-21): shown above the P-25 checks when a pasted payload names no Network', () => {
+    expect(row('P-74')).toContain(`"${NETWORK_NOT_NAMED}"`)
   })
 
   it('P-44 and P-52 are quoted whole', () => {

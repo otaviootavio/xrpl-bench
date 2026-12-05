@@ -18,13 +18,17 @@ import {
  * by Transmit and by the Synced Transmitter's New transaction (story 9): ready it
  * with the P-25 checks and no ledger read, then Send, which runs every check again
  * with the window on a fresh read and submits once. The Network passed is the one
- * the signed envelope names, never this Wallet's own.
+ * the signed envelope names, or this Wallet's own when the envelope names none
+ * (story 15, CAP-21).
  */
 
 /** The scanned Signed Transaction, held only while it is shown: never stored. */
 export interface Ready {
   txBlob: string
-  envelopeNetwork: NetworkId
+  /** `null`: the payload names no Network at all (story 15) — `envelopeNetwork` is then unused
+   * for the network check (already skipped, `checked.networkNamed` is `false`) and Send still
+   * sends on `wallet.network`. */
+  envelopeNetwork: NetworkId | null
   checked: CheckedSignedTransaction
   /** The Account the Transmit step expects; `null`: confirmed on Send (P-27). */
   expected: string | null

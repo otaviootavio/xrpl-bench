@@ -60,9 +60,10 @@ export type Decoded<T> = { ok: true; value: T } | { ok: false; kind: CodecErrorK
 
 export interface SignedPayload {
   v: typeof QR_VERSION
-  network_id: number
-  /** The Network `network_id` names: the one the Transmit step checks. */
-  network: NetworkId
+  network_id: number | null
+  /** The Network `network_id` names: the one the Transmit step checks. `null`: the payload
+   * names none (story 15) — the Transmit step trusts its own Wallet's Network instead. */
+  network: NetworkId | null
   tx_blob: string
 }
 
@@ -72,6 +73,11 @@ const NOT_A_CODE = 'That is not an XRPL Bench signing code.'
 const UNKNOWN_VERSION = 'That code is from a version of XRPL Bench this one does not understand.'
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/** A bare hex `tx_blob` pasted with no envelope at all (story 15, CAP-21): recognized only
+ * for the Signed kind, since an Unsigned transaction has no blob to paste. A blob carries no
+ * network of its own, so this bypasses JSON parsing entirely. */
+const isHexBlob = (s: string): boolean => s.length > 0 && s.length % 2 === 0 && /^[0-9A-Fa-f]+$/.test(s)
 
 /** The `network_id` a network carries in the envelope. */
 export function networkIdOf(network: NetworkId): number {
@@ -182,6 +188,8 @@ export function payloadKindOf(text: unknown): PayloadKind | null {
       return null
     }
   }
+  // A bare hex tx_blob (story 15): always Signed, the same recognition `open()` uses.
+  if (strippedOfWhitespace.length <= MAX_TEXT_LENGTH && isHexBlob(strippedOfWhitespace)) return 's'
   const raw = parseRawJson(text)
   return raw ? rawKindOf(raw) : null
 }
@@ -228,7 +236,13 @@ function rawKindOf(body: Record<string, unknown>): PayloadKind | null {
   }
   if (looksLikeRequest) return 'r'
   if (looksLikeDataToSign) return 'd'
-  return null
+  // Story 15 (CAP-21): no `xrplBench` side-channel, and not a Request or Data to Sign — a
+  // bare Signed or Unsigned transaction's own fields at the top level, naming no Network.
+  // Checked only once the other three are ruled out (both are already `false` by this line):
+  // a normal `xrplBench`-bearing body also has `TransactionType`/`Account` at its top level, so
+  // folding this flag into the ambiguity check above would make every normal paste "ambiguous".
+  if (!(has('TransactionType') && has('Account'))) return null
+  return has('TxnSignature') ? 's' : 'u'
 }
 
 /** A known `NetworkId` label (`"mainnet"`, `"testnet"`, `"devnet"`) to its
@@ -251,13 +265,38 @@ function networkIdFromLabel(v: unknown): number {
 function rawBodyOf(raw: Record<string, unknown>, kind: PayloadKind): Decoded<Record<string, unknown>> {
   switch (kind) {
     case 'u': {
+      // Story 15 (CAP-21): no `xrplBench` side-channel at all — a bare Unsigned transaction's
+      // own fields, naming no Network and no ledger index. Distinct from an absent key: `null`
+      // is an explicit "not named" sentinel (Design Notes), never confused with an older build.
+      if (!Object.prototype.hasOwnProperty.call(raw, 'xrplBench')) {
+        return { ok: true, value: { network_id: null, ledger_index: null, tx: raw } }
+      }
       const { xrplBench, ...tx } = raw
       if (!isPlainObject(xrplBench) || !exactKeys(xrplBench, ['network', 'ledgerIndex'])) return malformed()
+      // `null` is the "not named" sentinel reserved for `xrplBench`'s total absence (above):
+      // a wrapper that IS present but carries a literal `null` for either field is malformed,
+      // never silently read as "not named".
+      if (xrplBench.network === null || xrplBench.ledgerIndex === null) return malformed()
       return { ok: true, value: { network_id: networkIdFromLabel(xrplBench.network), ledger_index: xrplBench.ledgerIndex, tx } }
     }
     case 's': {
+      // Story 15 (CAP-21): no `xrplBench` side-channel — today's Signed Text with the
+      // `xrplBench` key deleted, the tx's own fields at the top level.
+      if (!Object.prototype.hasOwnProperty.call(raw, 'xrplBench')) {
+        let bareBlob: string
+        try {
+          bareBlob = encode(raw as Parameters<typeof encode>[0])
+        } catch {
+          return malformed()
+        }
+        return { ok: true, value: { network_id: null, tx_blob: bareBlob } }
+      }
       const { xrplBench, ...tx } = raw
       if (!isPlainObject(xrplBench) || !exactKeys(xrplBench, ['network'])) return malformed()
+      // `null` is the "not named" sentinel reserved for `xrplBench`'s total absence (above): a
+      // wrapper that IS present but carries a literal `null` network is malformed, never
+      // silently read as "not named".
+      if (xrplBench.network === null) return malformed()
       let tx_blob: string
       try {
         tx_blob = encode(tx as Parameters<typeof encode>[0])
@@ -297,6 +336,14 @@ function open(text: unknown, kind: PayloadKind): Decoded<Record<string, unknown>
   // A wrapped textarea or a pasted line break puts whitespace inside the body; none of it is data.
   const trimmed = text.replace(/\s+/g, '')
   if (trimmed.length > MAX_TEXT_LENGTH) return { ok: false, kind: 'malformed', reason: CODE_UNREADABLE }
+  // A bare hex tx_blob (story 15, CAP-21): no envelope at all, so this bypasses JSON parsing
+  // entirely — a blob carries no Network. Only Signed ever takes a hex paste (round-guide.md:
+  // an Unsigned transaction has no blob to paste).
+  if (isHexBlob(trimmed)) {
+    if (kind !== 's') return { ok: false, kind: 'wrong-kind', reason: WRONG_KIND[kind] }
+    // Uppercase, matching every other Signed-decode path (`encode()`'s own hex case).
+    return { ok: true, value: { v: QR_VERSION, network_id: null, tx_blob: trimmed.toUpperCase() } }
+  }
   if (!looksLikeUr(trimmed)) {
     // The raw-JSON text of the Text view's Copy (story 14), read exactly like a scanned code
     // (round-guide.md "Hand-off plate", "Paste"): the same per-kind checks follow, never a
@@ -329,9 +376,13 @@ export function decodeSigned(text: unknown): Decoded<SignedPayload> {
   if (typeof tx_blob !== 'string' || !/^[0-9A-Fa-f]+$/.test(tx_blob)) {
     return { ok: false, kind: 'malformed', reason: 'That code carries no signed transaction.' }
   }
-  // A signed code with no `network_id` is from an older version, not from an unknown network.
+  // A signed code with no `network_id` KEY at all is from an older version, not from an
+  // unknown network. `null` (story 15) is a distinct, explicit "legitimately not named".
   if (network_id === undefined) {
     return { ok: false, kind: 'unknown-version', reason: UNKNOWN_VERSION }
+  }
+  if (network_id === null) {
+    return { ok: true, value: { v: QR_VERSION, network_id: null, network: null, tx_blob } }
   }
   const network = networkOfId(network_id)
   if (network === null) return { ok: false, kind: 'bad-network', reason: 'That code names a network this wallet does not know.' }
@@ -635,10 +686,14 @@ export function decodeDataToSign(text: unknown): Decoded<DataToSignPayload> {
 
 export interface UnsignedForSigning {
   v: typeof QR_VERSION
-  network_id: number
-  network: NetworkId
-  /** The validated ledger index the Transmitter built on: P-13's window and P-14's reference. */
-  ledger_index: number
+  network_id: number | null
+  /** `null`: the payload names no Network (story 15) — the Offline Wallet's judgement takes its own. */
+  network: NetworkId | null
+  /** The validated ledger index the Transmitter built on: P-13's window and P-14's reference.
+   * `null`: the payload names none (story 15) — only the highest-seen comparison (P-14) and
+   * its "seen" write are skipped; the window guard (P-15) keeps running against this device's
+   * own estimate. */
+  ledger_index: number | null
   tx: Record<string, unknown>
 }
 
@@ -649,9 +704,13 @@ export function decodeUnsignedForSigning(text: unknown): Decoded<UnsignedForSign
   if (!opened.ok) return opened
   const body = opened.value
   if (!exactKeys(body, UNSIGNED_KEYS)) return malformed()
-  if (!isUint32(body.ledger_index) || body.ledger_index === 0) return malformed()
+  const ledgerIndex = body.ledger_index
+  if (ledgerIndex !== null && (!isUint32(ledgerIndex) || ledgerIndex === 0)) return malformed()
   if (!isPlainObject(body.tx)) return malformed()
+  if (body.network_id === null) {
+    return { ok: true, value: { v: QR_VERSION, network_id: null, network: null, ledger_index: ledgerIndex as number | null, tx: body.tx } }
+  }
   const network = networkOfId(body.network_id)
   if (network === null) return unknownNetwork()
-  return { ok: true, value: { v: QR_VERSION, network_id: body.network_id as number, network, ledger_index: body.ledger_index, tx: body.tx } }
+  return { ok: true, value: { v: QR_VERSION, network_id: body.network_id as number, network, ledger_index: ledgerIndex as number | null, tx: body.tx } }
 }

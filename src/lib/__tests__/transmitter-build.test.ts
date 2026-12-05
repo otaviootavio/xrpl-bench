@@ -113,7 +113,7 @@ describe('a Synced Transmitter makes an Unsigned Transaction (OS-FR-17)', () => 
     // Read back from the encoded text, not from the object makeUnsigned returned.
     const decoded = decodeUnsignedForSigning(r.text)
     if (!decoded.ok) throw new Error('not decoded')
-    expect(decoded.value.tx.LastLedgerSequence).toBe(decoded.value.ledger_index + 150)
+    expect(decoded.value.tx.LastLedgerSequence).toBe((decoded.value.ledger_index as number) + 150)
     const judged = judgeUnsigned(r.text, { network: 'testnet', address: ACCOUNT })
     if (!judged.ok) throw new Error(judged.reason)
     expect(judged.window).toBe(150)

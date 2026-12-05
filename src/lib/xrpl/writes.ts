@@ -136,12 +136,16 @@ export interface SignedForReview {
 
 /**
  * A Signed Transaction that enters the Transmit step from outside this module
- * (a scanned signed QR, story 4): the blob and the Network its envelope names.
+ * (a scanned signed QR, story 4; or a pasted hex blob or bare Signed JSON, story 15):
+ * the blob and the Network its envelope names.
  */
 export interface SignedTransaction {
   txBlob: string
-  /** As the envelope names it: checked, never trusted to be a known Network. */
-  network: NetworkId | string
+  /** As the envelope names it: checked, never trusted to be a known Network. `null`: the
+   * payload names no Network at all (story 15) — the Transmit step trusts the caller's own
+   * Network instead of comparing against one, and says so (P-74/P-82). A *named* Network
+   * that merely does not match is unchanged: always refused. */
+  network: NetworkId | string | null
 }
 
 /** Why the Transmit step refused a Signed Transaction. Nothing was submitted. */
@@ -412,8 +416,14 @@ function refuse(reason: TransmitRefusal, detail?: string): TransmitRefusedError 
  * 1024), so this compares the ENVELOPE's Network: it stops a mistake, not a
  * compromised sender (route-checks "Known limit", fact-check case 1). Story 4's
  * scanner must pass the Network its signed-QR envelope names, never its own.
+ *
+ * `null` (story 15, CAP-21): the payload truly names no Network at all — trusted as this
+ * Wallet's own instead of refused. A *named* Network that merely does not match is unchanged
+ * below: always refused. `qr-codec.ts` never resolves `null` itself; this is the one place
+ * that does, because it is the one place that already holds the Wallet's own Network.
  */
-function assertNetwork(signedNetwork: NetworkId | string, network: NetworkId): void {
+function assertNetwork(signedNetwork: NetworkId | string | null, network: NetworkId): void {
+  if (signedNetwork === null) return
   if (signedNetwork === network) return
   const named = isNetworkId(signedNetwork) ? NETWORKS[signedNetwork].label : String(signedNetwork)
   throw refuse('network', fill(REFUSAL.network, named, NETWORKS[network].label))
@@ -452,7 +462,7 @@ async function checkSignedTransaction(
   client: Awaited<ReturnType<typeof holdXrplClient>>['client'],
   network: NetworkId,
   txBlob: string,
-  check: { signedNetwork: NetworkId | string; expectedAccount: string; validatedIndex?: number },
+  check: { signedNetwork: NetworkId | string | null; expectedAccount: string; validatedIndex?: number },
 ): Promise<number> {
   const { lastLedgerSequence } = checkSignedBlob(network, txBlob, check)
   await assertWindowOpen(client, lastLedgerSequence, check.validatedIndex)
@@ -466,6 +476,10 @@ export interface CheckedSignedTransaction {
   hash: string
   account: string
   lastLedgerSequence: number
+  /** Whether the payload named a Network at all (story 15, CAP-21): `false` when the Transmit
+   * step trusted this Wallet's own Network instead of checking one against the payload. Drives
+   * the P-74 Caution alert and P-82's "not checked" check-list line. */
+  networkNamed: boolean
 }
 
 /**
@@ -492,8 +506,8 @@ export function previewSignedTransaction(network: NetworkId, signed: SignedTrans
 function checkSignedBlob(
   network: NetworkId,
   txBlob: string,
-  check: { signedNetwork: NetworkId | string; expectedAccount: string | null },
-): { tx: Record<string, unknown>; account: string; lastLedgerSequence: number } {
+  check: { signedNetwork: NetworkId | string | null; expectedAccount: string | null },
+): { tx: Record<string, unknown>; account: string; lastLedgerSequence: number; networkNamed: boolean } {
   assertNetwork(check.signedNetwork, network)
   let tx: Record<string, unknown>
   let verified = false
@@ -519,7 +533,7 @@ function checkSignedBlob(
   // A blob with no window could stay valid for ever: never sent (P-26 heading).
   const lastLedgerSequence = tx.LastLedgerSequence
   if (typeof lastLedgerSequence !== 'number') throw refuse('no-window')
-  return { tx, account: tx.Account, lastLedgerSequence }
+  return { tx, account: tx.Account, lastLedgerSequence, networkNamed: check.signedNetwork !== null }
 }
 
 /**
@@ -532,7 +546,7 @@ async function transmit(
   client: Awaited<ReturnType<typeof holdXrplClient>>['client'],
   network: NetworkId,
   signed: { tx_blob: string; hash: string },
-  check: { signedNetwork: NetworkId | string; expectedAccount: string; validatedIndex?: number },
+  check: { signedNetwork: NetworkId | string | null; expectedAccount: string; validatedIndex?: number },
   review: ReviewBeforeSending | undefined,
   node: string | undefined,
   onSubmitting?: () => void,

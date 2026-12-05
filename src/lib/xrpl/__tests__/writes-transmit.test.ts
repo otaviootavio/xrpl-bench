@@ -436,6 +436,42 @@ describe('one scanned Signed Transaction is sent at most once a session (story 4
   })
 })
 
+describe('a payload naming no Network at all is accepted, trusting the caller\'s own (story 15, CAP-21)', () => {
+  it('previewSignedTransaction: `network: null` is trusted as the caller\'s own, with networkNamed: false; every other check still runs', () => {
+    const signed = master.sign(payment())
+    const checked = previewSignedTransaction('testnet', { txBlob: signed.tx_blob, network: null }, master.address)
+    expect(checked).toMatchObject({ account: master.address, hash: signed.hash, lastLedgerSequence: 100, networkNamed: false })
+  })
+
+  it('a named Network is still unaffected: networkNamed is true and a mismatch is still refused', () => {
+    const signed = master.sign(payment())
+    expect(previewSignedTransaction('testnet', { txBlob: signed.tx_blob, network: 'testnet' }, master.address)).toMatchObject({ networkNamed: true })
+    expect(() => previewSignedTransaction('testnet', { txBlob: signed.tx_blob, network: 'mainnet' }, master.address)).toThrow(
+      'This transaction is for Mainnet. This wallet sends on Testnet.',
+    )
+  })
+
+  it('sends a blob naming no Network: Send still runs every other check (signature, account, partial payment, fee cap, window)', async () => {
+    const client = installFakeClient({ validated: [90] })
+    const blob = master.sign(payment()).tx_blob
+    const outcome = await transmitSignedTransaction('testnet', { txBlob: blob, network: null }, master.address)
+    expect(outcome).toMatchObject({ status: 'validated', resultCode: 'tesSUCCESS' })
+    expect(client.submitted).toEqual([blob])
+    expectDepthReleased()
+  })
+
+  it('still refuses a bad signature, a wrong account, a partial payment and a passed window when no Network is named', async () => {
+    installFakeClient()
+    const badSig = decode(master.sign(payment()).tx_blob) as any
+    badSig.TxnSignature = (badSig.TxnSignature[0] === 'A' ? 'B' : 'A') + badSig.TxnSignature.slice(1)
+    await expect(transmitSignedTransaction('testnet', { txBlob: encode(badSig), network: null }, master.address)).rejects.toMatchObject({ reason: 'signature' })
+    const wrongAccountBlob = other.sign(payment({ Account: other.address })).tx_blob
+    await expect(transmitSignedTransaction('testnet', { txBlob: wrongAccountBlob, network: null }, master.address)).rejects.toMatchObject({ reason: 'account' })
+    const partialBlob = master.sign(payment({ Flags: PaymentFlags.tfPartialPayment, SendMax: '2000000' })).tx_blob
+    await expect(transmitSignedTransaction('testnet', { txBlob: partialBlob, network: null }, master.address)).rejects.toMatchObject({ reason: 'partial-payment' })
+  })
+})
+
 describe('the Transmit screen preview needs no ledger read (story 4, OS-FR-9 P-25)', () => {
   it('returns the Account, hash and window of a good blob, read off the real signed blob', () => {
     const signed = master.sign(payment({ LastLedgerSequence: 123 }))

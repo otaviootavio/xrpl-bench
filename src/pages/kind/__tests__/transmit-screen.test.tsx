@@ -210,6 +210,34 @@ describe('Transmit on a Synced Transmitter (OS-FR-9)', () => {
   })
 })
 
+describe('a pasted transaction naming no network (story 15, CAP-21)', () => {
+  it('a bare hex tx_blob (no envelope) shows the Caution alert and P-82\'s "not checked" line; Send passes network: null', async () => {
+    mount(transmitter())
+    const signed = GOOD
+    paste(signed.tx_blob)
+    expect(await screen.findByText('Caution')).toBeTruthy()
+    expect(screen.getByText('This transaction does not name a network. The app sends it on Testnet.')).toBeTruthy()
+    expect(screen.getByText('Network: Testnet, not checked')).toBeTruthy()
+    expect(screen.queryByText('Network: Testnet')).toBeNull()
+    h.transmit.mockResolvedValue({ status: 'validated', hash: signed.hash, resultCode: 'tesSUCCESS', ledgerIndex: 9 })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    const [, sent] = h.transmit.mock.calls[0]
+    expect(sent).toEqual({ txBlob: signed.tx_blob, network: null })
+    expect(await screen.findByText('Validated')).toBeTruthy()
+  })
+
+  it('a Signed JSON with no xrplBench shows the same Caution alert and line', async () => {
+    mount(transmitter())
+    const { decode } = await import('xrpl')
+    const bare = JSON.stringify(decode(GOOD.tx_blob))
+    paste(bare)
+    expect(await screen.findByText('Caution')).toBeTruthy()
+    expect(screen.getByText('Network: Testnet, not checked')).toBeTruthy()
+  })
+})
+
 describe('Transmit on an unsynced Transmitter (OS-FR-4, P-27)', () => {
   it('shows P-27 in place of the Account line, and Send confirms the blob\'s own Account', async () => {
     mount(transmitter({ address: null }))

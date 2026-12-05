@@ -1,4 +1,4 @@
-import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { StatusLegend } from '@/components/ui/lamp'
 import { TxLink } from '@/components/wallet/AddressLink'
@@ -6,7 +6,7 @@ import { TxStatusBadge } from '@/components/wallet/TxStatusBadge'
 import { SignedFieldList } from '@/components/wallet/SignedTransactionReview'
 import { SignsForOffer } from '@/components/wallet/SignsForOffer'
 import * as R from '@/lib/offline-round-words'
-import { EXPIRED_NOTHING_SENT, SEND_KEY, TRANSACTION_HASH, fill } from '@/lib/transmit-words'
+import { EXPIRED_NOTHING_SENT, NETWORK_NOT_NAMED, SEND_KEY, TRANSACTION_HASH, fill } from '@/lib/transmit-words'
 import { CHECK_LIST, CONFIRM_ACCOUNT } from '@/lib/transmitter-words'
 import { NETWORKS, type NetworkId } from '@/lib/xrpl/networks'
 import { describeResultCode, UNCONFIRMED_SUBMIT_WORDS, UNKNOWN_OUTCOME_WORDS } from '@/lib/xrpl/result-codes'
@@ -39,10 +39,18 @@ export function ReadyView({
   const label = NETWORKS[network].label
   return (
     <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-3 border-t border-border pt-3">
+      {/* P-74 (story 15, CAP-21): the payload names no Network at all — this Wallet's own is
+          assumed, not checked, and P-82 replaces the check list's network line below. */}
+      {!ready.checked.networkNamed && (
+        <Alert variant="warning" role="status">
+          <AlertTitle>Caution</AlertTitle>
+          <AlertDescription>{fill(NETWORK_NOT_NAMED, label)}</AlertDescription>
+        </Alert>
+      )}
       <ul className="flex flex-col gap-1 text-sm">
         <li>{CHECK_LIST.signature}</li>
         {ready.expected !== null && <li className="[overflow-wrap:anywhere]">{fill(CHECK_LIST.account, ready.checked.account)}</li>}
-        <li>{fill(CHECK_LIST.network, label)}</li>
+        <li>{ready.checked.networkNamed ? fill(CHECK_LIST.network, label) : fill(CHECK_LIST.networkNotChecked, label)}</li>
         <li>{fill(CHECK_LIST.timeLimit, ready.checked.lastLedgerSequence)}</li>
       </ul>
       {ready.expected === null && (

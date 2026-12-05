@@ -83,8 +83,9 @@ export function OfflineSign({ wallet }: { wallet: KeyWalletMeta }) {
     }
     const now = Date.now()
     // The same highest-seen check as the other route, from the envelope's index (P-14), and the
-    // window against this device's own estimate of the current ledger (P-13, P-15).
-    const warning = ledgerJumpWarning(judged.ledgerIndex, seen, now, wallet.network)
+    // window against this device's own estimate of the current ledger (P-13, P-15). No index
+    // named at all (story 15): nothing to compare against, so P-14 is skipped, never relaxed.
+    const warning = judged.ledgerIndex === null ? null : ledgerJumpWarning(judged.ledgerIndex, seen, now, wallet.network)
     const window = windowOf(judged, seen, now, wallet.network)
     if (generation.current === mine) setState({ kind: 'review', judged, warning, window })
   }
@@ -190,7 +191,8 @@ function SigningReview({
       onSigned(signed)
       // Only an index actually signed with becomes the highest seen (P-14), and never one that
       // tripped "too high": it would make the next correct index read as lower (round two).
-      if (warning !== 'too-high') await noteLedgerSeen(wallet.id, judged.ledgerIndex, signed.signedAt).catch(() => {})
+      // No index at all (story 15): nothing to record as seen.
+      if (warning !== 'too-high' && judged.ledgerIndex !== null) await noteLedgerSeen(wallet.id, judged.ledgerIndex, signed.signedAt).catch(() => {})
     } catch (err) {
       setFailure(err instanceof SigningCheckError ? err.message : W.NOT_SIGNED)
       setBusy(false)
@@ -205,11 +207,15 @@ function SigningReview({
           {fill(W.SIGNING_FOR, label)}
         </h2>
         <div className="flex flex-col gap-0.5 border-t border-white/15 pt-2 text-xs text-readout-muted">
-          <span>{fill(W.TIME_LIMIT_LEDGERS, window.ledgers)}</span>
+          {/* No ledger index named (story 15): the duration line is dropped, never the P-15 guard below it. */}
+          {judged.ledgerIndex !== null && <span>{fill(W.TIME_LIMIT_LEDGERS, window.ledgers)}</span>}
           <span className="font-data">{fill(W.VALID_UNTIL_LEDGER, judged.tx.LastLedgerSequence as number)}</span>
         </div>
       </section>
       <SameBuild walletId={wallet.id} buildHash={judged.buildHash} scope={{ account: wallet.address, keyAddress: wallet.keyAddress }} />
+      {/* P-74 (Offline form, story 15, CAP-21): the payload names no Network at all — this
+          Wallet's own is signed for instead, said above the field list. */}
+      {!judged.networkNamed && <KeyWarning words={fill(W.NETWORK_NOT_NAMED, label)} />}
       <FieldRows rows={judged.rows} txType={tx.TransactionType as string} />
       {/* A removal of the Regular Key this device did not build: W5 (round two). */}
       {tx.TransactionType === 'SetRegularKey' && tx.RegularKey === undefined && <KeyWarning words={W.W5_SENTENCE} />}

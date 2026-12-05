@@ -231,6 +231,33 @@ describe('Offline Sign screen: the signing review (OS-FR-18)', () => {
   })
 })
 
+describe('a pasted transaction naming no network or no ledger index (story 15, CAP-21)', () => {
+  it('a bare Unsigned JSON (no xrplBench) shows the offline P-74 warning above the fields, and no "Time limit: {n} ledgers" duration line', async () => {
+    h.sign.mockResolvedValue(signedResult())
+    mount()
+    paste(JSON.stringify(payment))
+    await screen.findByRole('heading', { name: fill(W.SIGNING_FOR, 'Testnet') })
+    expect(screen.getByText(fill(W.NETWORK_NOT_NAMED, 'Testnet'))).toBeTruthy()
+    expect(screen.getByText(fill(W.VALID_UNTIL_LEDGER, payment.LastLedgerSequence))).toBeTruthy()
+    expect(screen.queryByText(/Time limit:/)).toBeNull()
+    // The judged transaction is still shown and still signable: every other check ran.
+    for (const name of ['TransactionType', 'Account', 'Destination', 'Amount']) expect(screen.getByText(name)).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign' }))
+    await screen.findByRole('heading', { name: W.SIGNED_TRANSACTION_TITLE })
+    // No ledger index was named: nothing is recorded as the highest seen for this round.
+    await new Promise((r) => setTimeout(r, 20))
+    expect(h.noted).toEqual([])
+  })
+
+  it('a bare Unsigned JSON whose LastLedgerSequence has already passed the Network\'s floor is still refused, never signable with zero warning', async () => {
+    mount()
+    paste(JSON.stringify({ ...payment, LastLedgerSequence: 1 }))
+    await waitFor(() => expect(alertText()).toContain(W.DATA_REFUSAL.malformed))
+    expect(screen.queryByRole('button', { name: 'Sign' })).toBeNull()
+    expect(h.sign).not.toHaveBeenCalled()
+  })
+})
+
 describe('Offline Sign screen: refusals (OS-FR-18)', () => {
   it.each([
     ['another Network', unsigned(payment, { network: 'mainnet' }), fill(W.DATA_REFUSAL.network, 'Mainnet', 'Testnet')],

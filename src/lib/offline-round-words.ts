@@ -48,6 +48,10 @@ export const CHECK_THE_TRANSMITTER = 'Make sure that the Transmitter wallet is c
 
 /** P-16: the refusal heading on the offline device; P-34's result is the same sentence. */
 export const NOT_SIGNED = 'The app did not sign the transaction.'
+/** P-74 (Offline form, story 15, CAP-21): shown above the field list when a pasted Unsigned
+ * Transaction names no Network — the Wallet's own is signed for instead, and the review says so. */
+export const NETWORK_NOT_NAMED = 'This transaction does not name a network. The app signs it for {Network}.'
+
 /** P-17: the refusal reasons used by this route. */
 export const DATA_REFUSAL = {
   request: 'This data is for a different request.',

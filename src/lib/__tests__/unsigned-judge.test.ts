@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { AccountSetAsfFlags, PaymentFlags, TrustSetFlags, validate, Wallet } from 'xrpl'
-import { encodeRequest, encodeSigned, encodeUnsigned } from '@/lib/qr-codec'
+import { encodeRequest, encodeSigned, encodeUnsigned, unsignedRawText } from '@/lib/qr-codec'
 import { encodeBytes } from '@/lib/ur/cbor'
 import { encodeSinglePart } from '@/lib/ur/ur'
-import { judgeUnsigned, sameBuildHashOf, USUAL_WINDOW, windowOf } from '@/lib/unsigned-judge'
+import { judgeUnsigned, recordOfJudged, sameBuildHashOf, USUAL_WINDOW, windowOf } from '@/lib/unsigned-judge'
 import { LEDGER_FLOORS } from '@/lib/offline-window'
 import { buildHashOf } from '@/lib/offline-round'
 import * as W from '@/lib/offline-round-words'
@@ -161,6 +161,62 @@ describe('P-53: a caution under each risky row', () => {
     // Clearing a flag is not a caution.
     const clear = judge({ TransactionType: 'AccountSet', ...base, ClearFlag: AccountSetAsfFlags.asfNoFreeze })
     expect(clear.ok && clear.rows.every((r) => r.cautions.length === 0)).toBe(true)
+  })
+})
+
+describe('a pasted transaction naming no network or no ledger index (story 15, CAP-21)', () => {
+  // A bare Unsigned JSON (today's Unsigned Text with `xrplBench` deleted): no Network, no
+  // ledger index named at all.
+  const bareText = JSON.stringify(xrpPayment)
+
+  it('takes the Wallet\'s own Network, says so (networkNamed: false), and every other check still runs', () => {
+    const j = judgeUnsigned(bareText, wallet)
+    expect(j.ok).toBe(true)
+    if (!j.ok) return
+    expect(j.network).toBe(wallet.network)
+    expect(j.networkNamed).toBe(false)
+    expect(j.ledgerIndex).toBeNull()
+    expect(j.window).toBeUndefined()
+    // Every other check still ran: the same rows and Build hash as a named-Network payload.
+    expect(j.rows.map((r) => r.name)).toEqual(expect.arrayContaining(['TransactionType', 'Account', 'Destination', 'Amount']))
+    expect(j.buildHash).toBe(buildHashOf({ type: 'payment', account: ACCOUNT, destination: DEST, amountDrops: '2000000' }))
+  })
+
+  it('a named Network that does not match is still refused exactly as today: "not named" and "named wrong" never collapse', () => {
+    // `xrplBench.network: 'mainnet'` on a Testnet wallet: a Network IS named, so the mismatch
+    // is refused, never silently accepted as "not named".
+    const raw = JSON.parse(unsignedRawText({ network: 'mainnet', tx: xrpPayment, ledgerIndex: LEDGER }))
+    expect(reasonOf(judgeUnsigned(JSON.stringify(raw), wallet))).toBe(fill(W.DATA_REFUSAL.network, 'Mainnet', 'Testnet'))
+  })
+
+  it('no ledger index: the highest-seen guard (P-14) is skipped (nothing to compare), but the window guard (P-15) keeps running, bounded by this device\'s own estimate', () => {
+    const j = judgeUnsigned(bareText, wallet)
+    expect(j.ok).toBe(true)
+    if (!j.ok) return
+    const now = LEDGER_FLOORS.testnet.at + 3600_000
+    const upper = LEDGER_FLOORS.testnet.index + Math.ceil(3600 / 3) + 30
+    // The usual 150-ledger window from a plausible LastLedgerSequence near the upper bound: no warning.
+    const plausible = { ...j, tx: { ...j.tx, LastLedgerSequence: upper + 150 } }
+    expect(windowOf(plausible, null, now, 'testnet')).toEqual({ ledgers: 150, longer: false })
+    // A LastLedgerSequence far beyond the upper bound: P-15 still fires, bounded by the estimate alone.
+    const farOut = { ...j, tx: { ...j.tx, LastLedgerSequence: upper + 100_150 } }
+    expect(windowOf(farOut, null, now, 'testnet')).toEqual({ ledgers: 100_150, longer: true })
+  })
+
+  it('no ledger index: a LastLedgerSequence that has already passed the Network\'s own floor is still refused, never signable with zero warning', () => {
+    const expired = JSON.stringify({ ...xrpPayment, LastLedgerSequence: 1 })
+    expect(reasonOf(judgeUnsigned(expired, wallet))).toBe(W.DATA_REFUSAL.malformed)
+    // Just above the floor is accepted; the guard is a floor-based bound, not a blanket refusal.
+    const atFloor = JSON.stringify({ ...xrpPayment, LastLedgerSequence: LEDGER_FLOORS.testnet.index + 1 })
+    expect(judgeUnsigned(atFloor, wallet).ok).toBe(true)
+  })
+
+  it('recordOfJudged stores the established "never a real index" sentinel 0 for "not named", never widening SignedRecord', () => {
+    const j = judgeUnsigned(bareText, wallet)
+    expect(j.ok).toBe(true)
+    if (!j.ok) return
+    const signed = { text: 'ur:...', rawText: '{}', hash: 'ABCD', sequence: j.tx.Sequence as number, fee: j.tx.Fee as string, lastLedgerSequence: j.tx.LastLedgerSequence as number, signedAt: 1 }
+    expect(recordOfJudged(j, signed).ledgerIndex).toBe(0)
   })
 })
 

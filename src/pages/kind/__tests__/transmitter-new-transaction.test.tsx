@@ -285,6 +285,25 @@ describe('Synced Transmitter: New transaction (OS-FR-17)', () => {
   })
 })
 
+describe('a pasted transaction naming no network, shared with Transmit (story 15, CAP-21)', () => {
+  it('a bare hex tx_blob (no envelope) shows the Caution alert and P-82\'s "not checked" line; Send passes network: null', async () => {
+    h.make.mockResolvedValue(MADE)
+    h.transmit.mockResolvedValue({ status: 'validated', hash: 'H', resultCode: 'tesSUCCESS', ledgerIndex: 4200 })
+    mount()
+    fillPayment()
+    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
+    await screen.findByRole('heading', { name: W.UNSIGNED_LINE })
+    paste(GOOD)
+    expect(await screen.findByText('Caution')).toBeTruthy()
+    expect(screen.getByText('This transaction does not name a network. The app sends it on Testnet.')).toBeTruthy()
+    expect(screen.getByText('Network: Testnet, not checked')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(h.transmit).toHaveBeenCalledTimes(1))
+    expect(h.transmit.mock.calls[0][1]).toEqual({ txBlob: GOOD, network: null })
+    expect(await screen.findByText(/validated/i)).toBeTruthy()
+  })
+})
+
 describe('story 11: W1, P-30, W2 and W5 on the Synced Transmitter\'s key types (OS-FR-21)', () => {
   const HOLE = 'rrrrrrrrrrrrrrrrrrrrBZbvji'
   it('Regular Key: W1 for a key no Wallet here holds, W2 for a black hole; W5 for a removal of the set key; nothing blocks the Make key', () => {

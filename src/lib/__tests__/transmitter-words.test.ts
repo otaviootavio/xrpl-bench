@@ -32,6 +32,7 @@ describe('Transmitter words (OS-FR-3, OS-FR-4, OS-FR-9, OS-FR-22)', () => {
     ['P-25', W.CHECK_LIST.account],
     ['P-25', W.CHECK_LIST.network],
     ['P-25', W.CHECK_LIST.timeLimit],
+    ['P-82', W.CHECK_LIST.networkNotChecked],
     ['P-27', W.CONFIRM_ACCOUNT],
     ['P-36', W.WRONG_KIND],
     ['P-36', W.UNSIGNED_ON_TRANSMIT],

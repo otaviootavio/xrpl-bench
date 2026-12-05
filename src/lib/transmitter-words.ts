@@ -40,6 +40,9 @@ export const CHECK_LIST = {
   signature: 'Signature: correct',
   account: 'Account: {address}, correct',
   network: 'Network: {Network}',
+  /** P-82 (story 15, CAP-21): in place of `network` wherever P-74 shows — the payload names
+   * no Network at all, so this Wallet's own is assumed, not checked. */
+  networkNotChecked: 'Network: {Network}, not checked',
   timeLimit: 'Time limit: valid until ledger {n}',
 } as const
 

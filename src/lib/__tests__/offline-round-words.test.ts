@@ -263,6 +263,10 @@ describe('Offline-builds round words (OS-FR-11, OS-FR-13 to OS-FR-16)', () => {
     expect(rowFixed('P-72')).toContain(quoted(W.TEXT_VIEW_LINE))
   })
 
+  it('story 15 (CAP-21): the offline P-74 form is shown above the field list when a pasted Unsigned Transaction names no Network', () => {
+    expect(row('P-74')).toContain(quoted(W.NETWORK_NOT_NAMED))
+  })
+
   it('story 11: W2 is the spec\'s words, verbatim; P-31\'s three refusals are in its row', () => {
     const flat = FIXED.replace(/\s+/g, ' ')
     expect(flat).toContain(quoted(W.W2_SENTENCE))

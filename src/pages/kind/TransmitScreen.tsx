@@ -172,8 +172,15 @@ function Answered({
   const { checks, tx } = answer
   return (
     <div className="flex min-w-0 flex-col gap-3 border-t border-border pt-3">
-      <HandoffPlate heading={R.DATA_TO_SIGN_TITLE} headingRef={headingRef} network={network} text={answer.text} scan={2}>
-        <p className="text-sm">{R.DATA_PLATE_LINE}</p>
+      <HandoffPlate
+        heading={R.DATA_TO_SIGN_TITLE}
+        headingRef={headingRef}
+        network={network}
+        text={answer.text}
+        rawText={answer.rawText}
+        scan={2}
+        lines={<p className="text-sm">{R.DATA_PLATE_LINE}</p>}
+      >
         <section aria-labelledby="answer-checked" className="flex min-w-0 flex-col gap-2">
           <h3 id="answer-checked" className="panel-legend">
             {fill(R.CHECKED_ON, label)}

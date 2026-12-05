@@ -23,6 +23,18 @@ function row(id: string): string {
 }
 const quoted = (s: string) => `"${s}"`
 
+/**
+ * Story 14's own P-70 to P-72 are compared against `consequence-texts.md`'s
+ * "Round guide strings P-66 to P-91" table, not against the UX spine: both carry
+ * the same rows (this story's instruction), and the spec's own copy is the one
+ * less likely to drift under a later UX pass. Same row-match shape as `row`.
+ */
+function rowFixed(id: string): string {
+  const found = FIXED.split('\n').filter((l) => l.startsWith(`| ${id} |`))
+  expect(found, `exactly one ${id} row`).toHaveLength(1)
+  return found[0]
+}
+
 describe('Offline-builds round words (OS-FR-11, OS-FR-13 to OS-FR-16)', () => {
   it.each([
     ['P-1', W.FROM_TRANSMITTER],
@@ -240,6 +252,15 @@ describe('Offline-builds round words (OS-FR-11, OS-FR-13 to OS-FR-16)', () => {
     for (const w of [S.destFailedTitle, S.destFailedLine, S.destStaleTitle, S.checkAgain, S.linesFailedTitle, S.linesFailedLine, S.feeFailedTitle, S.feeFailedLine]) expect(flat).toContain(w)
     const [before, after] = S.destStaleLine.split('{n}')
     expect(flat).toContain(`${before}{Math.round(DESTINATION_CHECK_FRESHNESS_MS / 1000)}${after}`)
+  })
+
+  // Story 14 (CAP-20): the hand-off plate's QR / Text switch, Copy and the Text view's line.
+  it('story 14: P-70 to P-72 hold the approved words, from consequence-texts.md', () => {
+    expect(rowFixed('P-70')).toContain(quoted(W.VIEW_SWITCH.qrCode))
+    expect(rowFixed('P-70')).toContain(quoted(W.VIEW_SWITCH.text))
+    expect(rowFixed('P-71')).toContain(quoted(W.COPY_THE_TEXT))
+    expect(rowFixed('P-71')).toContain(quoted(W.COPIED_THE_TEXT))
+    expect(rowFixed('P-72')).toContain(quoted(W.TEXT_VIEW_LINE))
   })
 
   it('story 11: W2 is the spec\'s words, verbatim; P-31\'s three refusals are in its row', () => {

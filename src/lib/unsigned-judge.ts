@@ -3,7 +3,7 @@ import { AccountSetAsfFlags, decode, encode, isValidClassicAddress, validate, ty
 import { NETWORKS, type NetworkId } from '@/lib/xrpl/networks'
 import { compareDecimalStrings, feeWithinCap, isCanonicalPositiveDrops } from '@/lib/xrpl/money'
 import { fieldValue } from '@/lib/tx-fields'
-import { ASF_DISABLE_MASTER, decodeUnsignedForSigning, encodeSigned, isCurrencyCode, payloadKindOf, TF_SET_NO_RIPPLE } from '@/lib/qr-codec'
+import { ASF_DISABLE_MASTER, decodeUnsignedForSigning, encodeSigned, isCurrencyCode, payloadKindOf, signedRawText, TF_SET_NO_RIPPLE } from '@/lib/qr-codec'
 import { offlineSigningHandleFor, type SigningContext } from '@/lib/crypto/keystore'
 import { signPrepared } from '@/lib/xrpl/writes'
 import type { SignedRecord } from '@/lib/signed-list'
@@ -430,6 +430,8 @@ export function sameBuildHashOf(tx: Record<string, unknown>): string {
 /** The signed QR of this route and the facts its plate and the signed list state. The blob is held in memory only. */
 export interface SignedUnsigned {
   text: string
+  /** The Text view's raw JSON (story 14): see `SignedRound.rawText` (`offline-round.ts`). */
+  rawText: string
   hash: string
   sequence: number
   fee: string
@@ -455,6 +457,7 @@ export async function signJudged(
   const signed = await signPrepared(signing, judged.tx)
   return {
     text: encodeSigned({ network: wallet.network, txBlob: signed.tx_blob }).text,
+    rawText: signedRawText({ network: wallet.network, txBlob: signed.tx_blob }),
     hash: signed.hash,
     sequence: judged.tx.Sequence as number,
     fee: judged.tx.Fee as string,

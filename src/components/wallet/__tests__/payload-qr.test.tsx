@@ -76,6 +76,15 @@ describe('PayloadQr', () => {
     expect(screen.getByText(CAPTION)).toBeTruthy()
   })
 
+  it('P-64 sits directly above the code, not below it (DESIGN.md "the instruction before the code it instructs")', async () => {
+    render(<PayloadQr text={big} />)
+    await settle()
+    const caption = screen.getByText(CAPTION)
+    const img = screen.getByAltText('QR code carrying a signing payload')
+    // Node.DOCUMENT_POSITION_FOLLOWING: `img` comes after `caption` in document order.
+    expect(caption.compareDocumentPosition(img) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('Pause stops the frames, Continue starts them, Next frame steps while paused', async () => {
     render(<PayloadQr text={big} />)
     await settle()

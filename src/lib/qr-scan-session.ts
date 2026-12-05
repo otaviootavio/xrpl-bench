@@ -1,4 +1,4 @@
-import { isOlderBuildCode, isPayloadUrType } from '@/lib/qr-codec'
+import { isOlderBuildCode, isPayloadUrType, payloadKindOf } from '@/lib/qr-codec'
 import { URDecoder, encodeSinglePart, looksLikeUr } from '@/lib/ur/ur'
 
 /**
@@ -30,13 +30,16 @@ export type ScanStep =
   /** Not a code this session reads, or nothing new. */
   | { status: 'ignored' }
 
-/** True for a text a scan plate should look at: a payload UR, or an older build's
- * form (handed up so the screen says why it is not read, never ignored). */
+/** True for a text a scan plate should look at: a payload UR (whole or one frame of an
+ * animated one), an older build's form (handed up so the screen says why it is not read,
+ * never ignored), or a raw-JSON payload (story 14: the Text view's "Copy the text" pasted
+ * back — always whole, never a frame, so `payloadKindOf` alone judges it). */
 export function isPayloadText(text: string): boolean {
   const t = text.trim()
   if (isOlderBuildCode(t)) return true
   const m = /^ur:([a-z0-9-]+)\//i.exec(t)
-  return m !== null && isPayloadUrType(m[1].toLowerCase())
+  if (m !== null && isPayloadUrType(m[1].toLowerCase())) return true
+  return payloadKindOf(text) !== null
 }
 
 /** Foreign frames in a row before the session gives up what it holds for the new payload. */

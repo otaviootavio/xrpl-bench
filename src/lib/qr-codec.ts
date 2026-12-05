@@ -1,5 +1,5 @@
-import { isValidClassicAddress } from 'xrpl'
-import { NETWORKS, NETWORK_IDS, type NetworkId } from '@/lib/xrpl/networks'
+import { decode, encode, isValidClassicAddress } from 'xrpl'
+import { isNetworkId, NETWORKS, NETWORK_IDS, type NetworkId } from '@/lib/xrpl/networks'
 import { MAX_RECEIVED_LEDGER_INDEX } from '@/lib/offline-window'
 import { CborReader, encodeBytes } from '@/lib/ur/cbor'
 import { decodeSinglePart, encodeSinglePart, looksLikeUr } from '@/lib/ur/ur'
@@ -103,6 +103,30 @@ export function encodeSigned(input: { network: NetworkId; txBlob: string }): Enc
   return finish('s', { v: QR_VERSION, network_id: networkIdOf(input.network), tx_blob: input.txBlob })
 }
 
+/** One field per line, in the data face (DESIGN.md `raw-text`): never the QR's `ur:` encoding. */
+const rawJson = (o: unknown): string => JSON.stringify(o, null, 2)
+
+/**
+ * The raw-text sibling of each `encode*` (story 14, round-guide.md "Hand-off plate"): readable
+ * JSON a person can read and paste across the air gap, taking exactly the values its `encode*`
+ * takes. The Unsigned and Signed transaction JSON carries no field of its own for the Network
+ * (every key is a ledger field name), so it travels in an `xrplBench` side-channel instead,
+ * read and stripped by `rawBodyOf` before any check, signing or encoding — it is never signed or
+ * sent. The Request and Data to Sign envelopes are not a transaction's own JSON, so the Network
+ * is a plain field. This is the only place any of the four shapes is built, so a reader of one
+ * and a reader of a scanned code never drift apart (`rawBodyOf` is the matching reader).
+ */
+export function unsignedRawText(input: { network: NetworkId; tx: Record<string, unknown>; ledgerIndex: number }): string {
+  return rawJson({ ...input.tx, xrplBench: { network: input.network, ledgerIndex: input.ledgerIndex } })
+}
+
+/** The signed transaction as the ledger decodes it (`SigningPubKey`, `TxnSignature` included),
+ * plus the Network side-channel; never the hex blob. */
+export function signedRawText(input: { network: NetworkId; txBlob: string }): string {
+  const tx = decode(input.txBlob) as Record<string, unknown>
+  return rawJson({ ...tx, xrplBench: { network: input.network } })
+}
+
 const WRONG_KIND: Record<PayloadKind, string> = {
   u: 'That is a signed transaction, not one waiting to be signed.',
   s: 'That is an unsigned transaction, not a signed one.',
@@ -141,20 +165,127 @@ function openUr(text: string, kind: PayloadKind): Decoded<unknown> {
  * Which payload kind a whole code is, without judging its contents: a screen
  * that takes more than one kind (Transmit) dispatches on this, then calls that
  * kind's decoder. `null`: not a code of this app (or a kind a later build wrote).
+ *
+ * Also recognizes a raw-JSON payload (story 14, OS-FR-13, OS-FR-14, OS-FR-15,
+ * OS-FR-17): the Text view's "Copy the text" pasted back, never a UR. `rawKindOf`
+ * is the one place that judges a raw body's shape, so this and `open()` (below)
+ * can never disagree about which kind a pasted text is.
  */
 export function payloadKindOf(text: unknown): PayloadKind | null {
   if (typeof text !== 'string') return null
-  const trimmed = text.replace(/\s+/g, '')
-  if (trimmed.length > MAX_TEXT_LENGTH) return null
-  if (looksLikeUr(trimmed)) {
+  const strippedOfWhitespace = text.replace(/\s+/g, '')
+  if (strippedOfWhitespace.length <= MAX_TEXT_LENGTH && looksLikeUr(strippedOfWhitespace)) {
     try {
-      const { type } = decodeSinglePart(trimmed)
+      const { type } = decodeSinglePart(strippedOfWhitespace)
       return (Object.keys(PAYLOAD_UR_TYPES) as PayloadKind[]).find((k) => PAYLOAD_UR_TYPES[k] === type) ?? null
     } catch {
       return null
     }
   }
+  const raw = parseRawJson(text)
+  return raw ? rawKindOf(raw) : null
+}
+
+/**
+ * A raw-JSON payload's parsed body (story 14): only the text's ends trimmed, so a
+ * space inside a string value (a memo, say) survives, unlike the all-whitespace-
+ * stripped form a UR is read from. `null` for anything that is not `{…}` JSON,
+ * or past the text bound (OS-FR-24): nothing here is refused for its size.
+ */
+function parseRawJson(text: string): Record<string, unknown> | null {
+  const trimmed = text.trim()
+  if (trimmed.length === 0 || trimmed.length > MAX_TEXT_LENGTH || trimmed[0] !== '{') return null
+  try {
+    const value: unknown = JSON.parse(trimmed)
+    return isPlainObject(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Which of the four raw-JSON shapes (story 14, round-guide.md "Hand-off plate")
+ * `body` is, judged on shape alone, never on whether its contents are valid: the
+ * per-kind decoder (`rawBodyOf`) judges that. Unsigned and Signed carry an
+ * `xrplBench` side-channel (the transaction JSON is otherwise exactly the
+ * ledger's own fields, so the Network cannot be a top-level key there); Request
+ * and Data to Sign are their own envelope, so the Network is a plain top-level
+ * field. Mirrors `PAYLOAD_UR_TYPES`'s dispatch for a UR.
+ */
+function rawKindOf(body: Record<string, unknown>): PayloadKind | null {
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(body, k)
+  const hasXrplBench = has('xrplBench')
+  const looksLikeRequest = has('tx') && has('account')
+  const looksLikeDataToSign = ['sequence', 'fee', 'ledgerIndex'].every(has)
+  // A body whose keys span more than one shape (an `xrplBench` side-channel alongside a
+  // Request's or Data to Sign's own keys) is never a code of this app: malformed, not a
+  // guess at whichever shape matched first.
+  if ([hasXrplBench, looksLikeRequest, looksLikeDataToSign].filter(Boolean).length > 1) return null
+  if (hasXrplBench) {
+    const xb = body.xrplBench
+    if (!isPlainObject(xb)) return null
+    return Object.prototype.hasOwnProperty.call(xb, 'ledgerIndex') ? 'u' : 's'
+  }
+  if (looksLikeRequest) return 'r'
+  if (looksLikeDataToSign) return 'd'
   return null
+}
+
+/** A known `NetworkId` label (`"mainnet"`, `"testnet"`, `"devnet"`) to its
+ * `network_id`, or a value `networkOfId` never resolves (−1: no network ever
+ * carries it), so an unknown label downstream is `bad-network`, exactly as an
+ * unknown numeric `network_id` from a UR is. */
+function networkIdFromLabel(v: unknown): number {
+  return typeof v === 'string' && isNetworkId(v) ? networkIdOf(v) : -1
+}
+
+/**
+ * A raw-JSON body (story 14) converted to exactly the shape `openUr` returns
+ * before `v` and the exact-key check: the same field names, so every per-kind
+ * decoder's existing validation runs unchanged on it (OS-FR-13 to OS-FR-18) —
+ * nothing here duplicates a check. A field this function does not consume is
+ * passed through whole (never copied field-by-field into a fresh object), so
+ * `exactKeys` downstream still refuses an extra one exactly as it would for a
+ * scanned code.
+ */
+function rawBodyOf(raw: Record<string, unknown>, kind: PayloadKind): Decoded<Record<string, unknown>> {
+  switch (kind) {
+    case 'u': {
+      const { xrplBench, ...tx } = raw
+      if (!isPlainObject(xrplBench) || !exactKeys(xrplBench, ['network', 'ledgerIndex'])) return malformed()
+      return { ok: true, value: { network_id: networkIdFromLabel(xrplBench.network), ledger_index: xrplBench.ledgerIndex, tx } }
+    }
+    case 's': {
+      const { xrplBench, ...tx } = raw
+      if (!isPlainObject(xrplBench) || !exactKeys(xrplBench, ['network'])) return malformed()
+      let tx_blob: string
+      try {
+        tx_blob = encode(tx as Parameters<typeof encode>[0])
+      } catch {
+        return malformed()
+      }
+      return { ok: true, value: { network_id: networkIdFromLabel(xrplBench.network), tx_blob } }
+    }
+    case 'r': {
+      if (!exactKeys(raw, ['network', 'requestId', 'buildHash', 'account', 'tx'])) return malformed()
+      return {
+        ok: true,
+        value: { network_id: networkIdFromLabel(raw.network), request_id: raw.requestId, build_hash: raw.buildHash, account: raw.account, tx: raw.tx },
+      }
+    }
+    case 'd': {
+      if (!exactKeys(raw, ['network', 'requestId', 'buildHash', 'sequence', 'fee', 'ledgerIndex'], ['keyState'])) return malformed()
+      const base = {
+        network_id: networkIdFromLabel(raw.network),
+        request_id: raw.requestId,
+        build_hash: raw.buildHash,
+        sequence: raw.sequence,
+        fee: raw.fee,
+        ledger_index: raw.ledgerIndex,
+      }
+      return { ok: true, value: Object.prototype.hasOwnProperty.call(raw, 'keyState') ? { ...base, key_state: raw.keyState } : base }
+    }
+  }
 }
 
 /** The single-code form of builds before story 13 (FR-78's two-device codes): any
@@ -167,6 +298,19 @@ function open(text: unknown, kind: PayloadKind): Decoded<Record<string, unknown>
   const trimmed = text.replace(/\s+/g, '')
   if (trimmed.length > MAX_TEXT_LENGTH) return { ok: false, kind: 'malformed', reason: CODE_UNREADABLE }
   if (!looksLikeUr(trimmed)) {
+    // The raw-JSON text of the Text view's Copy (story 14), read exactly like a scanned code
+    // (round-guide.md "Hand-off plate", "Paste"): the same per-kind checks follow, never a
+    // looser path. `payloadKindOf` above shares `rawKindOf`, so the two can never disagree.
+    const raw = parseRawJson(text)
+    if (raw) {
+      const rawKind = rawKindOf(raw)
+      if (rawKind === null) return { ok: false, kind: 'malformed', reason: NOT_A_CODE }
+      if (rawKind !== kind) return { ok: false, kind: 'wrong-kind', reason: WRONG_KIND[kind] }
+      const converted = rawBodyOf(raw, kind)
+      if (!converted.ok) return converted
+      // Raw text carries no version of its own: it is always read as this build's current one.
+      return { ok: true, value: { v: QR_VERSION, ...converted.value } }
+    }
     // An older build's code is this app's, from a version this one no longer reads.
     return isOlderBuildCode(trimmed) ? { ok: false, kind: 'unknown-version', reason: UNKNOWN_VERSION } : { ok: false, kind: 'malformed', reason: NOT_A_CODE }
   }
@@ -291,6 +435,11 @@ export function encodeRequest(input: { network: NetworkId; requestId: string; bu
   })
 }
 
+/** The Request's raw text (story 14): the readable form of `encodeRequest`'s own input. */
+export function requestRawText(input: { network: NetworkId; requestId: string; buildHash: string; account: string; tx: RequestTx }): string {
+  return rawJson({ network: input.network, requestId: input.requestId, buildHash: input.buildHash, account: input.account, tx: input.tx })
+}
+
 export function encodeDataToSign(input: {
   network: NetworkId
   requestId: string
@@ -309,6 +458,27 @@ export function encodeDataToSign(input: {
     fee: input.fee,
     ledger_index: input.ledgerIndex,
     ...(input.keyState !== undefined ? { key_state: input.keyState } : {}),
+  })
+}
+
+/** The Data to Sign's raw text (story 14): the readable form of `encodeDataToSign`'s own input. */
+export function dataToSignRawText(input: {
+  network: NetworkId
+  requestId: string
+  buildHash: string
+  sequence: number
+  fee: string
+  ledgerIndex: number
+  keyState?: KeyState
+}): string {
+  return rawJson({
+    network: input.network,
+    requestId: input.requestId,
+    buildHash: input.buildHash,
+    sequence: input.sequence,
+    fee: input.fee,
+    ledgerIndex: input.ledgerIndex,
+    ...(input.keyState !== undefined ? { keyState: input.keyState } : {}),
   })
 }
 

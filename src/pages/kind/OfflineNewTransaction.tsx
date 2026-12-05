@@ -34,6 +34,7 @@ import {
   judgeDataToSign,
   ledgerJumpWarning,
   newRequestId,
+  requestRawTextOf,
   requestText,
   roundOf,
   setRound,
@@ -572,6 +573,7 @@ function RequestShown({ wallet, round, headingRef }: { wallet: KeyWalletMeta; ro
   /** A refusal under P-16: its P-17 reason, or `''` for P-16 alone. */
   const [refusal, setRefusal] = useState<string | null>(null)
   const text = requestText(wallet.network, round.build, phase.requestId)
+  const rawText = requestRawTextOf(wallet.network, round.build, phase.requestId)
   useWakeLock(true)
 
   async function onPayload(scanned: string) {
@@ -626,9 +628,15 @@ function RequestShown({ wallet, round, headingRef }: { wallet: KeyWalletMeta; ro
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <SameBuildNotice walletId={wallet.id} keyAddress={wallet.keyAddress} build={round.build} />
-      <HandoffPlate heading={W.DATA_TO_SIGN_NEEDED} headingRef={headingRef} network={wallet.network} text={text} scan={1}>
-        <p className="text-sm">{W.REQUEST_LINE}</p>
-      </HandoffPlate>
+      <HandoffPlate
+        heading={W.DATA_TO_SIGN_NEEDED}
+        headingRef={headingRef}
+        network={wallet.network}
+        text={text}
+        rawText={rawText}
+        scan={1}
+        lines={<p className="text-sm">{W.REQUEST_LINE}</p>}
+      />
       <div className="flex min-w-0 flex-col items-start gap-1">
         <Button type="button" variant="outline" size="sm" onClick={() => changeTransaction(wallet.id, round)}>
           {W.CHANGE_THE_TRANSACTION}
@@ -835,10 +843,21 @@ function Signed({ wallet, round, headingRef }: { wallet: KeyWalletMeta; round: R
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {/* No Send key anywhere (OS-FR-11): the last screen is the signed QR. */}
-      <HandoffPlate heading={W.SIGNED_TRANSACTION_TITLE} headingRef={headingRef} network={wallet.network} text={signed.text} scan={3}>
-        <p className="text-sm">{W.SIGNED_NOT_SENT}</p>
-        <p className="text-sm">{fill(W.SIGNED_VALID_UNTIL, signed.lastLedgerSequence, W.TEN_MINUTES, time)}</p>
-      </HandoffPlate>
+      <HandoffPlate
+        heading={W.SIGNED_TRANSACTION_TITLE}
+        headingRef={headingRef}
+        network={wallet.network}
+        text={signed.text}
+        rawText={signed.rawText}
+        scan={3}
+        signed={{ hash: signed.hash, lastLedgerSequence: signed.lastLedgerSequence }}
+        lines={
+          <>
+            <p className="text-sm">{W.SIGNED_NOT_SENT}</p>
+            <p className="text-sm">{fill(W.SIGNED_VALID_UNTIL, signed.lastLedgerSequence, W.TEN_MINUTES, time)}</p>
+          </>
+        }
+      />
       <KeptPlate wallet={wallet} round={round} kept={signed} restart />
     </div>
   )

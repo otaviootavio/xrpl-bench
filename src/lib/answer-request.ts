@@ -8,6 +8,7 @@ import { checkFunds, tokenAssetKey } from '@/lib/xrpl/funds-check'
 import { FeeAboveCapError, prepareDataToSign, type DataToSignValues } from '@/lib/xrpl/writes'
 import type { SubmittableTransaction } from 'xrpl'
 import {
+  dataToSignRawText,
   encodeDataToSign,
   type AccountSetRequestTx,
   type KeyState,
@@ -44,6 +45,8 @@ export type AnswerResult =
       status: 'answered'
       /** The Data to Sign QR. */
       text: string
+      /** The Text view's raw JSON (story 14): the same values, readably named. */
+      rawText: string
       /** The Account of the answered request: the Transmit step's expected Account (OS-FR-9). */
       account: string
       values: DataToSignValues
@@ -125,7 +128,7 @@ async function dataToSign(wallet: TransmitterMeta, tx: CheckedTx): Promise<{ val
 }
 
 function answered(wallet: TransmitterMeta, request: RequestPayload, values: DataToSignValues, checks: AnswerChecks, keyState?: KeyState): Answered {
-  const text = encodeDataToSign({
+  const input = {
     network: wallet.network,
     requestId: request.request_id,
     buildHash: request.build_hash,
@@ -133,8 +136,10 @@ function answered(wallet: TransmitterMeta, request: RequestPayload, values: Data
     fee: values.fee,
     ledgerIndex: values.ledgerIndex,
     ...(keyState !== undefined ? { keyState } : {}),
-  }).text
-  return { status: 'answered', text, account: request.account, values, checks, tx: request.tx, ...(keyState !== undefined ? { keyState } : {}) }
+  }
+  const text = encodeDataToSign(input).text
+  const rawText = dataToSignRawText(input)
+  return { status: 'answered', text, rawText, account: request.account, values, checks, tx: request.tx, ...(keyState !== undefined ? { keyState } : {}) }
 }
 
 function serverReserves(wallet: TransmitterMeta, ctx: Ctx) {

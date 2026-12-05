@@ -51,14 +51,20 @@ function TabsList({
   count = 6,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.List> & {
-  variant?: 'nav' | 'inline'
+  variant?: 'nav' | 'inline' | 'switch'
   /** `nav` only: how many functions the selector holds. */
   count?: keyof typeof NAV_LAYOUT
 }) {
   return (
     <TabsPrimitive.List
       className={cn(
-        'items-stretch border-b border-border text-muted-foreground',
+        variant === 'switch'
+          ? // DESIGN.md (offline-signing delta) `view-switch`: a recessed field-ground track
+            // (the Range Selector's device, repo-root DESIGN.md), field-recess inset shadow at
+            // 0.16 — the value named for "the network range selector" in the root Shadow
+            // Vocabulary — control-edge border, 2px inset.
+            'inline-flex w-fit items-stretch gap-0.5 rounded-sm border border-input bg-background p-0.5 shadow-[inset_0_1px_2px_0_rgb(0_0_0/0.16)]'
+          : 'items-stretch border-b border-border text-muted-foreground',
         variant === 'nav' && NAV_LAYOUT[count],
         variant === 'inline' && 'inline-flex',
         className,
@@ -68,7 +74,31 @@ function TabsList({
   )
 }
 
-function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+function TabsTrigger({
+  className,
+  variant = 'nav',
+  ...props
+}: React.ComponentProps<typeof TabsPrimitive.Trigger> & { variant?: 'nav' | 'switch' }) {
+  if (variant === 'switch') {
+    return (
+      <TabsPrimitive.Trigger
+        className={cn(
+          'relative inline-flex min-w-0 flex-1 items-center justify-center whitespace-nowrap rounded-[calc(var(--radius)-2px)]',
+          'px-3 py-1 font-legend text-[0.6875rem] font-semibold uppercase tracking-[0.09em] text-muted-foreground',
+          'transition-[background-color,box-shadow,color] duration-75',
+          'pointer-coarse:min-h-11 pointer-coarse:text-xs',
+          // The selected tab: the panel key's raised cap (fill, legend, inner highlight, drop
+          // shadow), a 1px ink edge, and a 2px ink detent along its foot. The other tab stays
+          // muted ink on the track, available rather than disabled (DESIGN.md `view-switch`).
+          'data-[state=active]:border data-[state=active]:border-foreground data-[state=active]:bg-primary',
+          'data-[state=active]:font-bold data-[state=active]:text-primary-foreground',
+          'data-[state=active]:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.14),0_1px_2px_0_rgb(0_0_0/0.28),0_2px_0_0_var(--foreground)]',
+          className,
+        )}
+        {...props}
+      />
+    )
+  }
   return (
     <TabsPrimitive.Trigger
       className={cn(

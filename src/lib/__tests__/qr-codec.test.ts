@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { CODE_UNREADABLE, PAYLOAD_UR_TYPES, decodeSigned, decodeUnsignedForSigning, encodeSigned, encodeUnsigned, networkIdOf, payloadKindOf } from '../qr-codec'
+import { decode, encode, Wallet } from 'xrpl'
+import {
+  ASF_DISABLE_MASTER,
+  CODE_UNREADABLE,
+  PAYLOAD_UR_TYPES,
+  TF_SET_NO_RIPPLE,
+  dataToSignRawText,
+  decodeDataToSign,
+  decodeRequest,
+  decodeSigned,
+  decodeUnsignedForSigning,
+  encodeDataToSign,
+  encodeRequest,
+  encodeSigned,
+  encodeUnsigned,
+  networkIdOf,
+  payloadKindOf,
+  requestRawText,
+  signedRawText,
+  unsignedRawText,
+} from '../qr-codec'
 import { encodeBytes } from '../ur/cbor'
 import { encodeSinglePart } from '../ur/ur'
 
@@ -119,5 +139,192 @@ describe('qr-codec', () => {
     const wrapped = `  ${text.slice(0, 20)}\n${text.slice(20, 40)} \r\n${text.slice(40)}\n`
     expect(decodeUnsignedForSigning(wrapped)).toEqual(decodeUnsignedForSigning(text))
     expect(decodeUnsignedForSigning(wrapped).ok).toBe(true)
+  })
+})
+
+/**
+ * Story 14 (CAP-20, round-guide.md "Hand-off plate"): a raw-JSON paste is read exactly like a
+ * scanned UR code — the same per-kind decoder, never a looser path — so a build made from one
+ * is identical to a build made from the other.
+ */
+describe('qr-codec: raw-JSON payloads (story 14)', () => {
+  const ACCOUNT = Wallet.generate().address
+  const DEST = Wallet.generate().address
+  const REQUEST_ID = '11'.repeat(16)
+  const BUILD_HASH = '22'.repeat(32)
+  const requestTx = { TransactionType: 'Payment' as const, Account: ACCOUNT, Destination: DEST, Amount: '1000000' }
+
+  it.each([
+    [
+      'Payment',
+      (w: InstanceType<typeof Wallet>) => ({
+        TransactionType: 'Payment',
+        Account: w.classicAddress,
+        Destination: w.classicAddress,
+        Amount: '1000000',
+        Fee: '12',
+        Sequence: 1,
+        LastLedgerSequence: 99999,
+      }),
+    ],
+    [
+      'TrustSet',
+      (w: InstanceType<typeof Wallet>) => ({
+        TransactionType: 'TrustSet',
+        Account: w.classicAddress,
+        LimitAmount: { currency: 'USD', issuer: Wallet.generate().classicAddress, value: '1000' },
+        Flags: TF_SET_NO_RIPPLE,
+        Fee: '12',
+        Sequence: 1,
+        LastLedgerSequence: 99999,
+      }),
+    ],
+    [
+      'AccountSet (ASF_DISABLE_MASTER)',
+      (w: InstanceType<typeof Wallet>) => ({
+        TransactionType: 'AccountSet',
+        Account: w.classicAddress,
+        SetFlag: ASF_DISABLE_MASTER,
+        Fee: '12',
+        Sequence: 1,
+        LastLedgerSequence: 99999,
+      }),
+    ],
+    [
+      'SetRegularKey',
+      (w: InstanceType<typeof Wallet>) => ({
+        TransactionType: 'SetRegularKey',
+        Account: w.classicAddress,
+        RegularKey: Wallet.generate().classicAddress,
+        Fee: '12',
+        Sequence: 1,
+        LastLedgerSequence: 99999,
+      }),
+    ],
+  ])("encode(decode(blob)) reproduces the exact blob (case aside) for a signed %s: the assumption signedRawText's round trip depends on, for every shape the offline round signs", (_name, txOf) => {
+    const w = Wallet.generate()
+    const signed = w.sign(txOf(w) as never)
+    expect(encode(decode(signed.tx_blob) as never).toUpperCase()).toBe(signed.tx_blob.toUpperCase())
+  })
+
+  it('an Unsigned raw-JSON text decodes identically to the matching UR', () => {
+    const input = { network: 'testnet' as const, tx, ledgerIndex: 1000 }
+    const raw = unsignedRawText(input)
+    expect(payloadKindOf(raw)).toBe('u')
+    expect(decodeUnsignedForSigning(raw)).toEqual(decodeUnsignedForSigning(encodeUnsigned(input).text))
+    expect(decodeUnsignedForSigning(raw)).toEqual({ ok: true, value: { v: 1, network_id: 1, network: 'testnet', ledger_index: 1000, tx } })
+  })
+
+  it('a Signed raw-JSON text decodes to the same Network and the same blob as the matching UR', () => {
+    const w = Wallet.generate()
+    const signed = w.sign({
+      TransactionType: 'Payment',
+      Account: w.classicAddress,
+      Destination: w.classicAddress,
+      Amount: '1000000',
+      Fee: '12',
+      Sequence: 1,
+      LastLedgerSequence: 99999,
+    } as never)
+    const input = { network: 'mainnet' as const, txBlob: signed.tx_blob }
+    const raw = signedRawText(input)
+    expect(payloadKindOf(raw)).toBe('s')
+    expect(decodeSigned(raw)).toEqual(decodeSigned(encodeSigned(input).text))
+    expect(decodeSigned(raw)).toMatchObject({ ok: true, value: { network: 'mainnet', tx_blob: signed.tx_blob.toUpperCase() } })
+  })
+
+  it('a Request raw-JSON text decodes identically to the matching UR', () => {
+    const input = { network: 'testnet' as const, requestId: REQUEST_ID, buildHash: BUILD_HASH, account: ACCOUNT, tx: requestTx }
+    const raw = requestRawText(input)
+    expect(payloadKindOf(raw)).toBe('r')
+    expect(decodeRequest(raw)).toEqual(decodeRequest(encodeRequest(input).text))
+    expect(decodeRequest(raw)).toMatchObject({ ok: true })
+  })
+
+  it('a Data to Sign raw-JSON text decodes identically to the matching UR, with and without key state', () => {
+    const base = { network: 'testnet' as const, requestId: REQUEST_ID, buildHash: BUILD_HASH, sequence: 5, fee: '12', ledgerIndex: 1000 }
+    for (const input of [base, { ...base, keyState: { regular_key: null, master_key: 'on', signer_list: null } as const }]) {
+      const raw = dataToSignRawText(input)
+      expect(payloadKindOf(raw)).toBe('d')
+      expect(decodeDataToSign(raw)).toEqual(decodeDataToSign(encodeDataToSign(input).text))
+      expect(decodeDataToSign(raw)).toMatchObject({ ok: true })
+    }
+  })
+
+  it('refuses an extra key in xrplBench, on both Unsigned and Signed, as malformed', () => {
+    const unsignedBody = JSON.parse(unsignedRawText({ network: 'testnet', tx, ledgerIndex: 1000 }))
+    expect(decodeUnsignedForSigning(JSON.stringify({ ...unsignedBody, xrplBench: { ...unsignedBody.xrplBench, extra: 1 } }))).toMatchObject({
+      ok: false,
+      kind: 'malformed',
+    })
+    const w = Wallet.generate()
+    const signedTx = w.sign({
+      TransactionType: 'Payment',
+      Account: w.classicAddress,
+      Destination: w.classicAddress,
+      Amount: '1000000',
+      Fee: '12',
+      Sequence: 1,
+      LastLedgerSequence: 99999,
+    } as never)
+    const signedBody = JSON.parse(signedRawText({ network: 'testnet', txBlob: signedTx.tx_blob }))
+    expect(decodeSigned(JSON.stringify({ ...signedBody, xrplBench: { ...signedBody.xrplBench, extra: 1 } }))).toMatchObject({ ok: false, kind: 'malformed' })
+  })
+
+  it('refuses an extra top-level key on Request and Data to Sign raw text as malformed (never silently dropped)', () => {
+    const reqInput = { network: 'testnet' as const, requestId: REQUEST_ID, buildHash: BUILD_HASH, account: ACCOUNT, tx: requestTx }
+    const reqBody = JSON.parse(requestRawText(reqInput))
+    expect(decodeRequest(JSON.stringify({ ...reqBody, extra: 1 }))).toMatchObject({ ok: false, kind: 'malformed' })
+    const dataInput = { network: 'testnet' as const, requestId: REQUEST_ID, buildHash: BUILD_HASH, sequence: 5, fee: '12', ledgerIndex: 1000 }
+    const dataBody = JSON.parse(dataToSignRawText(dataInput))
+    expect(decodeDataToSign(JSON.stringify({ ...dataBody, extra: 1 }))).toMatchObject({ ok: false, kind: 'malformed' })
+  })
+
+  it('refuses a raw-JSON body whose keys span more than one shape, never guessing one over the other', () => {
+    const unsignedBody = JSON.parse(unsignedRawText({ network: 'testnet', tx, ledgerIndex: 1000 }))
+    // `xrplBench` (Unsigned/Signed) alongside a Request's own keys (`tx`, `account`).
+    const withRequestKeys = JSON.stringify({ ...unsignedBody, tx: requestTx, account: ACCOUNT })
+    expect(payloadKindOf(withRequestKeys)).toBeNull()
+    expect(decodeUnsignedForSigning(withRequestKeys)).toEqual({ ok: false, kind: 'malformed', reason: 'That is not an XRPL Bench signing code.' })
+    // `xrplBench` alongside Data to Sign's own keys (`sequence`, `fee`, `ledgerIndex`).
+    const withDataToSignKeys = JSON.stringify({ ...unsignedBody, sequence: 5, fee: '12', ledgerIndex: 1000 })
+    expect(payloadKindOf(withDataToSignKeys)).toBeNull()
+    expect(decodeSigned(withDataToSignKeys)).toEqual({ ok: false, kind: 'malformed', reason: 'That is not an XRPL Bench signing code.' })
+  })
+
+  it('a known network in xrplBench that is not the wallet\'s decodes fine (the screen judges the mismatch); an unknown label is bad-network', () => {
+    const base = JSON.parse(unsignedRawText({ network: 'testnet', tx, ledgerIndex: 1000 }))
+    expect(decodeUnsignedForSigning(JSON.stringify({ ...base, xrplBench: { ...base.xrplBench, network: 'mainnet' } }))).toMatchObject({
+      ok: true,
+      value: { network: 'mainnet' },
+    })
+    expect(decodeUnsignedForSigning(JSON.stringify({ ...base, xrplBench: { ...base.xrplBench, network: 'not-a-network' } }))).toMatchObject({
+      ok: false,
+      kind: 'bad-network',
+    })
+  })
+
+  it('a missing xrplBench on Unsigned or Signed raw text is not read (story 15 adds that), never inferred', () => {
+    expect(decodeUnsignedForSigning(JSON.stringify(tx))).toEqual({ ok: false, kind: 'malformed', reason: 'That is not an XRPL Bench signing code.' })
+  })
+
+  it('refuses the wrong kind of raw-JSON text, exactly as it would a wrong-kind UR', () => {
+    const dataToSignText = dataToSignRawText({ network: 'testnet', requestId: REQUEST_ID, buildHash: BUILD_HASH, sequence: 5, fee: '12', ledgerIndex: 1000 })
+    expect(decodeUnsignedForSigning(dataToSignText)).toMatchObject({ ok: false, kind: 'wrong-kind' })
+    expect(decodeSigned(dataToSignText)).toMatchObject({ ok: false, kind: 'wrong-kind' })
+  })
+
+  it('refuses malformed JSON, and anything past the text bound, exactly as "not a code"', () => {
+    expect(decodeUnsignedForSigning('{not json')).toEqual({ ok: false, kind: 'malformed', reason: 'That is not an XRPL Bench signing code.' })
+    expect(payloadKindOf('{not json')).toBeNull()
+    const huge = unsignedRawText({ network: 'testnet', tx: { ...tx, Memo: 'x'.repeat(200_000) }, ledgerIndex: 1 })
+    expect(payloadKindOf(huge)).toBeNull()
+    expect(decodeUnsignedForSigning(huge)).toMatchObject({ ok: false, kind: 'malformed' })
+  })
+
+  it('ignores whitespace inside a string value of a raw-JSON paste (never the all-whitespace-stripped form a UR takes)', () => {
+    const withSpace = { ...tx, Memo: 'two words' }
+    const raw = unsignedRawText({ network: 'testnet', tx: withSpace, ledgerIndex: 1000 })
+    expect(decodeUnsignedForSigning(raw)).toMatchObject({ ok: true, value: { tx: withSpace } })
   })
 })

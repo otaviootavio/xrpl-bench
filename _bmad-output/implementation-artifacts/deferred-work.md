@@ -772,3 +772,7 @@ Item 8 shipped as a refactor that preserves behaviour (`spec-sendtab-split.md`).
 - source_spec: `_bmad-output/specs/spec-offline-signing/stories/12-retire-operating-another-account-and-two-device-signing.md`
   summary: On first run with an unlisted Seed record (only dropped FR-75 views) left on the device, the Remove all plate says "An App PIN or its failed-attempt count is still stored on this device, left over from a wallet that was removed." and "No wallet is stored here.", while an encrypted Seed is stored.
   evidence: Browser pass on `e44d328`, `s12/r3-first-run-dark.png`. Existing words reused; a sentence for this case needs the owner.
+
+- source_spec: `_bmad-output/specs/spec-offline-signing/stories/14-hand-off-plates-qr-code-text-switch-raw-text-and-copy.md`
+  summary: The Copy/paste air-gap hand-off was verified end to end using a DOM read of the raw-text box as a stand-in for the OS clipboard (`navigator.clipboard.readText()` hung for 30 minutes in the automated browser session); the real clipboard write/read round trip across two actual windows or devices has not been exercised. 320px at 200% text zoom was also not separately measured for the new switch and raw-text box.
+  evidence: Review round one, 2026-12-05. Story file's own Verification section discloses both gaps; needs a human with two real devices/windows and a zoomed 320px pass.

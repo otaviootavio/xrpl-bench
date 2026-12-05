@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { TransmitterMeta } from '@/lib/crypto/keystore'
 import { decode } from 'xrpl'
-import { encodeUnsigned, type KeyState } from '@/lib/qr-codec'
+import { encodeUnsigned, unsignedRawText, type KeyState } from '@/lib/qr-codec'
 import { builtTransaction, canonicalLimit, type MasterKeyBuild, type RegularKeyBuild, type TrustLineBuild } from '@/lib/offline-round'
 import { OFFLINE_LEDGER_WINDOW } from '@/lib/offline-window'
 import { preflight, type AnswerChecks, type CheckedTx } from '@/lib/answer-request'
@@ -48,6 +48,8 @@ export type MakeResult =
       status: 'made'
       /** The Unsigned Transaction QR: `{v, network_id, ledger_index, tx}`. */
       text: string
+      /** The Text view's raw JSON (story 14): the tx fields plus the `xrplBench` side-channel. */
+      rawText: string
       tx: Record<string, unknown>
       /** The validated ledger index it was built on: the envelope's. */
       ledgerIndex: number
@@ -81,7 +83,16 @@ export async function makeUnsigned(wallet: TransmitterMeta, build: TransmitterBu
     LastLedgerSequence: values.ledgerIndex + OFFLINE_LEDGER_WINDOW,
   }
   const text = encodeUnsigned({ network: wallet.network, tx, ledgerIndex: values.ledgerIndex }).text
-  return { status: 'made', text, tx, ledgerIndex: values.ledgerIndex, checks: checked.checks, ...(checked.keyState !== undefined ? { keyState: checked.keyState } : {}) }
+  const rawText = unsignedRawText({ network: wallet.network, tx, ledgerIndex: values.ledgerIndex })
+  return {
+    status: 'made',
+    text,
+    rawText,
+    tx,
+    ledgerIndex: values.ledgerIndex,
+    checks: checked.checks,
+    ...(checked.keyState !== undefined ? { keyState: checked.keyState } : {}),
+  }
 }
 
 /** Keys sorted at every level, a missing `Flags` read as 0, hex letter case aside. */

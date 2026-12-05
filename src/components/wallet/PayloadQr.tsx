@@ -96,6 +96,9 @@ function AnimatedQr({
   if (failed) return <p role="status" className="text-xs">The QR code could not be drawn.</p>
   return (
     <div className="flex flex-col items-start gap-2" data-testid="animated-qr">
+      {/* P-64, directly above the code (DESIGN.md `qr-handoff-plate`, round-guide.md "Hand-off
+          plate": the instruction before the code it instructs), never beside it. */}
+      <p className="text-xs text-muted-foreground">{ANIMATED_QR_CAPTION}</p>
       {drawn ? (
         <div className="panel-plate rounded-md bg-white p-2">
           {/* The last drawn frame stays up until the next is ready: no blank between frames. */}
@@ -120,7 +123,6 @@ function AnimatedQr({
           {ANIMATED_QR_KEYS.next}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">{ANIMATED_QR_CAPTION}</p>
     </div>
   )
 }

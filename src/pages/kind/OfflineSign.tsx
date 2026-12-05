@@ -303,9 +303,19 @@ function SameBuild({ walletId, buildHash, scope }: { walletId: string; buildHash
 function Signed({ wallet, signed, window, headingRef }: { wallet: KeyWalletMeta; signed: SignedUnsigned; window: number; headingRef: HeadingRef }) {
   const time = new Date(signed.signedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   return (
-    <HandoffPlate heading={W.SIGNED_TRANSACTION_TITLE} headingRef={headingRef} network={wallet.network} text={signed.text}>
-      <p className="text-sm">{W.SIGNED_NOT_SENT}</p>
-      <p className="text-sm">{fill(W.SIGNED_VALID_UNTIL, signed.lastLedgerSequence, W.windowMinutes(window), time)}</p>
-    </HandoffPlate>
+    <HandoffPlate
+      heading={W.SIGNED_TRANSACTION_TITLE}
+      headingRef={headingRef}
+      network={wallet.network}
+      text={signed.text}
+      rawText={signed.rawText}
+      signed={{ hash: signed.hash, lastLedgerSequence: signed.lastLedgerSequence }}
+      lines={
+        <>
+          <p className="text-sm">{W.SIGNED_NOT_SENT}</p>
+          <p className="text-sm">{fill(W.SIGNED_VALID_UNTIL, signed.lastLedgerSequence, W.windowMinutes(window), time)}</p>
+        </>
+      }
+    />
   )
 }

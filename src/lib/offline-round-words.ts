@@ -112,6 +112,22 @@ export const KEEP_IT_UNLOCKED = 'Keep it unlocked'
 export const MAKE_THE_CODE_LARGER = 'Make the code larger'
 export const BACK = 'Back'
 
+/**
+ * Story 14 (CAP-20, round-guide.md): the hand-off plate's QR / Text switch, the
+ * Text view's own line and Copy. Approved by the owner 2026-11-16, copied from
+ * `consequence-texts.md`'s P-66 to P-91 table (this story's own instruction: the
+ * general P-66..88 rule points at EXPERIENCE.md, which carries the same rows;
+ * `consequence-texts.md` is the one compared in the test, since it is the spec's
+ * own, more stable copy — see Implementation Notes).
+ */
+export const VIEW_SWITCH = { qrCode: 'QR code', text: 'Text' } as const
+/** P-71: the Copy key, and its line after a copy (`role="status"`, stays). */
+export const COPY_THE_TEXT = 'Copy the text'
+export const COPIED_THE_TEXT = 'The app copied the text.'
+/** P-72: the Text view's own line, directly above the raw-text box. */
+export const TEXT_VIEW_LINE =
+  'This text has the same data as the code. If you cannot scan the code, paste this text in the other wallet.'
+
 /** P-28: the Transmitter answer screen, failed read, and its key. */
 export const ANSWER_READ_FAILED = 'The app cannot read the ledger. The app did not make data to sign.'
 export const READ_AGAIN = 'Read again'

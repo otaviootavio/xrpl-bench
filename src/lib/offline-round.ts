@@ -5,7 +5,21 @@ import { NETWORKS, type NetworkId } from '@/lib/xrpl/networks'
 import { feeWithinCap } from '@/lib/xrpl/money'
 import { signPrepared } from '@/lib/xrpl/writes'
 import { offlineSigningHandleFor, type SigningContext } from '@/lib/crypto/keystore'
-import { ASF_DISABLE_MASTER, decodeDataToSign, encodeRequest, encodeSigned, isCanonicalLimit, payloadKindOf, TF_SET_NO_RIPPLE, type DataToSignPayload, type PayloadKind, type SignerListState, type RequestTx } from '@/lib/qr-codec'
+import {
+  ASF_DISABLE_MASTER,
+  decodeDataToSign,
+  encodeRequest,
+  encodeSigned,
+  isCanonicalLimit,
+  payloadKindOf,
+  requestRawText,
+  signedRawText,
+  TF_SET_NO_RIPPLE,
+  type DataToSignPayload,
+  type PayloadKind,
+  type SignerListState,
+  type RequestTx,
+} from '@/lib/qr-codec'
 import { LEDGER_FLOORS, MAX_RECEIVED_LEDGER_INDEX, OFFLINE_LEDGER_WINDOW } from '@/lib/offline-window'
 import { WRONG_KIND } from '@/lib/transmitter-words'
 import { DATA_REFUSAL, SIGNER_LIST_VALUE } from '@/lib/offline-round-words'
@@ -170,6 +184,12 @@ export function requestText(network: NetworkId, build: OfflineBuild, requestId: 
   return encodeRequest({ network, requestId, buildHash: buildHashOf(build), account: build.account, tx: builtTransaction(build) }).text
 }
 
+/** The request's raw text (story 14): the same values as `requestText`, read exactly like a
+ * scanned code when pasted back (`qr-codec.ts` `rawBodyOf`). */
+export function requestRawTextOf(network: NetworkId, build: OfflineBuild, requestId: string): string {
+  return requestRawText({ network, requestId, buildHash: buildHashOf(build), account: build.account, tx: builtTransaction(build) })
+}
+
 /** The request this Wallet is waiting for an answer to: `null` after a lock or before one is shown. */
 export interface KeptRequest {
   requestId: string
@@ -263,6 +283,9 @@ export function ledgerJumpWarning(
 /** The signed QR and what its plate states. The blob is held in memory only, while the round lasts. */
 export interface SignedRound {
   text: string
+  /** The Text view's raw JSON (story 14): the transaction fields with `SigningPubKey`/
+   * `TxnSignature`, plus the Network side-channel. Never signed or sent; held in memory only. */
+  rawText: string
   hash: string
   sequence: number
   fee: string
@@ -290,6 +313,7 @@ export async function signRound(
   const signed = await signPrepared(signing, tx)
   return {
     text: encodeSigned({ network: wallet.network, txBlob: signed.tx_blob }).text,
+    rawText: signedRawText({ network: wallet.network, txBlob: signed.tx_blob }),
     hash: signed.hash,
     sequence: tx.Sequence as number,
     fee: tx.Fee as string,

@@ -2,7 +2,7 @@
 title: 'Validity window on the Transmitter'
 type: 'feature'
 created: '2026-12-06'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []

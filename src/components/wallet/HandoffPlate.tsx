@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PayloadQr } from '@/components/wallet/PayloadQr'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { WRAPPING_KEYS } from '@/components/wallet/wrapping-keys'
-import { BACK, COPIED_THE_TEXT, COPY_THE_TEXT, MAKE_THE_CODE_LARGER, QR_ALT, SCAN_COUNT, TEXT_VIEW_LINE, VIEW_SWITCH } from '@/lib/offline-round-words'
+import { BACK, COPIED_THE_TEXT, COPY_THE_TEXT, MAKE_THE_CODE_LARGER, QR_ALT, TEXT_VIEW_LINE, VIEW_SWITCH } from '@/lib/offline-round-words'
 import { STILL_VALID_WARNING, TRANSACTION_HASH, fill } from '@/lib/transmit-words'
 import { NETWORKS, type NetworkId } from '@/lib/xrpl/networks'
 
@@ -26,7 +26,7 @@ import { NETWORKS, type NetworkId } from '@/lib/xrpl/networks'
  * `lines` are the plate's own instruction lines (P-9, P-33, P-57, P-12), shown
  * between the Network row and the switch — never the screen-specific data
  * (checks, key state, warnings) that `children` still carries, now after Copy.
- * `scan` is the round's scan count, shown under the code ("Scan 1 of 3").
+ * There is no scan-count caption (round-guide.md "Hand-off plate", story 17: "Scan {n} of 3" is retired).
  * `signed` names the Signed plate only: its hash (shown after the code, in
  * both views) and the LastLedgerSequence P-24 is filled with after a copy.
  */
@@ -36,7 +36,6 @@ export function HandoffPlate({
   network,
   text,
   rawText,
-  scan,
   payload,
   lines,
   signed,
@@ -45,7 +44,6 @@ export function HandoffPlate({
   heading: string
   /** The payload's name in the QR's text alternative when the heading is not its title (the Unsigned plate, headed by P-33). */
   payload?: string
-  scan?: 1 | 2 | 3
   headingRef?: RefObject<HTMLHeadingElement | null>
   network: NetworkId
   /** The QR's own `ur:` text. Unchanged by story 14: the QR view is still fountain codes. */
@@ -100,7 +98,6 @@ export function HandoffPlate({
         <TabsContent value="qr" className="mt-3 flex min-w-0 flex-col gap-2">
           {/* An animated code's own P-64 caption sits directly above it, inside `PayloadQr`. */}
           <PayloadQr text={text} alt={alt} />
-          {scan !== undefined && <p className="text-xs text-muted-foreground">{fill(SCAN_COUNT, scan)}</p>}
           <div>
             <Button type="button" variant="outline" size="sm" onClick={() => setLarge(true)}>
               {MAKE_THE_CODE_LARGER}

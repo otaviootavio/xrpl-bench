@@ -51,7 +51,7 @@ describe('Transmit, real answerRequest, failed read (OS-FR-15, FR-59)', () => {
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <TooltipProvider>
-          <TransmitScreen wallet={unsynced} />
+          <TransmitScreen wallet={unsynced} onBack={() => {}} />
         </TooltipProvider>
       </QueryClientProvider>,
     )

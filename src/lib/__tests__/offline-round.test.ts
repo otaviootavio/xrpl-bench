@@ -175,8 +175,8 @@ describe('the assembled window is a UInt32 (story 6 review)', () => {
 describe('the kept round lives in memory and a lock erases it (OS-FR-13, OS-FR-16)', () => {
   beforeEach(() => resetRounds())
   it('erases the rounds of the closed lock only', () => {
-    setRound('w1', { lockId: 'L1', build, phase: { name: 'request', requestId } })
-    setRound('w2', { lockId: 'L2', build, phase: { name: 'reviewed' } })
+    setRound('w1', { lockId: 'L1', build, phase: { name: 'request', requestId }, now: 2 })
+    setRound('w2', { lockId: 'L2', build, phase: { name: 'reviewed' }, now: 1 })
     eraseRoundsOfLocks(['L1'])
     expect(roundOf('w1')).toBeNull()
     expect(roundOf('w2')).not.toBeNull()

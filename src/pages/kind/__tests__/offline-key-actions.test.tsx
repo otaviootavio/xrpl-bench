@@ -77,7 +77,7 @@ const wallet: KeyWalletMeta = {
 function mount(w: KeyWalletMeta = wallet) {
   render(
     <TooltipProvider>
-      <OfflineNewTransaction wallet={w} />
+      <OfflineNewTransaction wallet={w} onBack={() => {}} />
     </TooltipProvider>,
   )
 }
@@ -125,8 +125,23 @@ afterEach(cleanup)
 const SIGNED = { text: encodeSigned({ network: 'testnet', txBlob: 'ABCD' }).text, hash: 'A'.repeat(64), sequence: 9, fee: '12', lastLedgerSequence: INDEX + 150, signedAt: 1_700_000_000_000 }
 const pick = (type: string) => fireEvent.click(screen.getByRole('radio', { name: type }))
 const review = () => fireEvent.click(screen.getByRole('button', { name: W.SHIPPED_KEYS.review }))
-const showRequest = () => fireEvent.click(screen.getByRole('button', { name: W.SHOW_THE_REQUEST }))
+/** "Show the request" opens step 2 directly (round-guide.md); this suite only ever wants to
+ * reach step 4's scanner after, so it also navigates through the waiting step 3 ("Yes") and
+ * opens row 4 — every call site here immediately pastes a Data to Sign. */
+async function showRequest() {
+  fireEvent.click(screen.getByRole('button', { name: W.SHOW_THE_REQUEST }))
+  fireEvent.click(await screen.findByRole('button', { name: W.BACK_TO_THE_STEPS }))
+  fireEvent.click(await screen.findByRole('button', { name: W.WAIT_WORDS.forDataToSign }))
+  fireEvent.click(await screen.findByRole('button', { name: W.YES }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Scan the data to sign' }))
+}
 const P29 = 'Unknown. The app cannot read this value.'
+/** A Data to Sign read that passes (judged "ok") dwells on step 4, then opens the progress page
+ * with row 5 Now; this suite then presses it to see the signing review's content. */
+async function openSigningReview() {
+  await waitFor(() => expect(screen.getByRole('table')).toBeTruthy(), { timeout: 2000 })
+  fireEvent.click(await screen.findByRole('button', { name: 'Sign the transaction' }))
+}
 async function sign() {
   await act(async () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sign' }))
@@ -273,24 +288,32 @@ describe('Master key (story 8, P-47; W4)', () => {
   })
 })
 
-/** Builds a Regular Key set to OTHER and opens the request. */
-function regularKeyRequest() {
+/** Builds a Regular Key set to OTHER, opens the request and navigates to step 4's scanner. */
+async function regularKeyRequest() {
   pick(W.REGULAR_KEY_TYPE)
   fireEvent.change(screen.getByLabelText(W.SHIPPED_KEYS.regularKeyAddress), { target: { value: OTHER } })
   review()
-  showRequest()
+  await showRequest()
 }
-function masterOffRequest() {
+async function masterOffRequest() {
   pick(W.MASTER_KEY_TYPE)
   review()
-  showRequest()
+  await showRequest()
+}
+
+/** Step 6 → "Back to the steps" → row 7 (waiting) Now → "Yes" → step 8 (Record the result). */
+async function toStep8() {
+  fireEvent.click(await screen.findByRole('button', { name: W.BACK_TO_THE_STEPS }))
+  fireEvent.click(await screen.findByRole('button', { name: W.WAIT_WORDS.forResult }))
+  fireEvent.click(await screen.findByRole('button', { name: W.YES }))
 }
 
 describe('the signing review of a key change (OS-FR-16, OS-FR-21)', () => {
   it('shows the key state the Data to Sign carries, and W5 when a set key is replaced', async () => {
     mount()
-    regularKeyRequest()
+    await regularKeyRequest()
     paste(dataFor(keptRequest(), { keyState: { regular_key: DEST, master_key: 'on', signer_list: null } }))
+    await openSigningReview()
     expect(await screen.findByRole('heading', { name: 'You are signing for Testnet' })).toBeTruthy()
     expect(screen.getByText(W.W5_SENTENCE)).toBeTruthy()
     expect(screen.getByText(W.SHIPPED_KEYS.masterKeyOn)).toBeTruthy()
@@ -300,20 +323,22 @@ describe('the signing review of a key change (OS-FR-16, OS-FR-21)', () => {
 
   it('no Regular Key set: "None.", no W5; an unknown state: P-29 twice, no W5', async () => {
     mount()
-    regularKeyRequest()
+    await regularKeyRequest()
     const k = keptRequest()
     paste(dataFor(k, { keyState: { regular_key: null, master_key: 'on', signer_list: null } }))
+    await openSigningReview()
     await waitFor(() => expect(screen.getAllByText('None.')).toHaveLength(2))
     expect(screen.queryByText(W.W5_SENTENCE)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: W.DO_NOT_SIGN }))
     paste(dataFor(k, { keyState: 'unknown' }))
+    await openSigningReview()
     await waitFor(() => expect(screen.getAllByText(P29)).toHaveLength(3))
     expect(screen.queryByText(W.W5_SENTENCE)).toBeNull()
   })
 
   it('a key change without a key state, or a trust line with one, is malformed (P-17)', async () => {
     mount()
-    regularKeyRequest()
+    await regularKeyRequest()
     paste(dataFor(keptRequest()))
     await waitFor(() => expect(alertText()).toContain(W.DATA_REFUSAL.malformed))
     cleanup()
@@ -323,7 +348,7 @@ describe('the signing review of a key change (OS-FR-16, OS-FR-21)', () => {
     fireEvent.change(screen.getByLabelText(W.SHIPPED_KEYS.issuerAddress), { target: { value: DEST } })
     fireEvent.change(screen.getByLabelText(W.SHIPPED_KEYS.currencyCode), { target: { value: 'USD' } })
     review()
-    showRequest()
+    await showRequest()
     paste(dataFor(keptRequest(), { keyState: { regular_key: null, master_key: 'on', signer_list: null } }))
     await waitFor(() => expect(alertText()).toContain(W.DATA_REFUSAL.malformed))
   })
@@ -331,8 +356,9 @@ describe('the signing review of a key change (OS-FR-16, OS-FR-21)', () => {
   it('master key off on Testnet: W4\'s sentence above Sign; no phrase; Sign signs', async () => {
     h.sign.mockResolvedValue(SIGNED)
     mount()
-    masterOffRequest()
+    await masterOffRequest()
     paste(dataFor(keptRequest(), { keyState: { regular_key: OTHER, master_key: 'on', signer_list: null } }))
+    await openSigningReview()
     expect(await screen.findByText(W.W4_SENTENCE)).toBeTruthy()
     expect(screen.queryByLabelText(W.SHIPPED_KEYS.offPhraseLabel)).toBeNull()
     await sign()
@@ -344,7 +370,7 @@ describe('the signing review of a key change (OS-FR-16, OS-FR-21)', () => {
     h.sign.mockResolvedValue({ ...SIGNED, text: encodeSigned({ network: 'mainnet', txBlob: 'ABCD' }).text })
     const main = { ...wallet, network: 'mainnet' as const }
     mount(main)
-    masterOffRequest()
+    await masterOffRequest()
     const r = roundOf(wallet.id)!
     if (r.phase.name !== 'request') throw new Error('not on the request')
     paste(
@@ -353,6 +379,7 @@ describe('the signing review of a key change (OS-FR-16, OS-FR-21)', () => {
         ledgerIndex: LEDGER_FLOORS.mainnet.index + 10, keyState: { regular_key: OTHER, master_key: 'on', signer_list: null },
       }).text,
     )
+    await openSigningReview()
     const phrase = await screen.findByLabelText(W.SHIPPED_KEYS.offPhraseLabel)
     expect(screen.getByText(W.W4_SENTENCE).compareDocumentPosition(phrase) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const signKey = screen.getByRole('button', { name: 'Sign' })
@@ -370,8 +397,9 @@ describe('the signing review of a key change (OS-FR-16, OS-FR-21)', () => {
     pick(W.MASTER_KEY_TYPE)
     pick(W.TURN_ON_THE_MASTER_KEY)
     review()
-    showRequest()
+    await showRequest()
     paste(dataFor(keptRequest(), { keyState: { regular_key: OTHER, master_key: 'off', signer_list: null } }))
+    await openSigningReview()
     expect(await screen.findByText(W.SHIPPED_KEYS.masterKeyOff)).toBeTruthy()
     expect(screen.queryByText(W.W4_SENTENCE)).toBeNull()
   })
@@ -389,21 +417,23 @@ describe('Same Build and the retry table work for every type (OS-FR-16)', () => 
 })
 
 it.each([
-  ['a trust line', () => {
+  ['a trust line', async () => {
     pick(W.TRUST_LINE)
     fireEvent.change(screen.getByLabelText(W.SHIPPED_KEYS.issuerAddress), { target: { value: DEST } })
     fireEvent.change(screen.getByLabelText(W.SHIPPED_KEYS.currencyCode), { target: { value: 'USD' } })
     review()
-    showRequest()
+    await showRequest()
   }, undefined],
   ['a Regular Key', regularKeyRequest, { regular_key: null, master_key: 'on', signer_list: null } as KeyState],
   ['master key off', masterOffRequest, { regular_key: OTHER, master_key: 'on', signer_list: null } as KeyState],
 ])('no ledger client is ever asked for during a round of %s (OS-FR-13)', async (_n, toRequestOf, keyState) => {
   h.sign.mockResolvedValue(SIGNED)
   mount()
-  toRequestOf()
+  await toRequestOf()
   paste(dataFor(keptRequest(), keyState ? { keyState } : {}))
+  await openSigningReview()
   await sign()
+  await toStep8()
   await screen.findByText(W.KEPT_TITLE)
   expect(h.getXrplClient).not.toHaveBeenCalled()
   expect(h.holdXrplClient).not.toHaveBeenCalled()
@@ -421,8 +451,9 @@ it('a 40-hex currency shows in full on the review (story 8 review round two)', a
 
 it('the signing review of a key change has the "Key state" heading and the signer list', async () => {
   mount()
-  regularKeyRequest()
+  await regularKeyRequest()
   paste(dataFor(keptRequest(), { keyState: { regular_key: null, master_key: 'on', signer_list: { signers: 4, quorum: 3 } } }))
+  await openSigningReview()
   expect(await screen.findByRole('heading', { name: W.KEY_STATE })).toBeTruthy()
   expect(screen.getByText('4 signers, quorum 3')).toBeTruthy()
 })
@@ -458,21 +489,24 @@ describe('story 11: W1, P-30 and W2 on the Offline route (OS-FR-21, EXPERIENCE F
     pick(W.REGULAR_KEY_TYPE)
     pick(W.REMOVE_THE_REGULAR_KEY)
     review()
-    showRequest()
+    await showRequest()
     paste(dataFor(keptRequest(), { keyState: { regular_key: DEST, master_key: 'on', signer_list: null } }))
+    await openSigningReview()
     expect(await screen.findByText(W.W5_SENTENCE)).toBeTruthy()
     cleanup()
     resetRounds()
     mount()
-    masterOffRequest()
+    await masterOffRequest()
     paste(dataFor(keptRequest(), { keyState: { regular_key: HOLE, master_key: 'on', signer_list: null } }))
+    await openSigningReview()
     const w2 = await screen.findByText(W.W2_SENTENCE)
     expect(w2.compareDocumentPosition(screen.getByText(W.W4_SENTENCE)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     cleanup()
     resetRounds()
     mount()
-    masterOffRequest()
+    await masterOffRequest()
     paste(dataFor(keptRequest(), { keyState: { regular_key: OTHER, master_key: 'on', signer_list: null } }))
+    await openSigningReview()
     expect(await screen.findByText(W.W4_SENTENCE)).toBeTruthy()
     expect(screen.queryByText(W.W2_SENTENCE)).toBeNull()
   })
@@ -486,8 +520,9 @@ describe('owner 2026-11-15: black-hole Regular Key with the master key off, on t
     pick(W.REGULAR_KEY_TYPE)
     fireEvent.change(screen.getByLabelText(W.SHIPPED_KEYS.regularKeyAddress), { target: { value: HOLE } })
     review()
-    showRequest()
+    await showRequest()
     paste(dataFor(keptRequest(), { network: 'mainnet', keyState: { regular_key: OTHER, master_key: 'off', signer_list: null } }))
+    await openSigningReview()
     const sign = await screen.findByRole('button', { name: 'Sign' })
     expect(sign.getAttribute('aria-disabled')).toBe('true')
     fireEvent.change(screen.getByLabelText(/Type “turn off”/), { target: { value: 'turn off' } })
@@ -500,8 +535,9 @@ describe('owner 2026-11-15: black-hole Regular Key with the master key off, on t
     pick(W.REGULAR_KEY_TYPE)
     fireEvent.change(screen.getByLabelText(W.SHIPPED_KEYS.regularKeyAddress), { target: { value: HOLE } })
     review()
-    showRequest()
+    await showRequest()
     paste(dataFor(keptRequest(), { network: 'mainnet', keyState: { regular_key: OTHER, master_key: 'off', signer_list: { signers: 2, quorum: 2 } } }))
+    await openSigningReview()
     await screen.findByRole('button', { name: 'Sign' })
     expect(screen.queryByLabelText(/Type “turn off”/)).toBeNull()
   })

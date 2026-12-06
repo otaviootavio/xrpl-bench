@@ -17,6 +17,7 @@ import { OfflineNewTransaction } from './OfflineNewTransaction'
 import { OfflineSigned } from './OfflineSigned'
 import { OfflineSign } from './OfflineSign'
 import { TransmitterNewTransaction } from './TransmitterNewTransaction'
+import { useRoundFocus } from '@/store/round-focus'
 
 const SETTINGS = { value: 'wallet', label: 'Local settings' } as const
 
@@ -26,6 +27,14 @@ const SETTINGS = { value: 'wallet', label: 'Local settings' } as const
  * itself (OS-FR-1, CAP-1). An Offline Wallet's screens never ask the pool for a
  * client; a Transmitter's Transmit asks for one only to answer a request or to
  * send (story 6), and its Synced screens read through their own hooks.
+ *
+ * Focus mode (round-guide.md "Focus mode", story 17): while a round view is
+ * mounted and active (`useRoundFocus()`), the function selector (`TabsList`) is
+ * hidden — `AppHeader`'s "Back to Wallet" is the only way out — but `Tabs`/
+ * `TabsContent` stay mounted underneath, so the round's own tab selection
+ * survives a focus-mode entry/exit. "Back to Wallet" always lands on Local
+ * settings (`SETTINGS.value`), never the round's own tab, so each round-hosting
+ * panel's `render` is handed `onBack` to pass down to its screen.
  */
 function KindShell({
   wallet,
@@ -39,10 +48,11 @@ function KindShell({
   panels: ReadonlyArray<{
     value: string
     label: string
-    render: () => ReactNode
+    render: (onBack: () => void) => ReactNode
   }>
 }) {
   const route = useRoute()
+  const focus = useRoundFocus()
   // A task screen returns to the tab that opened it: Local settings.
   // A change of kind that just made this Wallet Offline lands on Local settings, with its result (OS-FR-5).
   const [tab, setTab] = useState<string>(isTaskRoute(route) || peekKindChanged(wallet.id) !== null ? SETTINGS.value : first)
@@ -50,21 +60,24 @@ function KindShell({
   if (isTaskRoute(route)) return <WalletScreens route={route} />
   // A screen that went away (a Transmitter's Sync removed) falls back to the first one.
   const value = tab === SETTINGS.value || panels.some((p) => p.value === tab) ? tab : first
+  const onBack = () => setTab(SETTINGS.value)
   return (
     <Tabs value={value} onValueChange={setTab}>
       {/* `data-testid`: a routed screen (Transmit, Sign) can carry its own switch (the round
           scan plate, story 16), so a test distinguishes the wallet's own function selector. */}
-      <TabsList count={count} data-testid="kind-nav">
-        {panels.map((p) => (
-          <TabsTrigger key={p.value} value={p.value}>
-            {p.label}
-          </TabsTrigger>
-        ))}
-        <TabsTrigger value={SETTINGS.value}>{SETTINGS.label}</TabsTrigger>
-      </TabsList>
+      {!focus && (
+        <TabsList count={count} data-testid="kind-nav">
+          {panels.map((p) => (
+            <TabsTrigger key={p.value} value={p.value}>
+              {p.label}
+            </TabsTrigger>
+          ))}
+          <TabsTrigger value={SETTINGS.value}>{SETTINGS.label}</TabsTrigger>
+        </TabsList>
+      )}
       {panels.map((p) => (
         <TabsContent key={p.value} value={p.value}>
-          {p.render()}
+          {p.render(onBack)}
         </TabsContent>
       ))}
       <TabsContent value={SETTINGS.value}>
@@ -91,7 +104,7 @@ export function OfflineWallet({ wallet }: { wallet: KeyWalletMeta }) {
         {
           value: 'new-transaction',
           label: s.newTransaction.label,
-          render: () => <OfflineNewTransaction wallet={wallet} />,
+          render: (onBack) => <OfflineNewTransaction wallet={wallet} onBack={onBack} />,
         },
         {
           value: 'sign',
@@ -126,7 +139,7 @@ export function TransmitterWallet({ wallet }: { wallet: TransmitterMeta }) {
   const transmit = {
     value: 'transmit',
     label: s.transmit.label,
-    render: () => <TransmitScreen wallet={wallet} />,
+    render: (onBack: () => void) => <TransmitScreen wallet={wallet} onBack={onBack} />,
   }
   return (
     <>

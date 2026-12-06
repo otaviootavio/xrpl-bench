@@ -62,7 +62,7 @@ function mount(wallet: TransmitterMeta) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
-        <TransmitScreen wallet={wallet} />
+        <TransmitScreen wallet={wallet} onBack={() => {}} />
       </TooltipProvider>
     </QueryClientProvider>,
   )

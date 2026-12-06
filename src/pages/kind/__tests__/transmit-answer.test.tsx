@@ -4,11 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * The Transmitter answers a Data-to-Sign Request on Transmit (story 6; OS-FR-15,
- * EXPERIENCE "Transmitter answer"), then expects the answered Account at the
- * Transmit step (OS-FR-9). Real: the codec, the preview checks on real signed
- * blobs, the words. Faked: `answerRequest` (its reads are pinned in
- * `answer-request.test.ts`) and the ledger call `transmitSignedTransaction`.
+ * The Transmitter answers a Data-to-Sign Request on Transmit (story 6, story 17;
+ * OS-FR-15, EXPERIENCE "Transmitter answer", round-guide.md), then expects the
+ * answered Account at the Transmit step (OS-FR-9). Real: the codec, the preview
+ * checks on real signed blobs, the words, the round guide's step tables. Faked:
+ * `answerRequest` (its reads are pinned in `answer-request.test.ts`) and the
+ * ledger call `transmitSignedTransaction`.
  */
 const h = vi.hoisted(() => ({ transmit: vi.fn(), answer: vi.fn() }))
 vi.mock('@/lib/xrpl/writes', async (importOriginal) => {
@@ -26,6 +27,7 @@ import type { TransmitterMeta } from '@/lib/crypto/keystore'
 import * as R from '@/lib/offline-round-words'
 import { CONFIRM_ACCOUNT, UNSIGNED_ON_TRANSMIT } from '@/lib/transmitter-words'
 import { queryKeys } from '@/lib/xrpl/query-keys'
+import { clearTransmitterRound, resetTransmitterRounds, transmitterRoundOf } from '@/lib/transmitter-round'
 
 // Signed once in Node by xrpl.js (see transmit-screen.test.tsx): 1 XRP to DEST, LastLedgerSequence 4321.
 const master = 'rG31cLyErnqeVj2eomEjBZtq7PYaupGYzL'
@@ -53,7 +55,7 @@ function mount(wallet: TransmitterMeta = unsynced, client: QueryClient = new Que
   return render(
     <QueryClientProvider client={client}>
       <TooltipProvider>
-        <TransmitScreen wallet={wallet} />
+        <TransmitScreen wallet={wallet} onBack={() => {}} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
@@ -66,10 +68,31 @@ function paste(text: string) {
   fireEvent.change(scanner.getByLabelText(/Paste the text of a code/), { target: { value: text } })
   fireEvent.click(scanner.getByRole('button', { name: 'Use the pasted text' }))
 }
+/** A passing request read starts the round (story 17) and opens the progress page; row 2
+ * ("Show the data to sign") is pressed to see what the answer checked. */
+async function openDataToSign() {
+  fireEvent.click(await screen.findByRole('button', { name: R.SHOW_ROW_WORDS.dataToSign }))
+}
+/** From the progress page (row 2 Now, right after a passing request read), to step 4's
+ * signed-transaction scanner: open row 2, back to the steps, the waiting question, "Yes", row 4. */
+async function toSignedScanner() {
+  await openDataToSign()
+  fireEvent.click(await screen.findByRole('button', { name: R.BACK_TO_THE_STEPS }))
+  fireEvent.click(await screen.findByRole('button', { name: R.WAIT_WORDS.forSignedTransaction }))
+  fireEvent.click(await screen.findByRole('button', { name: R.YES }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Scan the signed transaction' }))
+}
+/** A signed-transaction read that passes dwells on step 4, then opens the progress page with
+ * row 5 Now; this suite presses it to see the Transmit (Send) page. */
+async function openSend() {
+  await waitFor(() => expect(screen.getByRole('table')).toBeTruthy(), { timeout: 2000 })
+  fireEvent.click(await screen.findByRole('button', { name: 'Send the transaction' }))
+}
 
 beforeEach(() => {
   h.transmit.mockReset()
   h.answer.mockReset()
+  resetTransmitterRounds()
 })
 afterEach(cleanup)
 
@@ -79,11 +102,11 @@ describe('Transmit answers a Data-to-Sign Request (OS-FR-15)', () => {
     mount()
     expect(screen.getByText(R.SCAN_LINE.beforeScan)).toBeTruthy()
     paste(REQUEST)
-    const heading = await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })
-    await waitFor(() => expect(document.activeElement).toBe(heading))
-    // P-73 (story 16, CAP-22): the scanner's own line switches once a request was answered.
-    expect(screen.getByText(R.SCAN_LINE.waitingForSigned)).toBeTruthy()
-    expect(screen.queryByText(R.SCAN_LINE.beforeScan)).toBeNull()
+    await openDataToSign()
+    expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
+    // The step page's own h1 ("Show the data to sign.") takes focus, not the plate's own heading.
+    const stepHeading = screen.getByRole('heading', { name: 'Show the data to sign.' })
+    await waitFor(() => expect(document.activeElement).toBe(stepHeading))
     expect(screen.getByText('Checked on Testnet')).toBeTruthy()
     for (const v of [R.CHECK_RESULT.found, R.CHECK_RESULT.sufficient, R.CHECK_RESULT.underFeeLimit]) expect(screen.getByText(v)).toBeTruthy()
     expect(screen.queryByText(R.CHECK_RESULT.supplied)).toBeNull()
@@ -93,14 +116,15 @@ describe('Transmit answers a Data-to-Sign Request (OS-FR-15)', () => {
     expect(h.answer.mock.calls[0][1]).toMatchObject({ account: master, request_id: 'a'.repeat(32) })
   })
 
-  it('a destination not on the ledger: no "found" row; the tag row when one was supplied', async () => {
+  it('a destination not on the ledger: no "found" row; the tag row when one was supplied; no scan-count caption (retired)', async () => {
     h.answer.mockResolvedValue(answered({ checks: { type: 'payment', tagSupplied: true, destinationExists: false } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.getByText(R.CHECK_RESULT.supplied)).toBeTruthy()
     expect(screen.queryByText(R.CHECK_RESULT.found)).toBeNull()
-    expect(screen.getByText('Scan 2 of 3')).toBeTruthy()
+    expect(screen.queryByText(/Scan \d of \d/)).toBeNull()
     expect(await screen.findByAltText('QR code: data to sign for Testnet')).toBeTruthy()
   })
 
@@ -113,8 +137,9 @@ describe('Transmit answers a Data-to-Sign Request (OS-FR-15)', () => {
     // The switch reset to "QR code" on the hand-off, so that tab is the scanner's first control (story 16).
     expect(document.activeElement).toBe(within(screen.getByTestId('qr-scanner')).getByRole('tab', { name: 'QR code' }))
     finish(answered())
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
-    expect(screen.getAllByRole('status').some((s) => s.textContent?.startsWith('Checking'))).toBe(false)
+    expect(screen.queryAllByRole('status').some((s) => s.textContent?.startsWith('Checking'))).toBe(false)
   })
 
   it('a refusal is an alert with no QR', async () => {
@@ -134,6 +159,7 @@ describe('Transmit answers a Data-to-Sign Request (OS-FR-15)', () => {
     expect(await screen.findByText(R.ANSWER_READ_FAILED)).toBeTruthy()
     expect(screen.queryByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: R.READ_AGAIN }))
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(h.answer).toHaveBeenCalledTimes(2)
   })
@@ -152,8 +178,9 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     h.transmit.mockResolvedValue({ status: 'validated', hash: 'H', resultCode: 'tesSUCCESS', ledgerIndex: 4001 })
     mount()
     paste(REQUEST)
-    await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })
+    await toSignedScanner()
     paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
+    await openSend()
     expect(await screen.findByText(`Account: ${master}, correct`)).toBeTruthy()
     expect(screen.queryByText(CONFIRM_ACCOUNT.replace('{address}', master))).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -165,22 +192,25 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     h.answer.mockResolvedValue(answered())
     mount()
     paste(REQUEST)
-    await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })
+    await toSignedScanner()
     paste(encodeSigned({ network: 'testnet', txBlob: BY_OTHER }).text)
+    await openSend()
     expect(await screen.findByText(CONFIRM_ACCOUNT.replace('{address}', other))).toBeTruthy()
   })
 
-  it('every answered Account is remembered, not only the last', async () => {
-    const OTHER_REQUEST = requestText('testnet', { type: 'payment', account: other, destination: DEST, amountDrops: '1000000' }, 'c'.repeat(32))
-    h.answer.mockResolvedValueOnce(answered()).mockResolvedValueOnce(answered({ account: other }))
+  it('a refused signed-transaction read on step 4 stays on step 4 and does not move `now`', async () => {
+    h.answer.mockResolvedValue(answered())
     mount()
     paste(REQUEST)
-    await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })
-    paste(OTHER_REQUEST)
-    await waitFor(() => expect(h.answer).toHaveBeenCalledTimes(2))
-    await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })
-    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
-    expect(await screen.findByText(`Account: ${master}, correct`)).toBeTruthy()
+    await toSignedScanner()
+    const nowBefore = transmitterRoundOf(unsynced.id)!.now
+    // The envelope names Mainnet; this wallet sends on Testnet (same refusal as transmit-screen.test.tsx).
+    paste(encodeSigned({ network: 'mainnet', txBlob: GOOD }).text)
+    expect((await screen.findByRole('alert')).textContent).toBe('The app did not send the transaction. This transaction is for Mainnet. This wallet sends on Testnet.')
+    expect(screen.getByRole('heading', { name: 'Scan the signed transaction.' })).toBeTruthy()
+    // A refusal moves nothing (round-guide.md "When a step is Done": "A refusal moves nothing").
+    expect(transmitterRoundOf(unsynced.id)!.now).toBe(nowBefore)
+    expect(transmitterRoundOf(unsynced.id)!.phase.name).toBe('answered')
   })
 
   it('a refused answer does not add its Account', async () => {
@@ -192,14 +222,18 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     expect(await screen.findByText(CONFIRM_ACCOUNT.replace('{address}', master))).toBeTruthy()
   })
 
-  it('the answered set and the request Account\'s reads do not outlive the screen (a lock unmounts it)', async () => {
+  it('the request Account\'s reads do not outlive the screen (a lock unmounts it, and erases its round)', async () => {
     const client = new QueryClient()
     client.setQueryData(queryKeys.accountState('testnet', master), { exists: true })
     h.answer.mockResolvedValue(answered())
     const first = mount(unsynced, client)
     paste(REQUEST)
+    await openDataToSign()
     await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })
     first.unmount()
+    // A lock unmounting this screen also erases its round (`useClearCacheOnLock.ts`); simulated
+    // directly here, since this test does not mount the lock-close path itself.
+    clearTransmitterRound(unsynced.id)
     expect(client.getQueryData(queryKeys.accountState('testnet', master))).toBeUndefined()
     mount(unsynced, client)
     paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
@@ -212,14 +246,17 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'trust-line', spendable: false }, tx }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.getByText(R.CHECK_RESULT.underFeeLimit)).toBeTruthy()
     expect(screen.queryByText(R.CHECK_RESULT.sufficient)).toBeNull()
     expect(screen.queryByText(R.CHECK_RESULT.found)).toBeNull()
     cleanup()
+    resetTransmitterRounds()
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'trust-line', spendable: true }, tx }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.getByText(R.CHECK_RESULT.sufficient)).toBeTruthy()
   })
@@ -229,6 +266,7 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     h.answer.mockResolvedValue(answered({ checks: { type: 'key' }, tx, keyState: { regular_key: DEST, master_key: 'on', signer_list: null } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     const heading = await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })
     const plate = heading.closest('section')!
     expect(plate.textContent).toContain(R.REGULAR_KEY_TYPE)
@@ -245,13 +283,16 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'key' }, tx: { TransactionType: 'SetRegularKey', Account: master, RegularKey: other }, keyState: { regular_key: null, master_key: 'on', signer_list: null } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.getByText(R.REGULAR_KEY_TYPE).nextElementSibling?.textContent).toBe('None.')
     expect(screen.queryByText(R.W5_SENTENCE)).toBeNull()
     cleanup()
+    resetTransmitterRounds()
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'key' }, tx: { TransactionType: 'SetRegularKey', Account: master, RegularKey: other }, keyState: { regular_key: other, master_key: 'on', signer_list: null } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.queryByText(R.W5_SENTENCE)).toBeNull()
   })
@@ -260,12 +301,15 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'key' }, tx: { TransactionType: 'AccountSet', Account: master, SetFlag: 4 }, keyState: { regular_key: other, master_key: 'on', signer_list: null } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.getByText(R.W4_SENTENCE)).toBeTruthy()
     cleanup()
+    resetTransmitterRounds()
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'key' }, tx: { TransactionType: 'AccountSet', Account: master, ClearFlag: 4 }, keyState: 'unknown' }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.queryByText(R.W4_SENTENCE)).toBeNull()
     expect(screen.getAllByText('Unknown. The app cannot read this value.')).toHaveLength(3)
@@ -276,13 +320,16 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'key' }, tx, keyState: { regular_key: null, master_key: 'on', signer_list: { signers: 2, quorum: 2 } } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     const plate = (await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).closest('section')!
     expect(within(plate).getByRole('heading', { name: 'Key state' })).toBeTruthy()
     expect(within(plate).getByText('2 signers, quorum 2')).toBeTruthy()
     cleanup()
+    resetTransmitterRounds()
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'key' }, tx, keyState: { regular_key: null, master_key: 'on', signer_list: 'unknown' } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.getByText('Signer list').nextElementSibling?.textContent).toBe('Unknown. The app cannot read this value.')
     expect(screen.getByText(R.SHIPPED_KEYS.masterKeyOn)).toBeTruthy()
@@ -292,11 +339,14 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'key' }, tx: { TransactionType: 'SetRegularKey', Account: master }, keyState: { regular_key: DEST, master_key: 'on', signer_list: null } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByText(R.W5_SENTENCE)).toBeTruthy()
     cleanup()
+    resetTransmitterRounds()
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'key' }, tx: { TransactionType: 'AccountSet', Account: master, SetFlag: 4 }, keyState: { regular_key: 'rrrrrrrrrrrrrrrrrrrrrhoLvTp', master_key: 'on', signer_list: null } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     const w2 = await screen.findByText(R.W2_SENTENCE)
     expect(w2.compareDocumentPosition(screen.getByText(R.W4_SENTENCE)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
@@ -305,6 +355,7 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     h.answer.mockResolvedValueOnce(answered({ checks: { type: 'key' }, tx: { TransactionType: 'AccountSet', Account: master, SetFlag: 6 }, keyState: { regular_key: 'rrrrrrrrrrrrrrrrrrrrrhoLvTp', master_key: 'on', signer_list: null } }))
     mount()
     paste(REQUEST)
+    await openDataToSign()
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.queryByText(R.W4_SENTENCE)).toBeNull()
     expect(screen.queryByText(R.W2_SENTENCE)).toBeNull()

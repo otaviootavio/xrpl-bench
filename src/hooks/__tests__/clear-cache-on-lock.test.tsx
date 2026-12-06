@@ -13,6 +13,7 @@ import { useClearCacheOnLock } from '../useClearCacheOnLock'
 import { useAppStore } from '@/store/app-store'
 import { queryKeys } from '@/lib/xrpl/query-keys'
 import { resetRounds, roundOf, setRound } from '@/lib/offline-round'
+import { resetTransmitterRounds, setTransmitterRound, transmitterRoundOf } from '@/lib/transmitter-round'
 
 const ALICE = 'rBoGUS9uiK9m3Kk6qnGRvWWCwAeN8hF3wR'
 const BOB = 'rBobBobBobBobBobBobBobBobBobBobBob'
@@ -120,8 +121,8 @@ describe('useClearCacheOnLock', () => {
   it('erases the kept offline round of the closed lock only (OS-FR-13, OS-FR-16)', async () => {
     resetRounds()
     const build = { type: 'payment' as const, account: ALICE, destination: BOB, amountDrops: '1' }
-    setRound('a', { lockId: 'X', build, phase: { name: 'request', requestId: 'a'.repeat(32) } })
-    setRound('b', { lockId: 'Y', build, phase: { name: 'reviewed' } })
+    setRound('a', { lockId: 'X', build, phase: { name: 'request', requestId: 'a'.repeat(32) }, now: 2 })
+    setRound('b', { lockId: 'Y', build, phase: { name: 'reviewed' }, now: 1 })
     mount(new QueryClient())
     await act(async () => {
       useAppStore.getState().closeLock('X')
@@ -129,5 +130,18 @@ describe('useClearCacheOnLock', () => {
     expect(roundOf('a')).toBeNull()
     expect(roundOf('b')).not.toBeNull()
     resetRounds()
+  })
+
+  it('erases the kept Transmitter round of the closed lock only (story 17)', async () => {
+    resetTransmitterRounds()
+    setTransmitterRound('a', { lockId: 'X', now: 2, account: ALICE, phase: { name: 'answered', answer: {} as never } })
+    setTransmitterRound('b', { lockId: 'Y', now: 2, account: BOB, phase: { name: 'answered', answer: {} as never } })
+    mount(new QueryClient())
+    await act(async () => {
+      useAppStore.getState().closeLock('X')
+    })
+    expect(transmitterRoundOf('a')).toBeNull()
+    expect(transmitterRoundOf('b')).not.toBeNull()
+    resetTransmitterRounds()
   })
 })

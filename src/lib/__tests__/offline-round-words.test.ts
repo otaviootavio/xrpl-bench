@@ -56,8 +56,6 @@ describe('Offline-builds round words (OS-FR-11, OS-FR-13 to OS-FR-16)', () => {
     ['P-17', W.DATA_REFUSAL.account],
     ['P-18', W.KEPT_TITLE],
     ['P-18', W.KEPT_LINE],
-    ['P-18', W.I_KNOW_THE_RESULT],
-    ['P-18', W.CANCEL_THIS_TRANSACTION],
     ['P-18', W.START_THE_REQUEST_AGAIN],
     ['P-19', W.SIGNED_BEFORE],
     ['P-20', W.RETRY_HIGHER],
@@ -131,7 +129,6 @@ describe('Offline-builds round words (OS-FR-11, OS-FR-13 to OS-FR-16)', () => {
   })
 
   it('the words approved on 2026-11-10 are pinned as written', () => {
-    expect([fill(W.SCAN_COUNT, 1), fill(W.SCAN_COUNT, 2), fill(W.SCAN_COUNT, 3)]).toEqual(['Scan 1 of 3', 'Scan 2 of 3', 'Scan 3 of 3'])
     expect(W.DATA_TO_SIGN_TITLE).toBe('Data to sign')
     expect(W.SIGNED_TRANSACTION_TITLE).toBe('Signed transaction')
     expect(W.CHECKING).toBe('Checking {address} on {Network}')
@@ -308,5 +305,38 @@ describe('Offline-builds round words (OS-FR-11, OS-FR-13 to OS-FR-16)', () => {
     ['P-50', W.TEST_ELSEWHERE],
   ])('story 11: the Keys plate\'s %s holds %s', (id, words) => {
     expect(row(id)).toContain(quoted(words))
+  })
+
+  // Story 17 (CAP-18, CAP-19): the round guide's progress page, step pages and question
+  // pages. P-68 itself is tested against both step tables in `round-steps.test.ts`.
+  it('story 17: P-66, P-67, P-75 to P-77, P-83 to P-85, P-87, P-89 and P-90 hold the approved words, from consequence-texts.md', () => {
+    expect(rowFixed('P-66')).toContain(quoted(W.STEPS_TABLE_NAME))
+    expect(rowFixed('P-67')).toContain(quoted(W.STEP_STATUS.done))
+    expect(rowFixed('P-67')).toContain(quoted(W.STEP_STATUS.now))
+    expect(rowFixed('P-67')).toContain(quoted(W.STEP_NUMBER_LABEL))
+    expect(rowFixed('P-75')).toContain(quoted(W.STEP_PAGE_LEGEND))
+    expect(rowFixed('P-76')).toContain(quoted(W.BACK_TO_THE_STEPS))
+    expect(rowFixed('P-77')).toContain(quoted(W.SHOW_ROW_WORDS.dataToSign))
+    expect(rowFixed('P-77')).toContain(quoted(W.SHOW_ROW_WORDS.unsignedTransaction))
+    expect(rowFixed('P-77')).toContain(quoted(W.SHOW_ROW_WORDS.signedTransaction))
+    expect(rowFixed('P-83')).toContain(quoted(W.RECORD_THE_RESULT))
+    expect(rowFixed('P-84')).toContain(quoted(W.RESULT_KEY.sent))
+    expect(rowFixed('P-84')).toContain(quoted(W.RESULT_KEY.notSent))
+    expect(rowFixed('P-85')).toContain(quoted(W.CHECK_THE_HASH_FIRST))
+    expect(rowFixed('P-87')).toContain(quoted(W.WAIT_WORDS.forDataToSign))
+    expect(rowFixed('P-87')).toContain(quoted(W.WAIT_WORDS.forSignedTransaction))
+    expect(rowFixed('P-87')).toContain(quoted(W.WAIT_WORDS.forResult))
+    expect(rowFixed('P-89')).toContain(quoted(W.WAIT_QUESTION.forDataToSign))
+    expect(rowFixed('P-89')).toContain(quoted(W.WAIT_QUESTION.forSignedTransaction))
+    expect(rowFixed('P-89')).toContain(quoted(W.WAIT_QUESTION.forResult))
+    expect(rowFixed('P-90')).toContain(quoted(W.YES))
+    expect(rowFixed('P-90')).toContain(quoted(W.NO))
+  })
+
+  it('story 17: "Scan {n} of 3", "I know the result" and "Cancel this transaction" are retired, never reused', () => {
+    expect(FIXED).toContain('"Scan 1 of 3", "Scan 2 of 3", "Scan 3 of 3"')
+    expect(Object.keys(W)).not.toContain('SCAN_COUNT')
+    expect(Object.keys(W)).not.toContain('I_KNOW_THE_RESULT')
+    expect(Object.keys(W)).not.toContain('CANCEL_THIS_TRANSACTION')
   })
 })

@@ -24,13 +24,12 @@ function selectView(name: string) {
 }
 
 describe('HandoffPlate', () => {
-  it('names its heading and the Network, with the Mainnet stamp, the scan count and the alt text; "QR code" is selected and there is no Copy key', async () => {
-    render(<HandoffPlate heading="Data to sign needed" network="mainnet" text={TEXT} rawText={RAW_TEXT} scan={1} />)
+  it('names its heading and the Network, with the Mainnet stamp and the alt text; "QR code" is selected and there is no Copy key', async () => {
+    render(<HandoffPlate heading="Data to sign needed" network="mainnet" text={TEXT} rawText={RAW_TEXT} />)
     expect(screen.getByRole('heading', { name: 'Data to sign needed' })).toBeTruthy()
     // The plate is named by its heading (aria-labelledby), not by a copy of it.
     const region = screen.getByRole('region', { name: 'Data to sign needed' })
     expect(region.getAttribute('aria-label')).toBeNull()
-    expect(screen.getByText('Scan 1 of 3')).toBeTruthy()
     expect(await screen.findByAltText('QR code: data to sign needed for Mainnet')).toBeTruthy()
     expect(screen.getByText('Mainnet')).toBeTruthy()
     expect(screen.getByText('Real funds')).toBeTruthy()
@@ -38,13 +37,13 @@ describe('HandoffPlate', () => {
     expect(screen.queryByRole('button', { name: COPY_THE_TEXT })).toBeNull()
   })
 
-  it('Text shows the raw JSON above it (P-72), with "Copy the text"; no scan count in this view', () => {
-    render(<HandoffPlate heading="Data to sign needed" network="testnet" text={TEXT} rawText={RAW_TEXT} scan={1} />)
+  it('Text shows the raw JSON above it (P-72), with "Copy the text"; no scan count caption anywhere (story 17: retired)', () => {
+    render(<HandoffPlate heading="Data to sign needed" network="testnet" text={TEXT} rawText={RAW_TEXT} />)
     selectView(VIEW_SWITCH.text)
     expect(screen.getByText(TEXT_VIEW_LINE)).toBeTruthy()
     expect(screen.getByTestId('raw-text').textContent).toBe(RAW_TEXT)
     expect(screen.getByRole('button', { name: COPY_THE_TEXT })).toBeTruthy()
-    expect(screen.queryByText('Scan 1 of 3')).toBeNull()
+    expect(screen.queryByText(/Scan \d of \d/)).toBeNull()
     expect(screen.queryByRole('button', { name: MAKE_THE_CODE_LARGER })).toBeNull()
   })
 

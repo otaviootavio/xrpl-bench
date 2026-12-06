@@ -12,16 +12,27 @@ import { HandoffPlate } from '@/components/wallet/HandoffPlate'
 import { KeyStateRows, KeyWarning } from '@/components/wallet/KeyStateRows'
 import { ReadyView, ResultView } from '@/components/wallet/TransmitStep'
 import { readySigned, sendReady, type Ready, type StepResult } from '@/lib/transmit-step'
-import { replacesRegularKey } from '@/lib/offline-round'
+import { PAYLOAD_NAMES, replacesRegularKey } from '@/lib/offline-round'
 import { WRAPPING_KEYS } from '@/components/wallet/wrapping-keys'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import * as R from '@/lib/offline-round-words'
 import { fill } from '@/lib/transmit-words'
-import { UNSIGNED_ON_TRANSMIT } from '@/lib/transmitter-words'
+import { UNSIGNED_ON_TRANSMIT, WRONG_KIND } from '@/lib/transmitter-words'
 import { TRANSMITTER_SCREENS } from '@/lib/wallet-kind-words'
-import { NETWORKS, type NetworkId } from '@/lib/xrpl/networks'
+import { NETWORKS } from '@/lib/xrpl/networks'
 import { forgetSyncedAddress } from '@/lib/teardown'
 import { KindScreenPlate } from './KindScreenPlate'
+import { BackToSteps, StepPage, WaitStepPage } from '@/components/wallet/StepPage'
+import { StepTable } from '@/components/wallet/StepTable'
+import { TRANSMITTER_STEPS } from '@/lib/round-steps'
+import { clearRoundFocus, setRoundFocus } from '@/store/round-focus'
+import { SCAN_COMPLETE } from '@/lib/animated-qr-words'
+import {
+  clearTransmitterRound,
+  setTransmitterRound,
+  type TransmitterRound,
+} from '@/lib/transmitter-round'
+import { useTransmitterRound } from '@/hooks/useTransmitterRound'
 
 type State =
   | { kind: 'idle' }
@@ -31,8 +42,10 @@ type State =
   | Exclude<StepResult, { kind: 'refused' }>
   /** A Data-to-Sign Request is being checked (OS-FR-15). */
   | { kind: 'answering'; request: RequestPayload }
-  | { kind: 'answered'; answer: Extract<AnswerResult, { status: 'answered' }> }
   | { kind: 'read-failed'; request: RequestPayload }
+
+const STEP_WORDS_BY_ID = new Map(TRANSMITTER_STEPS.map((r) => [r.id, r.words]))
+const READ_DWELL_MS = 900
 
 /**
  * Transmit (OS-FR-9, OS-FR-10, EXPERIENCE "Transmit step"): one scanner. A Signed
@@ -44,31 +57,37 @@ type State =
  * Transaction (or a Data to Sign, which is the offline wallet's too) gets P-36's
  * Transmit line. A Data-to-Sign Request is answered after the online pre-flight
  * checks (`answer-request.ts`, OS-FR-15): the Data to Sign QR, or the refusal in
- * online words, or P-28 on a failed read. Every Account this screen answered a
- * request for is an Account the Transmit step expects (OS-FR-9), so an unsynced
- * Transmitter does not ask for P-27's confirm on the signed code that follows.
- * That set, and the account data the answers read, go when the screen unmounts
- * (a lock unmounts it).
+ * online words, or P-28 on a failed read.
+ *
+ * Story 17 (round-guide.md, CAP-18): only a passing Request read starts the
+ * round guide — `transmitter-round.ts`'s own module store, which survives this
+ * screen unmounting (a tab switch, "Back to Wallet"). Before that, this is the
+ * ordinary idle/refused screen below, with local `state` exactly as before; a
+ * cold Signed/hex paste read here never creates or touches a round record. Once
+ * a round exists, this screen renders `RoundView` instead, and `state` (idle
+ * again, reset the moment the round was created) is simply not read.
  */
-export function TransmitScreen({ wallet }: { wallet: TransmitterMeta }) {
+export function TransmitScreen({ wallet, onBack }: { wallet: TransmitterMeta; onBack: () => void }) {
   const [state, setState] = useState<State>({ kind: 'idle' })
   const prompts = usePrompts()
   const queryClient = useQueryClient()
   const headingRef = useRef<HTMLHeadingElement | null>(null)
   const network = NETWORKS[wallet.network].label
   const scannerRef = useRef<HTMLDivElement | null>(null)
-  /** The Accounts of the requests this screen answered (route-checks "Transmit step"). This mount only. */
-  const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set())
-  const answeredRef = useRef(answered)
-  answeredRef.current = answered
-  // Awake only while a round is up: a request being answered, or a signed code awaited after an answer.
-  useWakeLock(state.kind === 'answering' || (answered.size > 0 && state.kind !== 'outcome' && state.kind !== 'expired' && state.kind !== 'unconfirmed'))
+  const round = useTransmitterRound(wallet.id)
+  /** Every Account this screen ever answered a request for in this mount (route-checks "Transmit
+   * step"), for the unmount cleanup below — independent of the round store, which only ever holds
+   * the round currently in progress (or none). */
+  const everAnsweredRef = useRef<Set<string>>(new Set())
+
+  // Awake while a request is being checked, or while a round is up and has not reached its outcome.
+  useWakeLock(state.kind === 'answering' || (round !== null && round.phase.name !== 'result'))
 
   // The request Accounts' reads do not outlive this screen (a lock unmounts it),
   // unless an open Wallet holds the address (story 6 review).
   useEffect(
     () => () => {
-      for (const account of answeredRef.current) {
+      for (const account of everAnsweredRef.current) {
         if (account !== wallet.address) forgetSyncedAddress(queryClient, wallet.id, wallet.network, account)
       }
     },
@@ -78,12 +97,13 @@ export function TransmitScreen({ wallet }: { wallet: TransmitterMeta }) {
   // A new state with a heading takes focus there, never on Send. A refusal and an
   // answer being read leave focus on the scanner, which stays ready.
   useEffect(() => {
+    if (round) return
     if (state.kind === 'refused' || state.kind === 'answering') {
       scannerRef.current?.querySelector<HTMLElement>('button, textarea')?.focus()
       return
     }
     if (state.kind !== 'idle') headingRef.current?.focus()
-  }, [state.kind])
+  }, [state.kind, round])
 
   function onPayload(text: string) {
     // A scan while a send runs is ignored: the blob on screen is the one being sent.
@@ -96,7 +116,8 @@ export function TransmitScreen({ wallet }: { wallet: TransmitterMeta }) {
       if (!request.ok) return setState({ kind: 'refused', text: request.reason })
       return void answer(request.value)
     }
-    setState(readySigned(wallet, text, answered))
+    // No round exists yet (this branch only renders then): a cold paste, never an expected Account.
+    setState(readySigned(wallet, text))
   }
 
   async function answer(request: RequestPayload) {
@@ -108,9 +129,11 @@ export function TransmitScreen({ wallet }: { wallet: TransmitterMeta }) {
       result = { status: 'read-failed' }
     }
     if (result.status === 'answered') {
-      const account = result.account
-      setAnswered((before) => new Set([...before, account]))
-      setState({ kind: 'answered', answer: result })
+      everAnsweredRef.current.add(result.account)
+      // Round-guide.md "When a list starts": the Transmitter's round starts with `now` at 2
+      // directly, row 1 Done — the passing read that creates this record is that same event.
+      setTransmitterRound(wallet.id, { lockId: wallet.lockId, now: 2, account: result.account, phase: { name: 'answered', answer: result } })
+      setState({ kind: 'idle' })
     } else if (result.status === 'refused') setState({ kind: 'refused', text: result.reason })
     else setState({ kind: 'read-failed', request })
   }
@@ -120,10 +143,14 @@ export function TransmitScreen({ wallet }: { wallet: TransmitterMeta }) {
     setState(await sendReady(wallet, ready, { prompts, queryClient }))
   }
 
+  if (round) {
+    return <RoundView wallet={wallet} round={round} onBack={onBack} />
+  }
+
   const ready = state.kind === 'ready' || state.kind === 'sending' ? state.ready : null
   return (
     <KindScreenPlate title={TRANSMITTER_SCREENS.transmit.title}>
-      <p className="text-sm">{answered.size > 0 ? R.SCAN_LINE.waitingForSigned : R.SCAN_LINE.beforeScan}</p>
+      <p className="text-sm">{R.SCAN_LINE.beforeScan}</p>
       <div ref={scannerRef}>
         <QrScanner onPayload={onPayload} label="a code" />
       </div>
@@ -132,11 +159,7 @@ export function TransmitScreen({ wallet }: { wallet: TransmitterMeta }) {
         {state.kind === 'answering' && fill(R.CHECKING, state.request.account, network)}
       </div>
       {/* Always mounted, so a refusal is announced when it arrives; focus stays on the scanner. */}
-      <div role="alert">
-        {state.kind === 'refused' && (
-          <p className="break-words text-sm text-text-destructive">{state.text}</p>
-        )}
-      </div>
+      <div role="alert">{state.kind === 'refused' && <p className="break-words text-sm text-text-destructive">{state.text}</p>}</div>
       {ready && (
         <ReadyView ready={ready} network={wallet.network} sending={state.kind === 'sending'} headingRef={headingRef} headingId="transmit-ready" onSend={() => void send(ready)} />
       )}
@@ -150,7 +173,6 @@ export function TransmitScreen({ wallet }: { wallet: TransmitterMeta }) {
           </Button>
         </div>
       )}
-      {state.kind === 'answered' && <Answered answer={state.answer} network={wallet.network} headingRef={headingRef} />}
       {(state.kind === 'declined' || state.kind === 'expired' || state.kind === 'unconfirmed' || state.kind === 'outcome') && (
         <ResultView result={state} headingRef={headingRef} />
       )}
@@ -158,29 +180,83 @@ export function TransmitScreen({ wallet }: { wallet: TransmitterMeta }) {
   )
 }
 
-/** The answer (EXPERIENCE "Transmitter answer"): the Data to Sign QR on this Wallet's Network, its title focused, then what was checked. */
-function Answered({
-  answer,
-  network,
-  headingRef,
-}: {
-  answer: Extract<AnswerResult, { status: 'answered' }>
-  network: NetworkId
-  headingRef: React.RefObject<HTMLHeadingElement | null>
-}) {
-  const label = NETWORKS[network].label
+type Page = { kind: 'progress' } | { kind: 'step'; id: number } | { kind: 'wait'; id: number }
+
+/** The round guide's own view for the Transmitter (round-guide.md, story 17: the Offline-builds
+ * route's Transmitter list only — 5 steps). Opens on the progress page on an ordinary mount
+ * (round-guide.md's browser check: "the Transmitter's table shows 5 rows" right after the first
+ * passing read — unlike the offline phone's own "leave the review" case, there is no direct-open
+ * exception there). The one exception: a round already at its outcome (`phase.name === 'result'`,
+ * reached before this tab was switched away from without "Back to Wallet") opens straight back to
+ * step 5's own page, which renders the outcome — never the step table, which the frozen Boundaries
+ * says the outcome "replaces" with no way back into it. */
+function RoundView({ wallet, round, onBack }: { wallet: TransmitterMeta; round: TransmitterRound; onBack: () => void }) {
+  const [page, setPage] = useState<Page>(() => (round.phase.name === 'result' ? { kind: 'step', id: 5 } : { kind: 'progress' }))
+  const onBackRef = useRef(onBack)
+  const roundRef = useRef(round)
+  useEffect(() => {
+    onBackRef.current = onBack
+    roundRef.current = round
+  })
+
+  useEffect(() => {
+    setRoundFocus({
+      onBack: () => {
+        // The round has reached its outcome: "Back to Wallet" is the only way on from there
+        // (round-guide.md "Outcome (Transmitter)"), and nothing else ever ends this round, so this
+        // is where it is cleared — otherwise a later Request read has nowhere to land. Read via a
+        // ref (kept current by the effect above), never the `round` this effect's own closure
+        // captured on its one registration, which an in-round phase change would leave stale.
+        if (roundRef.current.phase.name === 'result') clearTransmitterRound(wallet.id)
+        onBackRef.current()
+      },
+    })
+    return () => clearRoundFocus()
+  }, [wallet.id])
+
+  const openProgress = () => setPage({ kind: 'progress' })
+
+  function onPressRow(id: number) {
+    const row = TRANSMITTER_STEPS.find((r) => r.id === id)
+    setPage(row?.kind === 'wait' ? { kind: 'wait', id } : { kind: 'step', id })
+  }
+
+  return (
+    <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
+      {page.kind === 'progress' ? (
+        <StepTable pageTitle={TRANSMITTER_SCREENS.transmit.title} table={TRANSMITTER_STEPS} now={round.now} onPressRow={onPressRow} />
+      ) : page.kind === 'wait' ? (
+        <WaitStepPage
+          now={3}
+          total={TRANSMITTER_STEPS.length}
+          title={STEP_WORDS_BY_ID.get(3)!}
+          question={R.WAIT_QUESTION.forSignedTransaction}
+          onYes={() => {
+            setTransmitterRound(wallet.id, { ...round, now: Math.max(round.now, 4) })
+            openProgress()
+          }}
+          onNo={openProgress}
+        />
+      ) : page.id === 2 ? (
+        <Step2DataToSign wallet={wallet} round={round} onBack={openProgress} />
+      ) : page.id === 4 ? (
+        <Step4ScanSigned wallet={wallet} round={round} onRead={openProgress} onBack={openProgress} />
+      ) : (
+        <Step5Send wallet={wallet} round={round} />
+      )}
+    </div>
+  )
+}
+
+/** Step 2's own page: the Data to Sign hand-off plate only. */
+function Step2DataToSign({ wallet, round, onBack }: { wallet: TransmitterMeta; round: TransmitterRound; onBack: () => void }) {
+  const phase = round.phase as Extract<TransmitterRound['phase'], { name: 'answered' }>
+  const { answer } = phase
+  const label = NETWORKS[wallet.network].label
   const { checks, tx } = answer
   return (
-    <div className="flex min-w-0 flex-col gap-3 border-t border-border pt-3">
-      <HandoffPlate
-        heading={R.DATA_TO_SIGN_TITLE}
-        headingRef={headingRef}
-        network={network}
-        text={answer.text}
-        rawText={answer.rawText}
-        scan={2}
-        lines={<p className="text-sm">{R.DATA_PLATE_LINE}</p>}
-      >
+    <StepPage now={2} total={TRANSMITTER_STEPS.length} title={STEP_WORDS_BY_ID.get(2)!}>
+      <HandoffPlate heading={R.DATA_TO_SIGN_TITLE} network={wallet.network} text={answer.text} rawText={answer.rawText} lines={<p className="text-sm">{R.DATA_PLATE_LINE}</p>}>
         <section aria-labelledby="answer-checked" className="flex min-w-0 flex-col gap-2">
           <h3 id="answer-checked" className="panel-legend">
             {fill(R.CHECKED_ON, label)}
@@ -194,14 +270,125 @@ function Answered({
             <CheckRow term={R.FIELD.fee} value={R.CHECK_RESULT.underFeeLimit} />
           </dl>
         </section>
-        {/* Before a key change (OS-FR-15, OS-FR-21): the key state it read, then W5 when a set
-            Regular Key is replaced, W4's sentence when the master key goes off. Warnings only. */}
         {answer.keyState !== undefined && <KeyStateRows keyState={answer.keyState} />}
         {tx.TransactionType === 'SetRegularKey' && replacesRegularKey(tx.RegularKey, answer.keyState) && <KeyWarning words={R.W5_SENTENCE} />}
         {tx.TransactionType === 'AccountSet' && 'SetFlag' in tx && tx.SetFlag === ASF_DISABLE_MASTER && masterOffToBlackHole(answer.keyState) && <KeyWarning words={R.W2_SENTENCE} />}
         {tx.TransactionType === 'AccountSet' && 'SetFlag' in tx && tx.SetFlag === ASF_DISABLE_MASTER && <KeyWarning words={R.W4_SENTENCE} />}
       </HandoffPlate>
-    </div>
+      <BackToSteps
+        onBack={() => {
+          setTransmitterRound(wallet.id, { ...round, now: Math.max(round.now, 3) })
+          onBack()
+        }}
+      />
+    </StepPage>
+  )
+}
+
+/** Step 4's own page: the signed-transaction scanner only. */
+function Step4ScanSigned({
+  wallet,
+  round,
+  onRead,
+  onBack,
+}: {
+  wallet: TransmitterMeta
+  round: TransmitterRound
+  onRead: () => void
+  onBack: () => void
+}) {
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const [reading, setReading] = useState(false)
+  // The dwell's own timer outlives a user who presses on past this page before it fires (e.g.
+  // "Back to the steps", now already proven by the read): guarded so it never calls back once
+  // this page is no longer the one on screen.
+  const mountedRef = useRef(true)
+  const dwellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      mountedRef.current = false
+      if (dwellTimerRef.current) clearTimeout(dwellTimerRef.current)
+    },
+    [],
+  )
+
+  function onPayload(text: string) {
+    const kind = payloadKindOf(text)
+    // Both are for the offline wallet (P-36's Transmit line); a fresh request read here is also
+    // the wrong kind for this step's own scanner (it expects the signed transaction, not a
+    // request) — this step's own "Back to the steps" is the way to answer a different request.
+    if (kind === 'u' || kind === 'd') return setRefusal(UNSIGNED_ON_TRANSMIT)
+    if (kind === 'r') {
+      const request = decodeRequest(text)
+      return setRefusal(request.ok ? fill(WRONG_KIND, PAYLOAD_NAMES.r, PAYLOAD_NAMES.s) : request.reason)
+    }
+    const result = readySigned(wallet, text, new Set([round.account]))
+    if (result.kind === 'refused') {
+      setRefusal(result.text)
+      return
+    }
+    setRefusal(null)
+    setTransmitterRound(wallet.id, { ...round, now: Math.max(round.now, 5), phase: { name: 'ready', ready: result.ready } })
+    setReading(true)
+    dwellTimerRef.current = setTimeout(() => {
+      dwellTimerRef.current = null
+      if (!mountedRef.current) return
+      setReading(false)
+      onRead()
+    }, READ_DWELL_MS)
+  }
+
+  return (
+    <StepPage now={4} total={TRANSMITTER_STEPS.length} title={STEP_WORDS_BY_ID.get(4)!}>
+      <p className="text-sm">{R.SCAN_LINE.waitingForSigned}</p>
+      <QrScanner onPayload={onPayload} label="a code" />
+      <div role="status">{reading && <p className="text-sm">{SCAN_COMPLETE}</p>}</div>
+      <div role="alert">{refusal !== null && <p className="break-words text-sm text-text-destructive">{refusal}</p>}</div>
+      <BackToSteps onBack={onBack} />
+    </StepPage>
+  )
+}
+
+/** Step 5's own page: the Transmit (Send) page, then the outcome in place (round-guide.md
+ * "Outcome (Transmitter)": "It replaces the list ... The only way on is the bar's 'Back to
+ * Wallet'. There is no resend key."). No "Back to the steps" on either (this row is `terminal`). */
+function Step5Send({ wallet, round }: { wallet: TransmitterMeta; round: TransmitterRound }) {
+  const prompts = usePrompts()
+  const queryClient = useQueryClient()
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
+
+  async function send(ready: Ready) {
+    setTransmitterRound(wallet.id, { ...round, phase: { name: 'sending', ready } })
+    const result = await sendReady(wallet, ready, { prompts, queryClient })
+    if (result.kind === 'refused') {
+      // A refused Send (never reached in practice here: Send re-checks what step 4 already
+      // checked) stays on the ready view; nothing to persist differently.
+      setTransmitterRound(wallet.id, { ...round, phase: { name: 'ready', ready } })
+      return
+    }
+    setTransmitterRound(wallet.id, { ...round, phase: { name: 'result', result } })
+  }
+
+  if (round.phase.name === 'result') {
+    return (
+      <StepPage now={5} total={TRANSMITTER_STEPS.length} title={STEP_WORDS_BY_ID.get(5)!}>
+        <ResultView result={round.phase.result} headingRef={headingRef} />
+      </StepPage>
+    )
+  }
+  const ready = round.phase.name === 'ready' || round.phase.name === 'sending' ? round.phase.ready : null
+  if (!ready) return null
+  return (
+    <StepPage now={5} total={TRANSMITTER_STEPS.length} title={STEP_WORDS_BY_ID.get(5)!}>
+      <ReadyView
+        ready={ready}
+        network={wallet.network}
+        sending={round.phase.name === 'sending'}
+        headingRef={headingRef}
+        headingId="transmit-ready"
+        onSend={() => void send(ready)}
+      />
+    </StepPage>
   )
 }
 

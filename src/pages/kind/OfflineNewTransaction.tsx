@@ -45,19 +45,30 @@ import {
   type PaymentBuild,
   type RegularKeyBuild,
   type Round,
-  type SignedRound,
   type TrustLineBuild,
 } from '@/lib/offline-round'
 import * as W from '@/lib/offline-round-words'
 import { SIGN_KEY, fill } from '@/lib/transmit-words'
+import { NONE } from '@/lib/transmitter-words'
 import { OFFLINE_SCREENS } from '@/lib/wallet-kind-words'
 import { dropsToXrpString, formatXrp, xrpToDropsString } from '@/lib/xrpl/money'
 import { NETWORKS } from '@/lib/xrpl/networks'
 import { lockRemainingMs, useAppStore, useWalletOpenKey } from '@/store/app-store'
 import { KindScreenPlate } from './KindScreenPlate'
 import { WRAPPING_KEYS } from '@/components/wallet/wrapping-keys'
+import { BackToSteps, StepPage, WaitStepPage } from '@/components/wallet/StepPage'
+import { StepTable } from '@/components/wallet/StepTable'
+import { currentRowOf, OFFLINE_STEPS } from '@/lib/round-steps'
+import { clearRoundFocus, setRoundFocus } from '@/store/round-focus'
+import { SCAN_COMPLETE } from '@/lib/animated-qr-words'
 
 const MAX_DESTINATION_TAG = 4294967295
+/** The round guide's step words (P-68/P-87), by id, for this route's 8 steps (round-steps.ts). */
+const STEP_WORDS_BY_ID = new Map(OFFLINE_STEPS.map((r) => [r.id, r.words]))
+/** How long a successful read's P-65 announcement stays on screen before the progress page
+ * replaces it (round-guide.md "Moving between pages": "the step page must not navigate in the
+ * same tick the read succeeds" — a deliberate, readable dwell, not a flash). */
+const READ_DWELL_MS = 900
 
 /**
  * An Offline Wallet's New transaction (OS-FR-13 to OS-FR-16, EXPERIENCE "Offline
@@ -67,45 +78,364 @@ const MAX_DESTINATION_TAG = 4294967295
  * from the ledger and has no Send key (OS-FR-11). The round lives in memory
  * (`offline-round.ts`) while the Wallet is unlocked; a lock erases it.
  */
-export function OfflineNewTransaction({ wallet }: { wallet: KeyWalletMeta }) {
+/** Whether `phase.name` is one of the round guide's own phases (story 17): everything after
+ * leaving the Build review, before "Change the transaction" returns to `editing`. */
+function isRoundPhase(phaseName: string | undefined): boolean {
+  return phaseName !== undefined && phaseName !== 'editing' && phaseName !== 'reviewed'
+}
+
+export function OfflineNewTransaction({ wallet, onBack }: { wallet: KeyWalletMeta; onBack: () => void }) {
   const round = useOfflineRound(wallet.id)
   const headingRef = useRef<HTMLHeadingElement | null>(null)
   const phase = round?.phase.name ?? 'building'
+  const inRound = isRoundPhase(round?.phase.name)
 
-  // A new state of the round moves focus to its heading (EXPERIENCE "Focus").
+  // A new state of the flat (non-round) screen moves focus to its heading (EXPERIENCE "Focus");
+  // the round view owns its own focus (its step/progress page heading), never this one.
   const first = useRef(true)
   useEffect(() => {
+    if (inRound) return
     if (first.current) {
       first.current = false
       return
     }
     headingRef.current?.focus()
-  }, [phase])
+  }, [phase, inRound])
+
+  // Round-guide.md "When a list starts": leaving the Build review opens step 2's own page
+  // directly, never the progress page first (frozen Boundaries, row 1 of the I/O matrix).
+  // Detected here, across this component's own lifetime (it does not unmount on this
+  // transition): only the *first* time `phase` moves from `editing`/`reviewed` into a round
+  // phase is this true. A tab reopened mid-round mounts fresh with `prevPhase` already equal
+  // to the round phase, so this stays false and the progress page shows instead, per
+  // "Reopen the round's tab" in the same matrix. React's own "adjusting state when a prop
+  // changes" pattern (state, not a ref, mutated during render): a plain comparison, not an effect,
+  // so the very next render already carries the right value for `RoundView`'s own initial state.
+  const [prevPhase, setPrevPhase] = useState(phase)
+  const [justLeftReview, setJustLeftReview] = useState(false)
+  if (prevPhase !== phase) {
+    setJustLeftReview(!isRoundPhase(prevPhase) && isRoundPhase(phase))
+    setPrevPhase(phase)
+  }
+
+  if (!inRound) {
+    return (
+      <KindScreenPlate title={OFFLINE_SCREENS.newTransaction.title}>
+        <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
+          {!round || round.phase.name === 'editing' ? (
+            <BuildForm
+              wallet={wallet}
+              initial={round?.build}
+              headingRef={headingRef}
+              onReview={(build) => setRound(wallet.id, { lockId: wallet.lockId, build, phase: { name: 'reviewed' }, now: 1 })}
+            />
+          ) : (
+            <Reviewed wallet={wallet} round={round} headingRef={headingRef} />
+          )}
+        </div>
+      </KindScreenPlate>
+    )
+  }
+
+  return <RoundView wallet={wallet} round={round!} onBack={onBack} openStepDirectly={justLeftReview ? round!.now : null} />
+}
+
+type Page = { kind: 'progress' } | { kind: 'step'; id: number } | { kind: 'wait'; id: number }
+
+/**
+ * The round guide's own view (round-guide.md, story 17): focus mode, the progress page, the 8
+ * step/question pages. Mounted only while `round.phase.name` is a round phase (`isRoundPhase`);
+ * it registers focus mode for as long as it stays mounted, and `KindShell`'s Radix `TabsContent`
+ * unmounting it on a tab switch is what ends focus mode when "Back to Wallet" is pressed
+ * (`store/round-focus.ts`).
+ */
+function RoundView({
+  wallet,
+  round,
+  onBack,
+  openStepDirectly,
+}: {
+  wallet: KeyWalletMeta
+  round: Round
+  onBack: () => void
+  /** Non-null exactly when this mount is the one true "leave the Build review" transition: the
+   * step id (round.now, always 2) to open directly instead of the progress page. */
+  openStepDirectly: number | null
+}) {
+  const [page, setPage] = useState<Page>(() => (openStepDirectly !== null ? { kind: 'step', id: openStepDirectly } : { kind: 'progress' }))
+  const onBackRef = useRef(onBack)
+  useEffect(() => {
+    onBackRef.current = onBack
+  })
+
+  useEffect(() => {
+    setRoundFocus({ onBack: () => onBackRef.current() })
+    return () => clearRoundFocus()
+  }, [])
+
+  const openProgress = () => setPage({ kind: 'progress' })
+  const openStep = (id: number) => setPage({ kind: 'step', id })
+
+  function onPressRow(id: number) {
+    const row = currentRowOf(OFFLINE_STEPS, round.now)
+    const isWaitRow = row?.id === id ? row.kind === 'wait' : OFFLINE_STEPS.find((r) => r.id === id)?.kind === 'wait'
+    setPage(isWaitRow ? { kind: 'wait', id } : { kind: 'step', id })
+  }
 
   return (
-    <KindScreenPlate title={OFFLINE_SCREENS.newTransaction.title}>
-      <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
-      {round && round.phase.name !== 'editing' && round.phase.name !== 'reviewed' && <LockSoon lockId={round.lockId} />}
-      {!round || round.phase.name === 'editing' ? (
-        <BuildForm
+    <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
+      <LockSoon lockId={round.lockId} />
+      {page.kind === 'progress' ? (
+        <>
+          <StepTable pageTitle={OFFLINE_SCREENS.newTransaction.title} table={OFFLINE_STEPS} now={round.now} onPressRow={onPressRow} />
+          {round.now >= 2 && round.now <= 4 && (
+            <div className="flex min-w-0 flex-col items-start gap-1 border-t border-border pt-3">
+              <Button type="button" variant="outline" size="sm" onClick={() => changeTransaction(wallet.id, round)}>
+                {W.CHANGE_THE_TRANSACTION}
+              </Button>
+              <p className="text-xs text-muted-foreground">{W.CHANGE_RESTARTS}</p>
+            </div>
+          )}
+        </>
+      ) : page.kind === 'wait' ? (
+        <WaitingStepPage
           wallet={wallet}
-          initial={round?.build}
-          headingRef={headingRef}
-          onReview={(build) => setRound(wallet.id, { lockId: wallet.lockId, build, phase: { name: 'reviewed' } })}
+          round={round}
+          id={page.id}
+          // Round-guide.md "Story 17" browser check: "row 7 → 'Yes'. Row 8 'Record the result.'
+          // opens the Kept plate" directly — unlike row 3's own "Yes" (row 4 Now on the progress
+          // page), the round's one terminal "own" step after a waiting step opens without an
+          // extra press, the same asymmetry as "Sign" opening step 6 directly.
+          onYes={page.id === 7 ? () => openStep(8) : openProgress}
+          onNo={openProgress}
         />
-      ) : round.phase.name === 'reviewed' ? (
-        <Reviewed wallet={wallet} round={round} headingRef={headingRef} />
-      ) : round.phase.name === 'request' ? (
-        <RequestShown wallet={wallet} round={round} headingRef={headingRef} />
-      ) : round.phase.name === 'retry-higher' ? (
-        <RetryHigher wallet={wallet} round={round} headingRef={headingRef} />
-      ) : round.phase.name === 'signing' ? (
-        <SigningReview wallet={wallet} round={round} headingRef={headingRef} />
+      ) : page.id === 2 ? (
+        <Step2Request wallet={wallet} round={round} onBack={openProgress} />
+      ) : page.id === 4 ? (
+        <Step4Scan wallet={wallet} round={round} onRead={openProgress} onBack={openProgress} />
+      ) : page.id === 5 ? (
+        <Step5Sign wallet={wallet} round={round} onSigned={() => openStep(6)} onBackToScan={() => openStep(4)} onBack={openProgress} />
+      ) : page.id === 6 ? (
+        <Step6Signed wallet={wallet} round={round} onBack={openProgress} />
       ) : (
-        <Signed wallet={wallet} round={round} headingRef={headingRef} />
+        <Step8Record wallet={wallet} round={round} onRestart={() => openStep(2)} onBack={openProgress} />
       )}
+    </div>
+  )
+}
+
+/** The waiting steps' own question (round-guide.md "Waiting step (question page)"). */
+function WaitingStepPage({
+  wallet,
+  round,
+  id,
+  onYes,
+  onNo,
+}: {
+  wallet: KeyWalletMeta
+  round: Round
+  id: number
+  onYes: () => void
+  onNo: () => void
+}) {
+  const row = OFFLINE_STEPS.find((r) => r.id === id)!
+  const question = id === 3 ? W.WAIT_QUESTION.forDataToSign : W.WAIT_QUESTION.forResult
+  return (
+    <WaitStepPage
+      now={id}
+      total={OFFLINE_STEPS.length}
+      title={row.words}
+      question={question}
+      onYes={() => {
+        setRound(wallet.id, { ...round, now: Math.max(round.now, id + 1) })
+        onYes()
+      }}
+      onNo={onNo}
+    />
+  )
+}
+
+/** Step 2's own page: the request hand-off plate only (round-guide.md "Step pages"). */
+function Step2Request({ wallet, round, onBack }: { wallet: KeyWalletMeta; round: Round; onBack: () => void }) {
+  const phase = round.phase as Extract<Round['phase'], { name: 'request' }>
+  const text = requestText(wallet.network, round.build, phase.requestId)
+  const rawText = requestRawTextOf(wallet.network, round.build, phase.requestId)
+  useWakeLock(true)
+  return (
+    <StepPage now={2} total={OFFLINE_STEPS.length} title={STEP_WORDS_BY_ID.get(2)!}>
+      <SameBuildNotice walletId={wallet.id} keyAddress={wallet.keyAddress} build={round.build} />
+      <HandoffPlate heading={W.DATA_TO_SIGN_NEEDED} network={wallet.network} text={text} rawText={rawText} lines={<p className="text-sm">{W.REQUEST_LINE}</p>} />
+      <BackToSteps
+        onBack={() => {
+          setRound(wallet.id, { ...round, now: Math.max(round.now, 3) })
+          onBack()
+        }}
+      />
+    </StepPage>
+  )
+}
+
+/**
+ * Step 4's own page: the Data-to-Sign scanner only. Also what phase `request` renders once
+ * `now` is already 5 or more (after "Check first" or "Do not sign" sent the phase back to
+ * `request` without regressing `now`): the same scanner, with the phase's own notice.
+ */
+function Step4Scan({ wallet, round, onRead, onBack }: { wallet: KeyWalletMeta; round: Round; onRead: () => void; onBack: () => void }) {
+  const phase = round.phase as Extract<Round['phase'], { name: 'request' }>
+  /** A refusal under P-16: its P-17 reason, or `''` for P-16 alone. */
+  const [refusal, setRefusal] = useState<string | null>(null)
+  /** The read passed; the view stays here, announcing P-65, for a deliberate dwell before the
+   * progress page replaces it (round-guide.md "Moving between pages"). */
+  const [reading, setReading] = useState(false)
+  // The dwell's own timer outlives a user who presses on past this page before it fires (e.g.
+  // "Back to the steps", now already proven by the read): guarded so it never calls back once
+  // this page is no longer the one on screen.
+  const mountedRef = useRef(true)
+  const dwellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      mountedRef.current = false
+      if (dwellTimerRef.current) clearTimeout(dwellTimerRef.current)
+    },
+    [],
+  )
+  useWakeLock(true)
+
+  async function onPayload(scanned: string) {
+    const kept = roundOf(wallet.id)
+    const keptPhase = kept?.phase.name === 'request' ? kept.phase : null
+    const judged = judgeDataToSign(
+      scanned,
+      wallet,
+      keptPhase ? { requestId: keptPhase.requestId, buildHash: buildHashOf(kept!.build) } : null,
+      kept?.build ?? null,
+    )
+    if (!judged.ok) {
+      setRefusal(judged.reason)
+      return
+    }
+    // The signed list, read now (OS-FR-16): it decides the Sequence. A failed read
+    // is never "no earlier signing", so nothing is signed (P-16; no P-17 reason fits).
+    let list: SignedRecord[]
+    try {
+      list = await signedListOf(wallet.id)
+    } catch {
+      setRefusal('')
+      return
+    }
+    setRefusal(null)
+    let seen: { index: number; at: number } | null = null
+    try {
+      seen = await ledgerSeenOf(wallet.id)
+    } catch {
+      // The record could not be read: the Network's floor is the reference this time. Never a refusal.
+    }
+    // The highest seen is saved only once this answer is signed with (story 6 review):
+    // a declined answer never moves it.
+    const warning = ledgerJumpWarning(judged.data.ledger_index, seen, Date.now(), wallet.network)
+    // A lock while this ran erased the round: nothing to move on with.
+    const now = roundOf(wallet.id)
+    if (!now || now.phase.name !== 'request' || now.phase.requestId !== keptPhase?.requestId) return
+    const requestId = keptPhase.requestId
+    const data = judged.data
+    // The retry table (route-checks "Retry without paying twice"), against the latest earlier signing.
+    const earlier = latestSameBuild(list, buildHashOf(now.build), { account: now.build.account, keyAddress: wallet.keyAddress })
+    const retry = earlier ? retryCaseOf(earlier, data) : null
+    const nextNow = Math.max(now.now, 5)
+    if (earlier && retry?.case === 'higher') {
+      setRound(wallet.id, { ...now, now: nextNow, phase: { name: 'retry-higher', requestId, data, warning, earlier } })
+    } else if (retry && retry.case !== 'higher') {
+      setRound(wallet.id, { ...now, now: nextNow, phase: { name: 'signing', requestId, data, sequence: retry.sequence, warning, retry: retry.case } })
+    } else {
+      setRound(wallet.id, { ...now, now: nextNow, phase: { name: 'signing', requestId, data, sequence: data.sequence, warning } })
+    }
+    // P-65's announcement survives the move to the progress page (a deliberate dwell, not a flash).
+    setReading(true)
+    dwellTimerRef.current = setTimeout(() => {
+      dwellTimerRef.current = null
+      if (!mountedRef.current) return
+      setReading(false)
+      onRead()
+    }, READ_DWELL_MS)
+  }
+
+  return (
+    <StepPage now={4} total={OFFLINE_STEPS.length} title={STEP_WORDS_BY_ID.get(4)!}>
+      <div role="status">{phase.notice === 'not-signed' && <p className="text-sm">{W.NOT_SIGNED}</p>}</div>
+      <p className="text-sm">{W.SCAN_DATA_LINE}</p>
+      <QrScanner onPayload={(t) => void onPayload(t)} label="a code" />
+      <div role="status">{reading && <p className="text-sm">{SCAN_COMPLETE}</p>}</div>
+      {/* Always mounted, so a refusal is announced; focus stays on the scanner. */}
+      <div role="alert">
+        {refusal !== null && (
+          <div className="text-sm text-text-destructive [overflow-wrap:anywhere]">
+            <p className="font-semibold">{W.NOT_SIGNED}</p>
+            {refusal && <p>{refusal}</p>}
+          </div>
+        )}
       </div>
-    </KindScreenPlate>
+      <BackToSteps onBack={onBack} />
+    </StepPage>
+  )
+}
+
+/**
+ * Step 5's own page: the retry-higher interstitial (when the Same-Build warning applies) or the
+ * ordinary signing review — both keep row 5 "Now" (frozen Boundaries: "`retry-higher` is not one
+ * of the 8/5 steps ... The step table's row 5 is 'Now' for both the retry-higher screen and the
+ * ordinary signing review").
+ */
+function Step5Sign({
+  wallet,
+  round,
+  onSigned,
+  onBackToScan,
+  onBack,
+}: {
+  wallet: KeyWalletMeta
+  round: Round
+  onSigned: () => void
+  onBackToScan: () => void
+  onBack: () => void
+}) {
+  if (round.phase.name === 'retry-higher') {
+    return <RetryHigher wallet={wallet} round={round} onBackToScan={onBackToScan} />
+  }
+  // A signature (or a lock) can move `phase` to 'signed' (or away from 'signing' entirely) one
+  // tick before `page` itself moves off step 5 (`onSigned`/a remount is what moves it): render
+  // nothing for that one transient tick rather than casting a phase this page cannot show.
+  if (round.phase.name !== 'signing') return null
+  return <SigningReview wallet={wallet} round={round} onSigned={onSigned} onBackToScan={onBackToScan} onBack={onBack} />
+}
+
+/** Step 6's own page: the Signed hand-off plate only. */
+function Step6Signed({ wallet, round, onBack }: { wallet: KeyWalletMeta; round: Round; onBack: () => void }) {
+  const signed = round.kept
+  if (!signed) return null
+  const time = new Date(signed.signedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return (
+    <StepPage now={6} total={OFFLINE_STEPS.length} title={STEP_WORDS_BY_ID.get(6)!}>
+      {/* No Send key anywhere (OS-FR-11): the last screen is the signed QR. */}
+      <HandoffPlate
+        heading={W.SIGNED_TRANSACTION_TITLE}
+        network={wallet.network}
+        text={signed.text}
+        rawText={signed.rawText}
+        signed={{ hash: signed.hash, lastLedgerSequence: signed.lastLedgerSequence }}
+        lines={
+          <>
+            <p className="text-sm">{W.SIGNED_NOT_SENT}</p>
+            <p className="text-sm">{fill(W.SIGNED_VALID_UNTIL, signed.lastLedgerSequence, W.TEN_MINUTES, time)}</p>
+          </>
+        }
+      />
+      <BackToSteps
+        onBack={() => {
+          setRound(wallet.id, { ...round, now: Math.max(round.now, 7) })
+          onBack()
+        }}
+      />
+    </StepPage>
   )
 }
 
@@ -540,8 +870,12 @@ function SameBuildNotice({ walletId, keyAddress, build }: { walletId: string; ke
   )
 }
 
+/** The one place `now` is set to 2 (round-guide.md "When a list starts"): the first request,
+ * "Start the request again" (round reset), and a re-request after "Change the transaction"
+ * all funnel through here. `now` never regresses, but every one of these is the start of a
+ * fresh round guide walk-through, so 2 is always correct here, never a regression. */
 function startRequest(walletId: string, round: Round) {
-  setRound(walletId, { ...round, phase: { name: 'request', requestId: newRequestId() } })
+  setRound(walletId, { ...round, phase: { name: 'request', requestId: newRequestId() }, now: 2 })
 }
 
 function changeTransaction(walletId: string, round: Round) {
@@ -568,125 +902,31 @@ function Reviewed({ wallet, round, headingRef }: { wallet: KeyWalletMeta; round:
   )
 }
 
-function RequestShown({ wallet, round, headingRef }: { wallet: KeyWalletMeta; round: Round; headingRef: HeadingRef }) {
-  const phase = round.phase as Extract<Round['phase'], { name: 'request' }>
-  /** A refusal under P-16: its P-17 reason, or `''` for P-16 alone. */
-  const [refusal, setRefusal] = useState<string | null>(null)
-  const text = requestText(wallet.network, round.build, phase.requestId)
-  const rawText = requestRawTextOf(wallet.network, round.build, phase.requestId)
-  useWakeLock(true)
-
-  async function onPayload(scanned: string) {
-    const kept = roundOf(wallet.id)
-    const keptPhase = kept?.phase.name === 'request' ? kept.phase : null
-    const judged = judgeDataToSign(
-      scanned,
-      wallet,
-      keptPhase ? { requestId: keptPhase.requestId, buildHash: buildHashOf(kept!.build) } : null,
-      kept?.build ?? null,
-    )
-    if (!judged.ok) {
-      setRefusal(judged.reason)
-      return
-    }
-    // The signed list, read now (OS-FR-16): it decides the Sequence. A failed read
-    // is never "no earlier signing", so nothing is signed (P-16; no P-17 reason fits).
-    let list: SignedRecord[]
-    try {
-      list = await signedListOf(wallet.id)
-    } catch {
-      setRefusal('')
-      return
-    }
-    setRefusal(null)
-    let seen: { index: number; at: number } | null = null
-    try {
-      seen = await ledgerSeenOf(wallet.id)
-    } catch {
-      // The record could not be read: the Network's floor is the reference this time. Never a refusal.
-    }
-    // The highest seen is saved only once this answer is signed with (story 6 review):
-    // a declined answer never moves it.
-    const warning = ledgerJumpWarning(judged.data.ledger_index, seen, Date.now(), wallet.network)
-    // A lock while this ran erased the round: nothing to move on with.
-    const now = roundOf(wallet.id)
-    if (!now || now.phase.name !== 'request' || now.phase.requestId !== keptPhase?.requestId) return
-    const requestId = keptPhase.requestId
-    const data = judged.data
-    // The retry table (route-checks "Retry without paying twice"), against the latest earlier signing.
-    const earlier = latestSameBuild(list, buildHashOf(now.build), { account: now.build.account, keyAddress: wallet.keyAddress })
-    const retry = earlier ? retryCaseOf(earlier, data) : null
-    if (earlier && retry?.case === 'higher') {
-      setRound(wallet.id, { ...now, phase: { name: 'retry-higher', requestId, data, warning, earlier } })
-    } else if (retry && retry.case !== 'higher') {
-      setRound(wallet.id, { ...now, phase: { name: 'signing', requestId, data, sequence: retry.sequence, warning, retry: retry.case } })
-    } else {
-      setRound(wallet.id, { ...now, phase: { name: 'signing', requestId, data, sequence: data.sequence, warning } })
-    }
-  }
-
-  return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <SameBuildNotice walletId={wallet.id} keyAddress={wallet.keyAddress} build={round.build} />
-      <HandoffPlate
-        heading={W.DATA_TO_SIGN_NEEDED}
-        headingRef={headingRef}
-        network={wallet.network}
-        text={text}
-        rawText={rawText}
-        scan={1}
-        lines={<p className="text-sm">{W.REQUEST_LINE}</p>}
-      />
-      <div className="flex min-w-0 flex-col items-start gap-1">
-        <Button type="button" variant="outline" size="sm" onClick={() => changeTransaction(wallet.id, round)}>
-          {W.CHANGE_THE_TRANSACTION}
-        </Button>
-        <p className="text-xs text-muted-foreground">{W.CHANGE_RESTARTS}</p>
-      </div>
-      <div role="status">{phase.notice === 'not-signed' && <p className="text-sm">{W.NOT_SIGNED}</p>}</div>
-      <section aria-labelledby="off-scan-data" className="panel-plate flex min-w-0 flex-col gap-3 rounded-md px-4 pb-4 pt-3">
-        <h2 id="off-scan-data" className="text-sm font-semibold">
-          {W.SCAN_DATA_TITLE}
-        </h2>
-        <p className="text-sm">{W.SCAN_DATA_LINE}</p>
-        <p className="text-xs text-muted-foreground">{fill(W.SCAN_COUNT, 2)}</p>
-        <QrScanner onPayload={(t) => void onPayload(t)} label="a code" />
-        {/* Always mounted, so a refusal is announced; focus stays on the scanner. */}
-        <div role="alert">
-          {refusal !== null && (
-            <div className="text-sm text-text-destructive [overflow-wrap:anywhere]">
-              <p className="font-semibold">{W.NOT_SIGNED}</p>
-              {refusal && <p>{refusal}</p>}
-            </div>
-          )}
-        </div>
-      </section>
-      {round.kept && <KeptPlate wallet={wallet} round={round} kept={round.kept} />}
-    </div>
-  )
-}
-
 /**
  * Retry case (a), P-20: the received Sequence is higher than the earlier
  * signing's, so the ledger used it, most likely for that signing. Nothing is
- * signed here. "Check first" goes back to the request; "This is a new payment"
- * goes to the signing review with the received Sequence (the user decides).
+ * signed here. "Check first" goes back to step 4's scanner; "This is a new
+ * payment" goes to the ordinary signing review with the received Sequence (the
+ * user decides). Both keep row 5 "Now" (`now` unchanged either way).
  */
-function RetryHigher({ wallet, round, headingRef }: { wallet: KeyWalletMeta; round: Round; headingRef: HeadingRef }) {
+function RetryHigher({ wallet, round, onBackToScan }: { wallet: KeyWalletMeta; round: Round; onBackToScan: () => void }) {
   const phase = round.phase as Extract<Round['phase'], { name: 'retry-higher' }>
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <StepPage now={5} total={OFFLINE_STEPS.length} title={STEP_WORDS_BY_ID.get(5)!}>
       <Alert variant="warning" role="none">
         <AlertDescription className="flex min-w-0 flex-col gap-2">
-          {/* Its caution's heading takes focus (EXPERIENCE "Focus", retry case (a)). */}
-          <h2 ref={headingRef} tabIndex={-1} className="text-sm font-normal">
-            {W.RETRY_HIGHER}
-          </h2>
+          <p>{W.RETRY_HIGHER}</p>
           <EarlierSigningRecord record={phase.earlier} />
         </AlertDescription>
       </Alert>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => setRound(wallet.id, { ...round, phase: { name: 'request', requestId: phase.requestId } })}>
+        <Button
+          type="button"
+          onClick={() => {
+            setRound(wallet.id, { ...round, phase: { name: 'request', requestId: phase.requestId } })
+            onBackToScan()
+          }}
+        >
           {W.CHECK_FIRST}
         </Button>
         <Button
@@ -702,12 +942,23 @@ function RetryHigher({ wallet, round, headingRef }: { wallet: KeyWalletMeta; rou
           {W.THIS_IS_A_NEW_PAYMENT}
         </Button>
       </div>
-      {round.kept && <KeptPlate wallet={wallet} round={round} kept={round.kept} />}
-    </div>
+    </StepPage>
   )
 }
 
-function SigningReview({ wallet, round, headingRef }: { wallet: KeyWalletMeta; round: Round; headingRef: HeadingRef }) {
+function SigningReview({
+  wallet,
+  round,
+  onSigned,
+  onBackToScan,
+  onBack,
+}: {
+  wallet: KeyWalletMeta
+  round: Round
+  onSigned: () => void
+  onBackToScan: () => void
+  onBack: () => void
+}) {
   const phase = round.phase as Extract<Round['phase'], { name: 'signing' }>
   const prompts = usePrompts()
   const openKey = useWalletOpenKey(wallet.id)
@@ -752,9 +1003,12 @@ function SigningReview({ wallet, round, headingRef }: { wallet: KeyWalletMeta; r
       }
       const now = current()
       if (!now) return
-      setRound(wallet.id, { ...now, kept: signed, phase: { name: 'signed' } })
+      // Frozen Boundaries (I/O matrix "Signing review → Sign"): a signature opens step 6's own
+      // page directly, not the progress page first.
+      setRound(wallet.id, { ...now, kept: signed, phase: { name: 'signed' }, now: Math.max(now.now, 6) })
       // Only an index actually signed with becomes the highest seen (P-14).
       await noteLedgerSeen(wallet.id, phase.data.ledger_index, signed.signedAt).catch(() => {})
+      onSigned()
     } catch (err) {
       setFailure(err instanceof SigningCheckError ? err.message : W.NOT_SIGNED)
       setBusy(false)
@@ -762,10 +1016,11 @@ function SigningReview({ wallet, round, headingRef }: { wallet: KeyWalletMeta; r
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      {/* The signing-network well: the fixed string is the heading, one text node, and takes focus. */}
+    <StepPage now={5} total={OFFLINE_STEPS.length} title={STEP_WORDS_BY_ID.get(5)!}>
+      {/* The signing-network well: the fixed string, one text node (no longer the page's heading —
+          StepPage's own `<h1>` took focus on arrival; this is display only). */}
       <section className="panel-well flex min-w-0 flex-col gap-2 rounded-md px-4 pb-4 pt-3">
-        <h2 ref={headingRef} tabIndex={-1} className="font-data text-[clamp(1.75rem,9vw,3rem)] font-medium leading-[1.02] tracking-[-0.035em] [overflow-wrap:anywhere]">
+        <h2 className="font-data text-[clamp(1.75rem,9vw,3rem)] font-medium leading-[1.02] tracking-[-0.035em] [overflow-wrap:anywhere]">
           {fill(W.SIGNING_FOR, label)}
         </h2>
         <div className="flex flex-col gap-0.5 border-t border-white/15 pt-2 text-xs text-readout-muted">
@@ -827,73 +1082,94 @@ function SigningReview({ wallet, round, headingRef }: { wallet: KeyWalletMeta; r
           type="button"
           variant="outline"
           disabled={busy}
-          onClick={() => setRound(wallet.id, { ...round, phase: { name: 'request', requestId: phase.requestId, notice: 'not-signed' } })}
+          onClick={() => {
+            setRound(wallet.id, { ...round, phase: { name: 'request', requestId: phase.requestId, notice: 'not-signed' } })
+            onBackToScan()
+          }}
         >
           {W.DO_NOT_SIGN}
         </Button>
       </div>
-    </div>
-  )
-}
-
-function Signed({ wallet, round, headingRef }: { wallet: KeyWalletMeta; round: Round; headingRef: HeadingRef }) {
-  const signed = round.kept
-  if (!signed) return null
-  const time = new Date(signed.signedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  return (
-    <div className="flex min-w-0 flex-col gap-4">
-      {/* No Send key anywhere (OS-FR-11): the last screen is the signed QR. */}
-      <HandoffPlate
-        heading={W.SIGNED_TRANSACTION_TITLE}
-        headingRef={headingRef}
-        network={wallet.network}
-        text={signed.text}
-        rawText={signed.rawText}
-        scan={3}
-        signed={{ hash: signed.hash, lastLedgerSequence: signed.lastLedgerSequence }}
-        lines={
-          <>
-            <p className="text-sm">{W.SIGNED_NOT_SENT}</p>
-            <p className="text-sm">{fill(W.SIGNED_VALID_UNTIL, signed.lastLedgerSequence, W.TEN_MINUTES, time)}</p>
-          </>
-        }
-      />
-      <KeptPlate wallet={wallet} round={round} kept={signed} restart />
-    </div>
+      <BackToSteps onBack={onBack} apart />
+    </StepPage>
   )
 }
 
 /**
- * The Kept transaction plate (P-18). It stays on New transaction until the
- * outcome is marked, the transaction is cancelled or a lock erases it: also
- * under a restarted request and retry case (a), so "I know the result" is there
- * after "Check first" (EXPERIENCE Flow 4). "Start the request again" shows a new
- * request ID for the same Build; the retry table then decides the Sequence.
+ * Step 8's own page: the Kept transaction plate (P-18, no keys on the plate itself), then P-85,
+ * then the three result keys (CAP-19, round-guide.md "Last step: Record the result."):
+ * "The transaction was sent" (filled, ends the round with no question), "Start the request
+ * again" (outline, resets to step 2 with a fresh request id, nothing erased) and "The
+ * transaction was not sent" (danger, alone under a hairline — asks P-61 first).
  */
-function KeptPlate({ wallet, round, kept, restart = false }: { wallet: KeyWalletMeta; round: Round; kept: SignedRound; restart?: boolean }) {
+function Step8Record({
+  wallet,
+  round,
+  onRestart,
+  onBack,
+}: {
+  wallet: KeyWalletMeta
+  round: Round
+  onRestart: () => void
+  onBack: () => void
+}) {
+  const kept = round.kept
   const [erasing, setErasing] = useState(false)
+  if (!kept) return null
+  const tx = builtTransaction(round.build)
+  const destination = round.build.type === 'payment' ? round.build.destination : undefined
+  const destinationTag = round.build.type === 'payment' ? round.build.destinationTag : undefined
   return (
-    <>
+    <StepPage now={8} total={OFFLINE_STEPS.length} title={STEP_WORDS_BY_ID.get(8)!}>
       <section aria-labelledby="off-kept" className="panel-plate flex min-w-0 flex-col gap-3 rounded-md px-4 pb-4 pt-3">
         <h2 id="off-kept" className="text-sm font-semibold">
           {W.KEPT_TITLE}
         </h2>
+        {round.build.type === 'payment' ? (
+          <dl className="grid min-w-0 gap-2">
+            <div className="grid min-w-0 gap-0.5">
+              <dt className="panel-legend">{W.SHIPPED.amount}</dt>
+              <dd className="font-data text-[0.8125rem] leading-relaxed tracking-tight">{fieldValue('Amount', tx.TransactionType === 'Payment' ? tx.Amount : undefined)}</dd>
+            </div>
+            <div className="grid min-w-0 gap-0.5">
+              <dt className="panel-legend">{W.FIELD.destination}</dt>
+              <dd className="font-data text-[0.8125rem] leading-relaxed tracking-tight [overflow-wrap:anywhere]">{destination}</dd>
+            </div>
+            <div className="grid min-w-0 gap-0.5">
+              <dt className="panel-legend">{W.FIELD.destinationTag}</dt>
+              <dd className="font-data text-[0.8125rem] leading-relaxed tracking-tight">{destinationTag !== undefined ? destinationTag : NONE}</dd>
+            </div>
+            <div className="grid min-w-0 gap-0.5">
+              <dt className="panel-legend">{W.RECORD_TERMS.hash}</dt>
+              <dd className="font-data text-[0.8125rem] leading-relaxed tracking-tight [overflow-wrap:anywhere]">{kept.hash}</dd>
+            </div>
+          </dl>
+        ) : (
+          <BuiltFields build={round.build} signedWith={{ fee: kept.fee, sequence: kept.sequence }} />
+        )}
         <p className="text-sm">{W.KEPT_LINE}</p>
-        <BuiltFields build={round.build} signedWith={{ fee: kept.fee, sequence: kept.sequence }} />
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={() => setErasing(true)}>
-            {W.I_KNOW_THE_RESULT}
-          </Button>
-          {restart && (
-            <Button type="button" variant="outline" onClick={() => startRequest(wallet.id, round)}>
-              {W.START_THE_REQUEST_AGAIN}
-            </Button>
-          )}
-          <Button type="button" variant="outline" onClick={() => setErasing(true)}>
-            {W.CANCEL_THIS_TRANSACTION}
-          </Button>
-        </div>
       </section>
+      <p className="text-sm">{W.CHECK_THE_HASH_FIRST}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => clearRound(wallet.id)}>
+          {W.RESULT_KEY.sent}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            startRequest(wallet.id, round)
+            onRestart()
+          }}
+        >
+          {W.START_THE_REQUEST_AGAIN}
+        </Button>
+      </div>
+      <div className="border-t border-border pt-3">
+        <Button type="button" variant="danger" onClick={() => setErasing(true)}>
+          {W.RESULT_KEY.notSent}
+        </Button>
+      </div>
       {erasing && (
         <Dialog open onOpenChange={(open) => !open && setErasing(false)}>
           <DialogContent aria-describedby={undefined}>
@@ -909,7 +1185,8 @@ function KeptPlate({ wallet, round, kept, restart = false }: { wallet: KeyWallet
           </DialogContent>
         </Dialog>
       )}
-    </>
+      <BackToSteps onBack={onBack} />
+    </StepPage>
   )
 }
 

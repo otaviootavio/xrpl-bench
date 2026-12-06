@@ -72,9 +72,7 @@ export const TEN_MINUTES = '10 minutes'
 /** P-18: the Kept transaction plate. */
 export const KEPT_TITLE = 'Kept transaction'
 export const KEPT_LINE = 'This device keeps the transaction until you record the result. A lock erases the transaction.'
-export const I_KNOW_THE_RESULT = 'I know the result'
 export const START_THE_REQUEST_AGAIN = 'Start the request again'
-export const CANCEL_THIS_TRANSACTION = 'Cancel this transaction'
 
 /** P-19: the Same Build notice at review, above the earlier-signing record. */
 export const SIGNED_BEFORE = 'You signed the same transaction before.'
@@ -213,7 +211,6 @@ export const FIELD = { destination: 'Destination', destinationTag: 'DestinationT
  * written. They have no source file, so `offline-round-words.test.ts` pins them
  * as literals.
  */
-export const SCAN_COUNT = 'Scan {n} of 3'
 export const DATA_TO_SIGN_TITLE = 'Data to sign'
 export const SIGNED_TRANSACTION_TITLE = 'Signed transaction'
 export const CHECKING = 'Checking {address} on {Network}'
@@ -390,3 +387,79 @@ export const LEDGER_REFUSAL = {
   tecNO_ALTERNATIVE_KEY: 'The ledger needs a Regular Key or a signer list first.',
   tecNEED_MASTER_KEY: 'Only the master key can turn off the master key.',
 } as const
+
+// ---------------------------------------------------------------------------
+// Story 17 (CAP-18, CAP-19, round-guide.md "Round guide strings P-66 to P-91"):
+// the round guide's progress page, step pages and question pages. The Offline-
+// builds route only (story 18 adds the Transmitter-starts route's own words to
+// `round-steps.ts`'s equivalent table later). Approved by the owner on
+// 2026-11-16, copied from `consequence-texts.md`'s P-66 to P-91 table — the same
+// reasoning as story 14/16's own P-70 to P-73 (that table is the spec's own,
+// more stable copy; `offline-round-words.test.ts` compares each one with it).
+// ---------------------------------------------------------------------------
+
+/** P-66: the step table's own name (its `<h2>` legend, which names the `role="table"`). */
+export const STEPS_TABLE_NAME = 'Steps'
+
+/** P-67: the row's status word, and the number cell's screen-reader text (with the trailing period). */
+export const STEP_STATUS = { done: 'Done', now: 'Now' } as const
+export const STEP_NUMBER_LABEL = 'Step {n} of {total}.'
+
+/** P-68: every own or waiting step's row/heading words, this route's steps only
+ * (`round-steps.ts`'s `OFFLINE_STEPS`/`TRANSMITTER_STEPS` build their tables from these). */
+export const STEP_WORDS = {
+  makeTheTransaction: 'Make the transaction.',
+  showTheRequest: 'Show the request.',
+  showTheDataToSign: 'Show the data to sign.',
+  showTheUnsignedTransaction: 'Show the unsigned transaction.',
+  showTheSignedTransaction: 'Show the signed transaction.',
+  scanTheRequest: 'Scan the request.',
+  scanTheDataToSign: 'Scan the data to sign.',
+  scanTheUnsignedTransaction: 'Scan the unsigned transaction.',
+  scanTheSignedTransaction: 'Scan the signed transaction.',
+  signTheTransaction: 'Sign the transaction.',
+  sendTheTransaction: 'Send the transaction.',
+  recordTheResult: 'Record the result.',
+} as const
+
+/** P-75: the step page's small legend, first line (no trailing period, unlike P-67/P-68). */
+export const STEP_PAGE_LEGEND = 'Step {n} of {total}'
+
+/** P-76: the step page's last key. */
+export const BACK_TO_THE_STEPS = 'Back to the steps'
+
+/** P-77: the current row's own pressable "Show …" button text — the matching P-68 row's
+ * words minus the trailing period. "Show the request" is P-37 (`SHOW_THE_REQUEST`), not
+ * repeated here. */
+export const SHOW_ROW_WORDS = {
+  dataToSign: 'Show the data to sign',
+  unsignedTransaction: 'Show the unsigned transaction',
+  signedTransaction: 'Show the signed transaction',
+} as const
+
+/** P-83: the offline phone's last step, row legend and step heading (same words as `STEP_WORDS.recordTheResult`). */
+export const RECORD_THE_RESULT = STEP_WORDS.recordTheResult
+
+/** P-84: the last step page's result keys. */
+export const RESULT_KEY = { sent: 'The transaction was sent', notSent: 'The transaction was not sent' } as const
+
+/** P-85: the last step page, under the summary, above the keys. */
+export const CHECK_THE_HASH_FIRST = 'If you do not know the result, check the transaction hash on the Transmitter wallet first.'
+
+/** P-87: the waiting steps' own words, this route's three only. */
+export const WAIT_WORDS = {
+  forDataToSign: 'Wait for the Transmitter to show the data to sign.',
+  forSignedTransaction: 'Wait for the offline wallet to sign the transaction and show it.',
+  forResult: 'Wait for the Transmitter to send the transaction and show the result.',
+} as const
+
+/** P-89: the waiting step's own question (one per waiting step, in P-87's order). */
+export const WAIT_QUESTION = {
+  forDataToSign: 'Does the Transmitter show the data to sign?',
+  forSignedTransaction: 'Does the offline wallet show the signed transaction?',
+  forResult: 'Does the Transmitter show the result?',
+} as const
+
+/** P-90: the question page's keys. */
+export const YES = 'Yes'
+export const NO = 'No'

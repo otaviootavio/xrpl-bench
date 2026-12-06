@@ -371,6 +371,19 @@ export interface Round {
    * across "Start the request again" until the outcome is marked, cancelled or a
    * lock erases it. The signed QR's text lives here, in memory only. */
   kept?: SignedRound
+  /**
+   * The round guide's single counter (story 17, round-guide.md "When a step is
+   * Done"): the step number currently open on this phone, `OFFLINE_STEPS`'
+   * (`round-steps.ts`) 1 to 8. Meaningless while `phase.name` is `'editing'` or
+   * `'reviewed'` (the round guide has not started yet); `startRequest` sets it to
+   * 2 the moment `phase` first becomes `'request'` — the "Show the request" press
+   * that creates that phase is the same event that both finishes step 1 and opens
+   * step 2's page, so there is no observable moment at `now === 1`. It only ever
+   * advances, via `now = max(now, eventStep + 1)` on a passing event; it never
+   * regresses (a "No" answer, a refusal, re-pressing a Done "Show" row never move
+   * it), and "Start the request again" is the one explicit reset, to 2.
+   */
+  now: number
 }
 
 const rounds = new Map<string, Round>()

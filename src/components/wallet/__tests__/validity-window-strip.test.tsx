@@ -85,6 +85,30 @@ describe('ValidityWindowStrip (CAP-23, round-guide.md "Validity window")', () =>
     expect(document.querySelector('.text-text-warning')).toBeTruthy()
   })
 
+  it('owner decision 2026-12-06: caution shows a persistent written "Caution" word, not only the lamp\'s colour — live shows no such word, and the P-81 sentence itself never changes either way', () => {
+    h.useValidated.mockReturnValue(query({ data: 4290, dataUpdatedAt: NOW })) // k = 31, live
+    const { rerender } = render(<ValidityWindowStrip lastLedgerSequence={4321} network="testnet" />)
+    expect(screen.queryByText('Caution')).toBeNull()
+    expect(screen.getByText('31 ledgers until the time limit')).toBeTruthy()
+
+    h.useValidated.mockReturnValue(query({ data: 4291, dataUpdatedAt: NOW })) // k = 30, caution
+    rerender(<ValidityWindowStrip lastLedgerSequence={4321} network="testnet" />)
+    expect(screen.getByText('Caution')).toBeTruthy()
+    // The sentence itself is unchanged (still "30 ledgers…", not reworded) — only the word beside
+    // the lamp is new. It now appears twice: once as the visible sentence, once as the sr-only
+    // live-to-caution announcement (P-81, untouched by this change) — both are expected.
+    expect(screen.getAllByText('30 ledgers until the time limit')).toHaveLength(2)
+  })
+
+  it('the written "Caution" word drops along with the rest of the sub-block on a stale or failed read', () => {
+    h.useValidated.mockReturnValue(query({ data: 4291, dataUpdatedAt: NOW })) // k = 30, caution
+    const { rerender } = render(<ValidityWindowStrip lastLedgerSequence={4321} network="testnet" />)
+    expect(screen.getByText('Caution')).toBeTruthy()
+    h.useValidated.mockReturnValue(query({ isError: true }))
+    rerender(<ValidityWindowStrip lastLedgerSequence={4321} network="testnet" />)
+    expect(screen.queryByText('Caution')).toBeNull()
+  })
+
   it('the bar is aria-hidden and its width is clamp(k / 150, 0, 1) * 100%', () => {
     h.useValidated.mockReturnValue(query({ data: 4246, dataUpdatedAt: NOW })) // k = 75, half the 150-ledger window
     render(<ValidityWindowStrip lastLedgerSequence={4321} network="testnet" />)

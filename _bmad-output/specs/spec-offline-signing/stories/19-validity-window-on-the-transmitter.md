@@ -569,16 +569,20 @@ test-coverage gap and two undisclosed-but-correct departures were flagged.
   round-guide.md's CAP-23 text is the binding spine for this story and does
   not itself mention a separate failure line. Written down explicitly so a
   reviewer does not flag "the read-failure line" as a missing requirement.
-- **For the product owner's awareness, not a defect:** the caution lamp's
-  one ongoing signal besides the lamp's own colour is a declining number
-  that never changes its wording ("the words do not change", round-guide.md)
-  — unlike this repo's other `Lamp` uses, which pair the lamp with a fixed
-  state word ("Live", "Caution"). The one textual event is the sr-only
-  announcement at the exact live-to-caution crossing; a viewer who isn't
-  present at that instant, and who cannot see the lamp's colour, has only
-  the falling count itself to go on. This is exactly what the frozen spec
-  asks for, so it was not changed — flagged here in case the product owner
-  wants a future pass to add a persistent textual caution marker.
+- **Resolved after the owner's review (2026-12-06):** flagged above as a
+  thinner reading of "colour never carries meaning alone" than this repo's
+  other `Lamp` uses — the owner asked for a persistent written caution
+  marker. Added: the caution tone now renders `StatusLegend tone="caution"`
+  ("Caution") in place of the bare `Lamp`, matching this repo's own other
+  `Lamp`/`StatusLegend` pairings (`BalancesTab`'s "Live"). The live tone is
+  unchanged (still a bare `Lamp`, no adjacent state word, since nothing
+  needs flagging there). The P-81 sentence itself is still never reworded —
+  "Caution" is a second, separate word next to it, not a replacement — and
+  the sr-only announcement still fires P-81's own filled text verbatim,
+  untouched by this change. Drops along with the rest of the sub-block on a
+  stale/failed read, same as everything else past the P-51 head line. Two
+  new tests in `validity-window-strip.test.tsx` cover both the live/caution
+  distinction and the stale-drop case.
 - **Disclosed layout departure from the mock, found in review round one:**
   the shipped strip stacks the lamp line ("{n} ledgers until the time
   limit") and "Last validated ledger: {n}" as two separate vertical lines.

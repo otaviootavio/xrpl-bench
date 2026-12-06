@@ -14,6 +14,7 @@ const round = (over: Partial<TransmitterBuildsRound> = {}): TransmitterBuildsRou
   lockId: 'L1',
   now: 2,
   address: 'rAccount',
+  build: {} as never,
   phase: { name: 'unsigned', made: {} as never },
   ...over,
 })

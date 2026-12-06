@@ -101,13 +101,18 @@ export function TransmitterNewTransaction({ wallet, address, onBack }: { wallet:
 
   // A new pre-round phase with a heading takes focus there (EXPERIENCE "Focus"); once a round
   // exists, StepPage's own heading-focus effect is the only one acting.
+  //
+  // `first` must be consumed on the very first effect run regardless of which branch it takes —
+  // not only on the first run that happens to find `!round` — otherwise a mount that starts with
+  // a round already present (e.g. this tab was reselected mid-round) never spends `first`, and the
+  // first real `!round` run (a "Change the transaction" cancel) wrongly treats itself as the
+  // initial mount and skips focusing. Found live while adding the cancel key, 2026-12-06.
   const first = useRef(true)
   useEffect(() => {
+    const wasFirstRun = first.current
+    first.current = false
     if (round) return
-    if (first.current) {
-      first.current = false
-      return
-    }
+    if (wasFirstRun) return
     headingRef.current?.focus()
   }, [phase.name, round])
 
@@ -127,14 +132,26 @@ export function TransmitterNewTransaction({ wallet, address, onBack }: { wallet:
       const live = useAppStore.getState().wallets.find((w) => w.id === wallet.id)
       const liveAddress = live && live.kind === 'transmitter' ? live.address : null
       if (!(wallet.lockId in useAppStore.getState().openLocks) || liveAddress !== address) return
-      setTransmitterBuildsRound(wallet.id, { lockId: wallet.lockId, now: 2, address, phase: { name: 'unsigned', made: result } })
+      setTransmitterBuildsRound(wallet.id, { lockId: wallet.lockId, now: 2, address, build: next, phase: { name: 'unsigned', made: result } })
       setPhase({ name: 'building' })
     } else {
       setPhase({ name: 'building', failure: result.status === 'refused' ? { kind: 'refused', text: result.reason } : { kind: 'read-failed' } })
     }
   }
 
-  if (round) return <RoundView wallet={wallet} round={round} onBack={onBack} />
+  // Owner decision 2026-12-06: a cancel key for this route, reusing P-10's own wording
+  // ("Change the transaction"). Reads `round.build` (not this screen's own local `build`
+  // state, which a tab switch would have thrown away) so the form reliably refills either
+  // way, then clears the round outright — `signedIsMade` on the next round's own step 4
+  // refuses the old signed code, so nothing stale can ever be sent (`RoundView`'s own
+  // Code Map comment names this as the money check).
+  function changeTransaction() {
+    if (!round) return
+    setBuild(round.build)
+    clearTransmitterBuildsRound(wallet.id)
+  }
+
+  if (round) return <RoundView wallet={wallet} round={round} onBack={onBack} onChangeTransaction={changeTransaction} />
 
   return (
     <KindScreenPlate title={TRANSMITTER_SCREENS.newTransaction.title}>
@@ -177,7 +194,17 @@ function lastLedgerSequenceOf(phase: TransmitterBuildsRound['phase']): number | 
  * (`phase.name === 'result'`) opens straight back to step 5's own page, never the step table,
  * which the frozen Boundaries says the outcome "replaces" with no way back into it.
  */
-function RoundView({ wallet, round, onBack }: { wallet: TransmitterMeta; round: TransmitterBuildsRound; onBack: () => void }) {
+function RoundView({
+  wallet,
+  round,
+  onBack,
+  onChangeTransaction,
+}: {
+  wallet: TransmitterMeta
+  round: TransmitterBuildsRound
+  onBack: () => void
+  onChangeTransaction: () => void
+}) {
   const [page, setPage] = useState<Page>(() => (round.phase.name === 'result' ? { kind: 'step', id: 5 } : { kind: 'progress' }))
   const onBackRef = useRef(onBack)
   const roundRef = useRef(round)
@@ -216,17 +243,32 @@ function RoundView({ wallet, round, onBack }: { wallet: TransmitterMeta; round: 
   return (
     <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
       {page.kind === 'progress' ? (
-        <StepTable
-          pageTitle={TRANSMITTER_SCREENS.newTransaction.title}
-          table={TRANSMITTER_BUILDS_TRANSMITTER_STEPS}
-          now={round.now}
-          onPressRow={onPressRow}
-          beforeTable={
-            lastLedgerSequence !== null && (
-              <ValidityWindowStrip lastLedgerSequence={lastLedgerSequence} network={wallet.network} node={wallet.node} />
-            )
-          }
-        />
+        <>
+          <StepTable
+            pageTitle={TRANSMITTER_SCREENS.newTransaction.title}
+            table={TRANSMITTER_BUILDS_TRANSMITTER_STEPS}
+            now={round.now}
+            onPressRow={onPressRow}
+            beforeTable={
+              lastLedgerSequence !== null && (
+                <ValidityWindowStrip lastLedgerSequence={lastLedgerSequence} network={wallet.network} node={wallet.node} />
+              )
+            }
+          />
+          {/* Owner decision 2026-12-06: before, there was no way to abandon a made but
+              unsent transaction on this route short of locking the wallet (see the
+              Design Notes this spec left open about that gap). Shown only before Send
+              is pressed — `unsigned` or `ready` — never `sending`/`result`: nothing was
+              sent in either of the first two, so cancelling is always safe. */}
+          {(round.phase.name === 'unsigned' || round.phase.name === 'ready') && (
+            <div className="flex min-w-0 flex-col items-start gap-1 border-t border-border pt-3">
+              <Button type="button" variant="outline" size="sm" onClick={onChangeTransaction}>
+                {W.CHANGE_THE_TRANSACTION}
+              </Button>
+              <p className="text-xs text-muted-foreground">{W.CHANGE_DROPS_THE_BUILD}</p>
+            </div>
+          )}
+        </>
       ) : page.kind === 'wait' ? (
         <WaitStepPage
           now={3}

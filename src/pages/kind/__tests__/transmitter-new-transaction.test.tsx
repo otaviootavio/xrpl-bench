@@ -378,13 +378,65 @@ describe('Synced Transmitter: New transaction, the round guide (story 18)', () =
     expect(screen.queryByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeNull()
   })
 
-  it('never shows "Change the transaction" anywhere once a round exists', async () => {
+  it('"Change the transaction" shows only on the progress page, before Send (owner decision 2026-12-06)', async () => {
     h.make.mockResolvedValue(MADE)
     mount()
     fillPayment()
     await toMade()
-    expect(screen.queryByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeNull()
+    expect(screen.getByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeTruthy()
+    // Not on a step page — only the progress page.
     fireEvent.click(await screen.findByRole('button', { name: 'Show the unsigned transaction' }))
+    expect(screen.queryByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: W.BACK_TO_THE_STEPS }))
+    expect(screen.getByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeTruthy()
+  })
+
+  it('"Change the transaction" clears the round, refills the build form, and refuses the old signed code afterward (the money check)', async () => {
+    h.make.mockResolvedValue(MADE)
+    mount()
+    fillPayment()
+    await toMade()
+    // Cancel straight from the progress page — nothing was ever scanned for this round.
+    fireEvent.click(screen.getByRole('button', { name: W.CHANGE_THE_TRANSACTION }))
+    // The round is gone, the progress table is gone, and the build form reopened — refilled
+    // from the round's own stored `build`, not this screen's (potentially stale) local state.
+    expect(transmitterBuildsRoundOf('t')).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
+    expect((screen.getByLabelText(SHIPPED.destinationAddress) as HTMLInputElement).value).toBe(DEST)
+    // Focus lands on the reopened form's own heading, not stranded on `document.body` (the
+    // `first`-ref bug found live: a mount that starts with a round present must not treat the
+    // first real `!round` render — this cancel — as the component's very first paint).
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByText(W.TYPE_OF_TRANSACTION)))
+    // Make again, with a different build (a different Sequence), then confirm a signed code
+    // encoded for the FIRST (dropped) build is refused under the new round's own step-4 scanner.
+    h.make.mockResolvedValue({ ...MADE, tx: { ...tx, Sequence: 9 } })
+    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
+    await waitFor(() => expect(screen.getByRole('table')).toBeTruthy())
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the unsigned transaction' }))
+    fireEvent.click(await screen.findByRole('button', { name: W.BACK_TO_THE_STEPS }))
+    fireEvent.click(await screen.findByRole('button', { name: W.WAIT_WORDS.forSignedTransaction }))
+    fireEvent.click(await screen.findByRole('button', { name: W.YES }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Scan the signed transaction' }))
+    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
+    expect(alertText()).toMatch(/did not send the transaction/i)
+    expect(transmitterBuildsRoundOf('t')!.now).toBe(4)
+  })
+
+  it('"Change the transaction" is gone once Send is pressed (never during sending or on the outcome)', async () => {
+    h.make.mockResolvedValue(MADE)
+    h.transmit.mockResolvedValue({ status: 'validated', hash: 'H', resultCode: 'tesSUCCESS', ledgerIndex: 4001 })
+    mount()
+    fillPayment()
+    await toMade()
+    await toScanSigned()
+    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
+    await afterDwell()
+    fireEvent.click(await screen.findByRole('button', { name: 'Send the transaction' }))
+    // Row 5 ready view: still showing, Send not yet pressed.
+    expect(screen.queryByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeNull()
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Send' }))
+    })
     expect(screen.queryByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeNull()
   })
 

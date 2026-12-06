@@ -1,4 +1,4 @@
-import type { MakeResult } from '@/lib/transmitter-build'
+import type { MakeResult, TransmitterBuild } from '@/lib/transmitter-build'
 import type { Ready, StepResult } from '@/lib/transmit-step'
 
 /**
@@ -32,6 +32,11 @@ export interface TransmitterBuildsRound {
    * backstop only: the real Sync-change erasure path is `WalletTab.tsx`'s `apply()`,
    * which calls `clearTransmitterBuildsRound` directly on a Sync change. */
   address: string
+  /** Owner decision 2026-12-06: the typed/scanned values `make()` built this round's
+   * Unsigned Transaction from, kept on the round record (not only in this screen's own
+   * local `useState`) so "Change the transaction" can refill the build form even after
+   * a tab switch remounted the screen — a local-only copy would be blank on return. */
+  build: TransmitterBuild
   phase: TransmitterBuildsRoundPhase
 }
 

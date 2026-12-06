@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Lamp, type LampTone } from '@/components/ui/lamp'
+import { Lamp, StatusLegend, type LampTone } from '@/components/ui/lamp'
 import { useValidatedLedgerIndex } from '@/hooks/useValidatedLedgerIndex'
 import { ledgersLeftOf, VALIDITY_WINDOW_FRESHNESS_MS } from '@/lib/validity-window'
 import { LAST_VALIDATED_LEDGER, LEDGERS_UNTIL_TIME_LIMIT, VALID_UNTIL_LEDGER } from '@/lib/offline-round-words'
@@ -122,7 +122,23 @@ export function ValidityWindowStrip({
             <div className="h-full rounded-full bg-primary" style={{ width: `${barRatio * 100}%` }} />
           </div>
           <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
-            <Lamp tone={tone} />
+            {/* Owner decision 2026-12-06 (round-guide.md's own frozen "the words do not change"
+                rule did not provide a persistent written caution marker beyond the lamp's colour
+                and the one-time announcement — the owner asked for one). One lamp, not two:
+                `StatusLegend` already renders its own `Lamp` internally, so the bare `Lamp` below
+                is used only for the live tone, never alongside this. The P-81 sentence itself is
+                still never reworded — this adds a separate word next to it, it does not replace
+                it, and the announcement stays P-81 verbatim (`LEDGERS_UNTIL_TIME_LIMIT`), not this
+                word. `text-readout-muted` only on the dark readout well (the progress pages,
+                `headLine` true), matching `BalancesTab`'s own "Live" precedent — the plate ground
+                (the Transmit page) keeps the tone's own warning-text token. */}
+            {tone === 'caution' ? (
+              <StatusLegend tone="caution" className={headLine ? 'text-readout-muted' : undefined}>
+                Caution
+              </StatusLegend>
+            ) : (
+              <Lamp tone={tone} />
+            )}
             <span>{fill(LEDGERS_UNTIL_TIME_LIMIT, displayK)}</span>
           </p>
           {/* `text-readout-muted` only inside the strip's own `panel-well` (the progress pages);

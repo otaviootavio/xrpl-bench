@@ -19,6 +19,11 @@ export const REQUEST_LINE = 'Scan this code with the Transmitter wallet on your 
 /** P-10: the request plate's change key, and its line. */
 export const CHANGE_THE_TRANSACTION = 'Change the transaction'
 export const CHANGE_RESTARTS = 'If you change the transaction, the app starts the request again.'
+/** Owner decision 2026-12-06 (round-guide.md's own "Change the transaction" line, P-10,
+ * named "the offline wallet starts, offline steps 2 to 4 only" — this is the Transmitter-
+ * builds route's own equivalent, a new line since "the request" does not apply on this
+ * route). Reuses `CHANGE_THE_TRANSACTION`'s own key text unchanged. */
+export const CHANGE_DROPS_THE_BUILD = 'If you change the transaction, this one is dropped.'
 /** P-11: the Data-to-Sign scan plate line. */
 export const SCAN_DATA_LINE = 'Scan the data to sign from the Transmitter wallet.'
 /** P-37: the Offline review key. */

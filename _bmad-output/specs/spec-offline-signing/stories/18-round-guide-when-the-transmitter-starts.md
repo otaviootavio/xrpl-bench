@@ -1028,3 +1028,33 @@ money-field conventions, no overflow risk), Theming 4/4 (no hardcoded
 colors, all token-based), Implementation Integrity 4/4 (detector clean,
 coherent with the existing design language, no awkward graft on the
 non-Payment fallback). No P0/P1 findings.
+
+## Post-ship owner decision (2026-12-06)
+
+The "Owner-facing notes" section above asked: is a Transmitter-builds round
+with no abandon key besides locking the intended, final behavior, or does
+the product need a cancel key the spine never wrote down? The owner asked
+for a cancel key. Added: "Change the transaction" on the Transmitter-builds
+route's own progress page (reusing P-10's key text), shown while
+`round.phase.name` is `'unsigned'` or `'ready'` — never `'sending'`/
+`'result'`, since nothing is safely cancellable once Send has been pressed.
+`TransmitterBuildsRound` gained a `build` field (the typed/scanned values
+`make()` built this round from) so the cancel key can refill the build form
+correctly even after a tab switch remounted the screen; cancelling clears
+the round outright, and `signedIsMade` on the next round's own step 4 still
+refuses a stale signed code from the dropped round, so nothing stale can
+ever be sent. New words: `CHANGE_DROPS_THE_BUILD` ("If you change the
+transaction, this one is dropped."), since P-10's own existing line ("the
+app starts the request again") names a request this route doesn't have.
+Three new tests in `transmitter-new-transaction.test.tsx` cover the key's
+visibility gating, the refill-and-refuse-stale-code path, and that the key
+is gone once Send is pressed. All four gates green.
+
+A second, unrelated bug surfaced while adding this: the pre-round
+heading-focus effect's own `first`-ref guard only ever consumed itself on
+a render that happened to find `!round` — a mount that starts with a round
+already present (e.g. this tab reselected mid-round) never spent it, so the
+first real `!round` render afterward (this cancel key) wrongly treated
+itself as the component's very first paint and skipped focusing the
+reopened build form's own heading. Fixed by consuming `first` unconditionally
+on the very first effect run, regardless of which branch it takes.

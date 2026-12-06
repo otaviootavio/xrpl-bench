@@ -80,6 +80,7 @@ describe('network-scoped keys', () => {
   it('carries no address element', () => {
     expect(queryKeys.serverReserves('mainnet')).toEqual(['serverReserves', 'mainnet'])
     expect(queryKeys.recommendedFee('mainnet')).toEqual(['fee', 'mainnet'])
+    expect(queryKeys.validatedLedgerIndex('mainnet')).toEqual(['validatedLedgerIndex', 'mainnet'])
   })
 
   it('keeps the fee key named `fee`, not after its factory function', () => {

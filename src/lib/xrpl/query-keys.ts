@@ -55,6 +55,14 @@ const accountScoped = {
 
   incomingPaymentWatch: (network: NetworkId, address: string | null) =>
     ['incomingPaymentWatch', network, address] as const,
+
+  /** The Account's delegates (OS-FR-22), read on a Synced Transmitter. */
+  delegates: (network: NetworkId, address: string | null) =>
+    ['delegates', network, address] as const,
+
+  /** The Account's signer list (OS-FR-21 key state), read on a Transmitter. */
+  signerList: (network: NetworkId, address: string | null) =>
+    ['signerList', network, address] as const,
 } satisfies Record<string, AccountScopedKeyBuilder>
 
 /**
@@ -124,10 +132,10 @@ export async function invalidateDestinationCheck(
 }
 
 /**
- * Marks every network-scoped entry stale for one network — ledger-wide reserves
- * and fee, and every destination check — so the next read goes to whichever
- * Node the Wallet now uses. Called when a Wallet's Node changes: the cached
- * figures were answered by the old Node.
+ * Marks every network-scoped entry stale for one network — ledger-wide reserves,
+ * fee and validated ledger index, and every destination check — so the next read
+ * goes to whichever Node the Wallet now uses. Called when a Wallet's Node changes:
+ * the cached figures were answered by the old Node.
  */
 export async function invalidateNetworkScoped(
   client: Pick<QueryClient, 'invalidateQueries'>,
@@ -136,6 +144,7 @@ export async function invalidateNetworkScoped(
   await Promise.all([
     client.invalidateQueries({ queryKey: queryKeys.serverReserves(network) }),
     client.invalidateQueries({ queryKey: queryKeys.recommendedFee(network) }),
+    client.invalidateQueries({ queryKey: queryKeys.validatedLedgerIndex(network) }),
     client.invalidateQueries({ queryKey: ['destinationInfo', network] }),
   ])
 }
@@ -161,6 +170,11 @@ export const queryKeys = {
    * literal's first element is `'fee'`, not the function name — it is the key
    * this cache entry has always had. */
   recommendedFee: (network: NetworkId) => ['fee', network] as const,
+
+  /** The validated ledger index (CAP-23, story 19): the same for every account on a
+   * network, so no address element appears, just like `serverReserves`/`recommendedFee`.
+   * Read only while the Transmitter's validity-window strip is mounted. */
+  validatedLedgerIndex: (network: NetworkId) => ['validatedLedgerIndex', network] as const,
 
   // --- Device-scoped: an exception. ---
 

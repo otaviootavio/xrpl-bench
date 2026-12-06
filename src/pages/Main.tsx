@@ -8,14 +8,16 @@ import { TrustLinesTab } from './tabs/TrustLinesTab'
 import { WalletTab } from './tabs/WalletTab'
 import { Unlock } from './Unlock'
 import { WalletScreens } from './WalletScreens'
+import { OfflineWallet, TransmitterWallet } from './kind/KindWallets'
 import { useRoute } from '@/hooks/useRoute'
 import { isTaskRoute } from '@/lib/route'
 import { clearConfigureFocusReturn } from '@/lib/configure-launch'
+import { peekKindChanged } from '@/lib/kind-change-result'
 import { useActiveWallet, useActiveNetwork, useActiveNode, useWalletIsOpen } from '@/store/app-store'
 import { useIncomingPaymentNotifications } from '@/hooks/useIncomingPaymentNotifications'
 import { useAccountLiveUpdates } from '@/hooks/useAccountLiveUpdates'
 
-/** The Local settings tab for the active Wallet; `OpenWallet` mounts it, so the lock is open. */
+/** The Local settings tab for the active Wallet; `OnlineWallet` mounts it, so the lock is open. */
 function WalletPanel() {
   const wallet = useActiveWallet()
   return wallet ? <WalletTab key={wallet.id} wallet={wallet} /> : null
@@ -44,10 +46,10 @@ const PANELS = [
   { value: 'wallet', label: 'Local settings', heading: null, Panel: WalletPanel },
 ] as const
 
-/** The six panels and every ledger hook behind them. Mounted ONLY while the
- * active Wallet's lock is open (AD-26): a closed one has no address in play, so
- * nothing here can issue a request that carries it. */
-function OpenWallet() {
+/** An Online Wallet: the six panels and every ledger hook behind them. Mounted ONLY
+ * while the active Wallet's lock is open (AD-26): a closed one has no address in
+ * play, so nothing here can issue a request that carries it. */
+function OnlineWallet() {
   const network = useActiveNetwork()
   const node = useActiveNode()
   const wallet = useActiveWallet()
@@ -56,14 +58,16 @@ function OpenWallet() {
   const route = useRoute()
   // Held here, not in `Tabs`, so the tab the user left (Local settings) is the one a
   // screen returns to; the live hooks above stay mounted behind the screen.
-  const [tab, setTab] = useState<string>(isTaskRoute(route) ? 'wallet' : 'balances')
+  // A change of kind that just made this Wallet Online lands on Local settings too (OS-FR-6).
+  const [tab, setTab] = useState<string>(isTaskRoute(route) || (wallet !== null && peekKindChanged(wallet.id) !== null) ? 'wallet' : 'balances')
   // A task screen left by the Wallets key, Lock or auto-lock must not leave its focus-return key behind.
   useEffect(() => clearConfigureFocusReturn, [])
   // A task screen takes the whole content area (mobile dialogs S2).
   if (isTaskRoute(route)) return <WalletScreens route={route} />
   return (
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList>
+      {/* `data-testid`: see `KindWallets.tsx`'s `KindShell`, which carries the same one for the same reason. */}
+      <TabsList data-testid="kind-nav">
         {PANELS.map((p) => (
           <TabsTrigger key={p.value} value={p.value}>
             {p.label}
@@ -80,11 +84,33 @@ function OpenWallet() {
   )
 }
 
-/** The wallet content: the Unlock view or the open wallet. The lifecycle hooks,
- * chassis, header, skip link and main region live in `AppShell` (AD-31). */
+/** The wallet content: the Unlock view or the open wallet, by kind. The kind is
+ * chosen here, above every ledger hook: an Online Wallet and a Synced Transmitter
+ * (its Account, History and live updates, for the Synced address) mount them; an
+ * Offline Wallet and an unsynced Transmitter never ask the pool for a client
+ * (OS-FR-1, OS-FR-4). Transmit reads the ledger only when it answers a scanned
+ * request (story 6) or when Send is pressed, never through a hook — one narrow,
+ * scoped exception (story 19, CAP-23): the validity-window strip's own polling hook
+ * (`ValidityWindowStrip.tsx`), mounted, and therefore polling, only while the strip
+ * itself is on screen (a round in progress past the points round-guide.md names, or
+ * the Transmit page). The lifecycle hooks, chassis, header, skip link and main
+ * region live in `AppShell` (AD-31). */
 export function Main() {
   const wallet = useActiveWallet()
   const open = useWalletIsOpen(wallet?.id)
   if (!wallet) return null
-  return open ? <OpenWallet /> : <Unlock key={wallet.id} wallet={wallet} />
+  if (!open) return <Unlock key={wallet.id} wallet={wallet} />
+  switch (wallet.kind) {
+    case 'online':
+      return <OnlineWallet />
+    case 'offline':
+      return <OfflineWallet key={wallet.id} wallet={wallet} />
+    case 'transmitter':
+      return <TransmitterWallet key={wallet.id} wallet={wallet} />
+    default: {
+      const unknown: never = wallet
+      void unknown
+      return null
+    }
+  }
 }

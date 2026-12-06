@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 /**
  * Story 5: a Wallet sealed under the App PIN can sign and reveal. Every screen
- * that signs (Send, Trust Lines) or reveals a Seed (Settings) hands the keystore
+ * that signs (Send, Trust Lines) or reveals a Seed (Configure) hands the keystore
  * the PIN dialog's prompts, so the dialog opens, states tries remaining, and a
  * dismissed one resolves `null` (cancelled, not counted).
  */
@@ -24,10 +24,8 @@ vi.mock('@/lib/crypto/lock', () => ({ endLockSession: async () => {}, endAllLock
 vi.mock('@/lib/notify', () => ({ toast: { error: (m: string) => h.toastError(m), success: () => {}, warning: () => {}, resolve: () => {} } }))
 vi.mock('@/lib/crypto/keystore', () => ({
   addressFromSeed: () => '',
-  importAndStoreWallet: async () => {},
   listWallets: async () => [],
   removeWallet: async () => {},
-  addNetworkView: async () => ({}),
   setLockAutoLock: async () => ({ ok: true }),
   describeCheckFailure: () => 'failed',
   revealSeed: (...a: unknown[]) => h.revealSeed(...a),
@@ -40,6 +38,8 @@ vi.mock('@/components/wallet/SeedReveal', () => ({ SeedReveal: ({ getSeed }: { g
 vi.mock('@/components/wallet/CreateWalletFlow', () => ({ CreateWalletFlow: () => <p>flow</p> }))
 vi.mock('@/hooks/useTrustLines', () => ({ useTrustLines: () => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() }) }))
 vi.mock('@/hooks/useServerReserves', () => ({ useServerReserves: () => ({ data: { baseReserveDrops: '1000000', ownerReserveDrops: '200000' } }) }))
+// The trust-line keys sign the fee they show, so the fee must be read for them to be enabled.
+vi.mock('@/hooks/useRecommendedFee', () => ({ useRecommendedFee: () => ({ data: '12', isLoading: false, isError: false, refetch: vi.fn() }) }))
 vi.mock('@/hooks/useSpendableBalance', () => ({
   useSpendableBalance: () => ({ status: 'ok', isLoading: false, reserveFailed: false, accountFailed: false, retryReserves: vi.fn(), spendableDrops: '25000000', reservedDrops: '1000000' }),
 }))
@@ -51,13 +51,13 @@ vi.mock('@/hooks/useAppUpdate', () => ({
 }))
 vi.mock('@/lib/build-info', () => ({ BUILD: { version: '0.0.0', commitSha: 'x', builtAt: '' }, shortSha: 'x', sourceUrl: '#', formatBuiltAt: () => '' }))
 
-import { SettingsTab } from '../SettingsTab'
+import { WalletTab } from '@/pages/tabs/WalletTab'
 import { TrustLinesTab } from '../TrustLinesTab'
 import { PinPromptProvider } from '@/components/wallet/PinPromptDialog'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useAppStore } from '@/store/app-store'
 
-const W = { id: 'w1', seedId: 's1', lockId: 'lock-1', label: 'Savings', address: 'rBoGUS9uiK9m3Kk6qnGRvWWCwAeN8hF3wR', createdAt: 1, network: 'testnet', algorithm: 'ed25519', openCheck: 'pin', signingCheck: 'pin' }
+const W = { id: 'w1', seedId: 's1', lockId: 'lock-1', label: 'Savings', address: 'rBoGUS9uiK9m3Kk6qnGRvWWCwAeN8hF3wR', createdAt: 1, network: 'testnet', algorithm: 'ed25519', openCheck: 'pin', signingCheck: 'pin', kind: 'online' }
 const ISSUER = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh'
 
 function renderWithPrompts(ui: React.ReactNode) {
@@ -79,7 +79,7 @@ afterEach(cleanup)
 
 describe('reveal behind a PIN Signing Check', () => {
   async function reveal() {
-    renderWithPrompts(<SettingsTab />)
+    renderWithPrompts(<WalletTab wallet={W as never} />)
     fireEvent.click(screen.getByRole('button', { name: 'Reveal seed' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Show my seed' }))
   }
@@ -133,9 +133,14 @@ describe('Trust Lines signing behind a PIN Signing Check', () => {
 })
 
 describe('no screen that signs or reveals uses the dismissing prompts', () => {
-  it.each(['SendTab.tsx', 'TrustLinesTab.tsx', 'SettingsTab.tsx'])('%s asks the PIN dialog', (file) => {
+  // A screen whose sheet signs must yield to the PIN prompt: one overlay at a time.
+  it.each([
+    ['SendTab.tsx', 'useYieldingPrompts()'],
+    ['TrustLinesTab.tsx', 'useYieldingPrompts()'],
+    ['../../components/wallet/RevealSeedControl.tsx', 'usePrompts()'],
+  ])('%s asks the PIN dialog', (file, hook) => {
     const source = readFileSync(join(__dirname, '..', file), 'utf8')
-    expect(source).toContain('usePrompts()')
+    expect(source).toContain(hook)
     expect(source).not.toContain('unavailablePrompts')
   })
 })

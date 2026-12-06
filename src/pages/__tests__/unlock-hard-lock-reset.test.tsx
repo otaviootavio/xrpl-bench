@@ -17,7 +17,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 const h = vi.hoisted(() => ({
   idb: new Map<string, string>(),
   wipeVault: vi.fn(async () => {}),
-  info: { id: 'legacy', openCheck: 'pin', autoLockMinutes: 5, pin: true, passkey: false } as Record<string, unknown>,
+  info: { id: 'lockA', openCheck: 'pin', autoLockMinutes: 5, pin: true, passkey: false } as Record<string, unknown>,
 }))
 
 vi.mock('idb-keyval', () => ({
@@ -48,7 +48,7 @@ import { Unlock } from '../Unlock'
 import { APP_STATE_STORAGE_KEY, useAppStore } from '@/store/app-store'
 import { useNoticeStore } from '@/store/notice-store'
 
-const WALLET = { id: 'w1', seedId: 'w1', lockId: 'legacy', label: 'Savings', address: 'rA', createdAt: 1, network: 'mainnet', algorithm: 'ed25519', openCheck: 'pin', signingCheck: 'standard' } as never
+const WALLET = { id: 'w1', seedId: 'w1', lockId: 'lockA', label: 'Savings', address: 'rA', createdAt: 1, network: 'mainnet', algorithm: 'ed25519', openCheck: 'pin', signingCheck: 'standard' } as never
 const reload = vi.fn()
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
@@ -56,7 +56,7 @@ async function seedResidue() {
   const s = useAppStore.getState()
   s.setWallets([{ id: 'w1', label: 'Savings', address: 'rAliceAddressLabelThatMustNotSurvive' } as never])
   s.setActiveWalletId('w1')
-  s.addAddressBookEntry({ address: 'rBobCounterpartyThatMustNotSurvive', label: 'Bob — landlord' })
+  s.addAddressBookEntry('w1', { address: 'rBobCounterpartyThatMustNotSurvive', label: 'Bob — landlord' })
   await flush()
   expect(h.idb.get(APP_STATE_STORAGE_KEY)).toContain('Bob — landlord')
 }
@@ -81,7 +81,7 @@ beforeEach(() => {
   reload.mockReset()
   vi.stubGlobal('location', { ...window.location, reload })
   useNoticeStore.setState({ notices: [] } as never)
-  h.info = { id: 'legacy', openCheck: 'pin', autoLockMinutes: 5, pin: true, passkey: false }
+  h.info = { id: 'lockA', openCheck: 'pin', autoLockMinutes: 5, pin: true, passkey: false }
 })
 
 afterEach(() => {
@@ -132,13 +132,21 @@ describe('Unlock — hard-lock reset', () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  it('a hard lock deletes nothing by itself, and a lock a passkey opens still offers the passkey', async () => {
-    h.info = { id: 'legacy', openCheck: 'either', autoLockMinutes: 5, pin: true, passkey: true }
+  it('a hard-locked PIN lock says nothing has been erased, promises no deletion, and offers Reset', async () => {
+    const { getLockoutState } = await import('@/lib/crypto/auth')
+    expect((await getLockoutState()).hardLocked).toBe(true)
     renderUnlock()
     const message = await screen.findByText(/too many failed/i)
-    expect(message.textContent).toMatch(/nothing has been erased/i)
+    expect(message.textContent).toMatch(/Nothing has been erased/)
     expect(message.textContent).not.toMatch(/delet|wipe|automatic/i)
+    expect(screen.getByRole('button', { name: /reset this device and re-import/i })).toBeTruthy()
+  })
+
+  it('a PIN hard lock does not block a passkey lock: it still offers the passkey, shows no PIN lockout and deletes nothing', async () => {
+    h.info = { id: 'lock-1', openCheck: 'passkey', autoLockMinutes: 5, pin: false, passkey: true }
+    renderUnlock()
     expect(await screen.findByRole('button', { name: /unlock with passkey/i })).toBeTruthy()
+    expect(screen.queryByText(/too many failed/i)).toBeNull()
     expect(screen.queryByRole('button', { name: /unlock with pin/i })).toBeNull()
     expect(h.wipeVault).not.toHaveBeenCalled()
   })

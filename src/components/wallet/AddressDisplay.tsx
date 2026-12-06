@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CheckIcon, CopyIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { AddressLink } from '@/components/wallet/AddressLink'
+import { groupsOf } from '@/lib/group-in-chunks'
 
 /**
  * The engraved serial plate.
@@ -15,11 +16,6 @@ import { AddressLink } from '@/components/wallet/AddressLink'
  * than inserted space characters, so selecting the plate still yields the exact
  * base58 string and never a version with spaces in it.
  */
-function groupsOf(value: string, size = 4): string[] {
-  const out: string[] = []
-  for (let i = 0; i < value.length; i += size) out.push(value.slice(i, i + size))
-  return out
-}
 
 export function AddressDisplay({ address }: { address: string }) {
   const [copied, setCopied] = useState(false)

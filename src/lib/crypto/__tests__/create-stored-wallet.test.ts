@@ -100,7 +100,7 @@ vi.mock('../webauthn', async (importOriginal) => {
       if (w.mode === 'cancel') throw Object.assign(new Error('dismissed'), { name: 'NotAllowedError' })
       return { credentialIdB64: `cred-${w.registers}`, prfSupported: true }
     },
-    assertPasskeyAndDeriveBits: async (_id: string, salt: BufferSource = actual.PRF_SALT) => {
+    assertPasskeyAndDeriveBits: async (_id: string, salt: BufferSource) => {
       w.asserts += 1
       w.salts.push(Buffer.from(new Uint8Array(salt as ArrayBuffer)).toString('base64'))
       if (w.mode === 'cancel') throw Object.assign(new Error('dismissed'), { name: 'NotAllowedError' })
@@ -115,12 +115,12 @@ vi.mock('../webauthn', async (importOriginal) => {
   }
 })
 
-import { setUpVaultAuth } from '../auth'
-import { LEGACY_LOCK_ID } from '../db'
+import { makePinLock, storeSeedWallet } from './fixtures'
 import { discardUnusedAppPin, getLockInfo, openLock } from '../lock'
-import { addNetworkView, createStoredWallet, listWallets, openSigner, removeWallet, revealSeed, type CreateStoredWalletInput, type Prompts } from '../keystore'
+import { createStoredWallet, listWallets, openSigner, removeWallet, revealSeed, type CreateStoredWalletInput, type Prompts } from '../keystore'
+import * as keystore from '../keystore'
 import { aesDecrypt } from '../aes'
-import { putVaultMeta, getVaultMeta } from '../db'
+import { putVaultMeta, getVaultMeta, putStoredWallet, mutateStoredWallet } from '../db'
 
 const PIN = '123456'
 const pinPrompt = (pin: string | null): Prompts => ({ pin: async () => pin })
@@ -162,11 +162,25 @@ beforeEach(() => {
 
 const recordOf = (id: string) => h.state.stores.wallets.get(id)
 
+describe('an App PIN the screen expected but a removal elsewhere deleted (AD-46)', () => {
+  it('refuses, and writes no lock, no Wallet and no PIN: a single typed entry never becomes the App PIN', async () => {
+    const result = await createStoredWallet(base, { pin: PIN, appPinExpected: true })
+    expect(result.status).toBe('refused')
+    expect(h.state.stores.wallets.size).toBe(0)
+    expect([...h.state.stores.vault.keys()].filter((k) => k.startsWith('lock:'))).toEqual([])
+    expect((h.state.stores.vault.get('vault') as { pinSaltB64?: string } | undefined)?.pinSaltB64).toBeUndefined()
+  })
+
+  it('a screen that expected no PIN (and asked twice) still creates it', async () => {
+    ok(await createStoredWallet(base, { pin: PIN, appPinExpected: false }))
+    expect((h.state.stores.vault.get('vault') as { pinSaltB64?: string }).pinSaltB64).toBeDefined()
+  })
+})
+
 describe('defaults: App PIN open, Standard signing', () => {
   it('writes one Wallet on its own lock, the Seed under the lock Open Key only', async () => {
     const { meta, openKey, seed } = ok(await createStoredWallet(base, { pin: PIN }))
     const rec = recordOf(meta.id)
-    expect(meta.lockId).not.toBe(LEGACY_LOCK_ID)
     expect(rec.lockId).toBe(meta.lockId)
     expect(rec.seedMethod).toBe('stored')
     expect(rec.algorithm).toBe('ed25519')
@@ -356,44 +370,79 @@ describe('atomic', () => {
   })
 })
 
-describe('a second view of a created Wallet', () => {
-  it('removing one view keeps the lock, which still opens the Seed', async () => {
+describe('a dropped FR-75 controlled view on a created Wallet (OS-FR-19, story 12)', () => {
+  it('is not listed; removing its id removes nothing, and the own Wallet\'s removal takes the record and lock', async () => {
     const { meta, seed } = ok(await createStoredWallet(base, { pin: PIN }))
-    const second = await addNetworkView(meta.id, 'devnet')
-    await removeWallet(second.id)
-    expect(h.state.stores.vault.get(`lock:${meta.lockId}`)).toBeDefined()
-    const opened = ok(await openLock(meta.lockId, 'pin', { pin: PIN }))
     const rec = recordOf(meta.id)
+    await putStoredWallet({ ...rec, views: [...rec.views, { walletId: 'c', network: 'devnet', accountAddress: 'rControlledAccount1111111111111111' }] })
+    expect((await listWallets()).map((m) => m.id)).toEqual([meta.id])
+    await removeWallet('c')
+    expect(recordOf(meta.id).views).toHaveLength(2)
+    const opened = ok(await openLock(meta.lockId, 'pin', { pin: PIN }))
     expect(await aesDecrypt(opened.key, rec.encryptedSeed.ivB64, rec.encryptedSeed.ciphertextB64)).toBe(seed)
     await removeWallet(meta.id)
+    expect(h.state.stores.wallets.get(rec.id)).toBeUndefined()
     expect(h.state.stores.vault.get(`lock:${meta.lockId}`)).toBeUndefined()
   })
 })
 
+describe('a Seed record holding only a dropped FR-75 controlled view (an older build could leave one; story 12)', () => {
+  async function withUnlisted() {
+    const { meta } = ok(await createStoredWallet(base, { pin: PIN }))
+    const other = ok(await createStoredWallet(base, { pin: PIN })).meta
+    const rec = recordOf(other.id)
+    // The key's own Wallet was removed by an older build, leaving its controlled view alone on the record.
+    await putStoredWallet({ ...rec, views: [{ walletId: 'c', network: 'testnet', accountAddress: 'rControlledAccount1111111111111111' }] })
+    return { meta, other, rec }
+  }
+
+  it('lists nothing; removing the last listed Wallet keeps that record, its lock and the App PIN (never deleted automatically)', async () => {
+    const { meta, other, rec } = await withUnlisted()
+    expect((await listWallets()).map((m) => m.id)).toEqual([meta.id])
+    expect(await keystore.holdsUnlistedSeedRecords()).toBe(true)
+    expect(await removeWallet(meta.id)).toEqual({ emptied: false, appPin: 'kept' })
+    expect(h.state.stores.wallets.get(rec.id)).toEqual({ ...rec, views: [{ walletId: 'c', network: 'testnet', accountAddress: 'rControlledAccount1111111111111111' }] })
+    expect(h.state.stores.vault.get(`lock:${other.lockId}`)).toBeDefined()
+    expect(h.state.stores.vault.get('vault')?.pinVerifier).toBeDefined()
+    expect(await keystore.appPinResidue()).toBe(true)
+  })
+
+  it('is residue even with no App PIN, so first run offers Remove all', async () => {
+    const { meta } = await withUnlisted()
+    await mutateStoredWallet(recordOf(meta.id).id, () => null)
+    h.state.stores.vault.set('vault', { key: 'vault', failedAttempts: 0 })
+    expect(await keystore.appPinResidue()).toBe(true)
+  })
+
+  it('its name does not block a name, and setLockAutoLock skips it', async () => {
+    const { meta, other } = await withUnlisted()
+    const named = await keystore.renameWallet(meta.id, recordOf(other.id).label)
+    expect(named.ok).toBe(true)
+    expect(await keystore.setLockAutoLock(other.lockId, 15)).toMatchObject({ ok: true })
+  })
+})
+
 describe('removing the last Wallet on a created lock', () => {
-  it('deletes its record and session and leaves the legacy lock and other locks', async () => {
-    const legacyKey = await setUpVaultAuth('t', PIN)
-    expect(legacyKey).toBeDefined()
-    expect(h.state.stores.vault.get('lock:legacy')).toBeDefined()
-    const a = ok(await createStoredWallet(base, { pin: PIN })).meta
+  it('deletes its record and session and leaves other locks', async () => {
+    const created = ok(await createStoredWallet(base, { pin: PIN }))
+    const a = created.meta
     const b = ok(await createStoredWallet(base, { pin: PIN })).meta
     const { startLockSession } = await import('../lock')
-    await startLockSession(a.lockId, legacyKey, 5)
+    await startLockSession(a.lockId, created.openKey, 5)
     expect(h.state.stores.session.get(`session:${a.lockId}`)).toBeDefined()
     await removeWallet(a.id)
     expect(h.state.stores.vault.get(`lock:${a.lockId}`)).toBeUndefined()
     expect(h.state.stores.session.get(`session:${a.lockId}`)).toBeUndefined()
     expect(h.state.stores.vault.get(`lock:${b.lockId}`)).toBeDefined()
-    expect(h.state.stores.vault.get('lock:legacy')).toBeDefined()
     expect((await listWallets()).map((m) => m.id)).toEqual([b.id])
   })
 
-  it('removing a legacy Wallet never deletes the legacy lock', async () => {
-    const { generateAndStoreWallet } = await import('../keystore')
-    const key = await setUpVaultAuth('t', PIN)
-    const legacy = (await generateAndStoreWallet('L', key, 'testnet')).meta
-    await removeWallet(legacy.id)
-    expect(h.state.stores.vault.get('lock:legacy')).toBeDefined()
+  it('removing a Wallet never deletes a lock another Wallet remains on', async () => {
+    const shared = await makePinLock(PIN)
+    const first = (await storeSeedWallet('L', shared)).meta
+    await storeSeedWallet('M', shared)
+    await removeWallet(first.id)
+    expect(h.state.stores.vault.get(`lock:${shared.lockId}`)).toBeDefined()
   })
 })
 
@@ -511,26 +560,20 @@ describe('a throwing confirmation callback', () => {
   })
 })
 
-describe('revealing on a legacy lock (FR-69)', () => {
-  async function legacyWallet(passkey: boolean) {
-    const { generateAndStoreWallet } = await import('../keystore')
-    const key = await setUpVaultAuth('t', PIN)
-    if (!passkey) {
-      const meta = await getVaultMeta()
-      await putVaultMeta({ ...meta, passkeyCredentialIdB64: undefined, wrappedMasterKeyForPasskey: undefined })
-    }
-    const { meta, seed } = await generateAndStoreWallet('L', key, 'testnet')
+describe('revealing on a Wallet\'s own lock (FR-69)', () => {
+  async function walletOn(openCheck: 'pin' | 'passkey') {
+    const { meta, seed, openKey } = ok(await createStoredWallet({ ...base, openCheck }, { pin: PIN }))
     h.state.stores.session.clear()
-    return { meta, seed, key }
+    return { meta, seed, key: openKey }
   }
   const countingPin = (pin: string | null) => {
     const p = { calls: 0, pin: async () => (p.calls++, pin) }
     return p
   }
 
-  it('PIN-only: asks the PIN, a wrong PIN counts, and no session is written', async () => {
-    const { meta, seed, key } = await legacyWallet(false)
-    expect((await getLockInfo('legacy')).openCheck).toBe('pin')
+  it('PIN lock: asks the PIN, a wrong PIN counts, and no session is written', async () => {
+    const { meta, seed, key } = await walletOn('pin')
+    expect((await getLockInfo(meta.lockId)).openCheck).toBe('pin')
     const wrong = countingPin('000000')
     expect(await revealSeed(meta.id, { openKey: key, prompts: wrong })).toMatchObject({ status: 'wrong-credential', kind: 'pin' })
     expect(wrong.calls).toBe(1)
@@ -541,9 +584,8 @@ describe('revealing on a legacy lock (FR-69)', () => {
     expect(h.state.stores.session.size).toBe(0)
   })
 
-  it("'either': asks the passkey when WebAuthn is supported, without touching the PIN or the failure count", async () => {
-    const { meta, seed, key } = await legacyWallet(true)
-    expect((await getLockInfo('legacy')).openCheck).toBe('either')
+  it('passkey lock: asks the passkey, without touching the PIN or the failure count', async () => {
+    const { meta, seed, key } = await walletOn('passkey')
     const prompt = countingPin(null)
     w.asserts = 0
     expect(await revealSeed(meta.id, { openKey: key, prompts: prompt })).toEqual({ status: 'ok', value: seed })
@@ -552,24 +594,24 @@ describe('revealing on a legacy lock (FR-69)', () => {
     expect(h.state.stores.session.size).toBe(0)
   })
 
-  it("'either': a passkey reveal does not clear the PIN failure count", async () => {
-    const { meta, key } = await legacyWallet(true)
+  it('passkey lock: a passkey reveal does not clear the PIN failure count', async () => {
+    const { meta, key } = await walletOn('passkey')
     const meta0 = await getVaultMeta()
     await putVaultMeta({ ...meta0, failedAttempts: 3 })
     expect((await revealSeed(meta.id, { openKey: key, prompts: pinPrompt(null) })).status).toBe('ok')
     expect(failedAttempts()).toBe(3)
   })
 
-  it("'either': a passkey that gives no PRF here falls back to the PIN, so a backup is never blocked", async () => {
-    const { meta, seed, key } = await legacyWallet(true)
+  it('passkey lock: a passkey that gives no PRF here is unsupported and no PIN is asked', async () => {
+    const { meta, key } = await walletOn('passkey')
     w.mode = 'no-prf'
     const prompt = countingPin(PIN)
-    expect(await revealSeed(meta.id, { openKey: key, prompts: prompt })).toEqual({ status: 'ok', value: seed })
-    expect(prompt.calls).toBe(1)
+    expect((await revealSeed(meta.id, { openKey: key, prompts: prompt })).status).toBe('unsupported')
+    expect(prompt.calls).toBe(0)
   })
 
-  it("'either': a cancelled passkey prompt stops there: no PIN is asked and nothing counts", async () => {
-    const { meta, key } = await legacyWallet(true)
+  it('passkey lock: a cancelled passkey prompt stops there: no PIN is asked and nothing counts', async () => {
+    const { meta, key } = await walletOn('passkey')
     w.mode = 'cancel'
     const prompt = countingPin(PIN)
     expect((await revealSeed(meta.id, { openKey: key, prompts: prompt })).status).toBe('cancelled')
@@ -577,14 +619,62 @@ describe('revealing on a legacy lock (FR-69)', () => {
     expect(failedAttempts()).toBe(0)
   })
 
-  it("'either': falls back to the PIN when WebAuthn is not supported", async () => {
-    const { meta, seed, key } = await legacyWallet(true)
+  it('passkey lock: WebAuthn not supported is unsupported and no PIN is asked', async () => {
+    const { meta, key } = await walletOn('passkey')
     w.supported = false
     w.asserts = 0
     const prompt = countingPin(PIN)
-    expect(await revealSeed(meta.id, { openKey: key, prompts: prompt })).toEqual({ status: 'ok', value: seed })
-    expect(prompt.calls).toBe(1)
+    expect((await revealSeed(meta.id, { openKey: key, prompts: prompt })).status).toBe('unsupported')
+    expect(prompt.calls).toBe(0)
     expect(w.asserts).toBe(0)
-    expect(h.state.stores.session.size).toBe(0)
+  })
+})
+
+describe('the name of a new Seed (AD-42, chooser story 11)', () => {
+  const create = async (label: string) => ok(await createStoredWallet({ ...base, label, openCheck: 'none' }, {})).meta
+  const labels = () => [...h.state.stores.wallets.values()].map((r) => r.label).sort()
+
+  it('keeps a free typed name, normalised', async () => {
+    expect((await create('  Savings   box ')).label).toBe('Savings box')
+  })
+
+  it('replaces an empty label, and a label that is taken (case-insensitively), with the auto-suffixed default', async () => {
+    expect((await create('')).label).toBe('Wallet')
+    expect((await create('')).label).toBe('Wallet 2')
+    expect((await create('wallet')).label).toBe('Wallet 3')
+    expect(labels()).toEqual(['Wallet', 'Wallet 2', 'Wallet 3'])
+  })
+
+  it('replaces a name over 40 characters', async () => {
+    expect((await create('x'.repeat(41))).label).toBe('Wallet')
+  })
+})
+
+describe('a Wallet has one Network for life (FR-93)', () => {
+  it('creation writes exactly one view, on the Network chosen', async () => {
+    for (const network of ['testnet', 'devnet'] as const) {
+      const { meta } = ok(await createStoredWallet({ ...base, network }, { pin: PIN }))
+      expect(recordOf(meta.id).views).toEqual([{ walletId: meta.id, network }])
+    }
+  })
+
+  it('keystore exports no addNetworkView', () => {
+    expect('addNetworkView' in keystore).toBe(false)
+  })
+
+  it('putStoredWallet and mutateStoredWallet refuse two plain views and leave the store unchanged', async () => {
+    const { meta } = ok(await createStoredWallet(base, { pin: PIN }))
+    const before = JSON.stringify(recordOf(meta.id))
+    const two = { ...recordOf(meta.id), views: [{ walletId: meta.id, network: 'testnet' }, { walletId: 'x', network: 'devnet' }] }
+    await expect(putStoredWallet(two)).rejects.toThrow(/one network/)
+    await expect(mutateStoredWallet(meta.id, (c) => ({ ...c, views: two.views }))).rejects.toThrow(/one network/)
+    expect(JSON.stringify(recordOf(meta.id))).toBe(before)
+  })
+
+  it('a plain view plus a (dropped) controlled view is accepted by the store', async () => {
+    const { meta } = ok(await createStoredWallet(base, { pin: PIN }))
+    const rec = recordOf(meta.id)
+    await putStoredWallet({ ...rec, views: [...rec.views, { walletId: 'c', network: 'testnet', accountAddress: 'rControlledAccount1111111111111111' }] })
+    expect(recordOf(meta.id).views).toHaveLength(2)
   })
 })

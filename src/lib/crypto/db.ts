@@ -1,15 +1,15 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type { NetworkId } from '@/lib/xrpl/networks'
+import { isValidClassicAddress } from 'xrpl'
+import { isNetworkId, type NetworkId } from '@/lib/xrpl/networks'
+import type { SignedRecord } from '@/lib/signed-list'
 
 /** Seed Method (FR-62), the one declaration; `policy.ts` re-exports it. */
 export type SeedMethod = 'stored' | 'passkey-derived'
 /** `unresolved` until the first decryption derives it from the Seed itself and
  * checks it against the stored address — never guessed (AD-18). */
 export type SeedAlgorithm = 'ed25519' | 'secp256k1' | 'unresolved'
-/** `either` is a legacy Wallet whose app-wide unlock accepts a PIN or a
- * passkey (AD-25). `none` is a Testnet or Devnet lock with no Open Check (AD-21,
- * AD-28). */
-export type OpenCheck = 'pin' | 'passkey' | 'either' | 'none'
+/** `none` is a Testnet or Devnet lock with no Open Check (AD-21, AD-28). */
+export type OpenCheck = 'pin' | 'passkey' | 'none'
 export type SigningCheck = 'standard' | 'passkey' | 'pin'
 
 /** How a Signing Check's key is wrapped (AD-23). Holds only public derivation
@@ -47,24 +47,59 @@ export interface WalletView {
   walletId: string
   network: NetworkId
   node?: string
-  /** The Account this view operates when it is not the Seed's own address: the
-   * key is that Account's Regular Key (AD-18, AD-29). Absent: the record's
-   * `address`. A claim only; whether the key still controls the Account is
-   * always read from the ledger, never from this field. */
+  /** FR-75's controlled view, written by builds before offline signing story 12.
+   * Never written now. A view that carries it is dropped, not converted
+   * (OS-FR-19, FR-95): `keystore.viewsOf` leaves it out, so it is not listed and
+   * signs nothing. Read only to tell it apart. */
   accountAddress?: string
+  /** "Signs for" (OS-FR-20, CAP-13): the Account this Wallet signs for when it is
+   * not the Seed's own address, set by the quiz's optional step, the Signs for
+   * plate or P-54. The key is that Account's Regular Key, a claim only, never read
+   * back from here as proof. Kept apart from `accountAddress` (FR-75's controlled
+   * views, dropped by story 12). Absent: the record's
+   * `address`. Never stored equal to it. */
+  signsFor?: string
+  /** The Wallet's kind (OS-FR-1, CAP-1). Absent is an Online Wallet, so every
+   * record made before the kind existed reads as Online with nothing rewritten.
+   * Only `offline` is stored on a Seed view: a Transmitter holds no Seed and has a
+   * record of its own (`TransmitterRecord`). A view with any other value
+   * is not shown (`keystore.toMetas`): it is never read as Online. */
+  kind?: 'offline'
+  /** "Show the signed transaction before sending" (OS-FR-10, CAP-6). Absent is
+   * off, so every Wallet, new and existing, starts with it off and nothing is
+   * rewritten. Only `true` is ever stored. It has no effect on an Offline
+   * Wallet, which never transmits (OS-FR-11). */
+  showBeforeSending?: true
+  /** The Was-online mark (OS-FR-7): this view's key was held by an Online Wallet,
+   * set by "Change to an offline wallet" and never removed while the Wallet
+   * exists, so a change to online and back keeps it. Never set by a create or an
+   * import: the app cannot know an imported Seed's past. Only `true` is stored;
+   * it is shown on an Offline Wallet only. */
+  wasOnline?: true
+  /** The highest validated ledger index this Offline Wallet accepted in a Data to
+   * Sign, and when (ms since epoch), for the highest-seen ledger warning
+   * (OS-FR-16, P-14). Public ledger facts, no secret; only raised, never lowered. */
+  ledgerSeen?: { index: number; at: number }
+  /** The signed list of this Offline Wallet (OS-FR-16, `signed-list.ts`): one
+   * record per signing, public ledger facts only, never a signed blob or a key.
+   * It survives a lock; only removing the Wallet removes it. */
+  signed?: SignedRecord[]
 }
+
+/** Every Wallet is one of three kinds (OS-FR-1). `online` is the absent
+ * `WalletView.kind`. */
+export type WalletKind = 'online' | 'offline' | 'transmitter'
 
 /** A Seed record. `id` is the Seed id and, for the first view, also its
  * walletId, so a persisted `activeWalletId` keeps working. Everything after
- * `createdAt` is additive and optional: a record written by a build before
- * story 12.1 has none of it, and an older build ignores all of it. */
+ * `createdAt` is additive and optional, except the fields `isCompleteStoredWallet`
+ * requires: a record missing one of those is invalid and not shown (FR-95). */
 export interface StoredWallet {
   id: string
   label: string
   address: string
   /** Absent once the Seed carries a Signing Check: its ciphertext exists in
-   * exactly one form (AD-23), and an older build then finds none and fails
-   * closed. */
+   * exactly one form (AD-23). */
   encryptedSeed?: { ivB64: string; ciphertextB64: string }
   createdAt: number
   /** The Seed under the Signing Key. Present only with `signing`. */
@@ -73,18 +108,100 @@ export interface StoredWallet {
   /** Passkey-Derived only. Such a record has no `encryptedSeed`, `sealedSeed` or
    * `signing`: its Seed exists in no stored form. */
   derived?: DerivedSeedInfo
-  seedMethod?: SeedMethod
-  algorithm?: SeedAlgorithm
-  lockId?: string
-  openCheck?: OpenCheck
-  signingCheck?: SigningCheck
-  views?: WalletView[]
+  seedMethod: SeedMethod
+  algorithm: SeedAlgorithm
+  lockId: string
+  openCheck: OpenCheck
+  signingCheck: SigningCheck
+  views: WalletView[]
   /** When the person wrote the Seed down and typed back the challenged groups
    * (FR-72). Additive; absent on every record made without that step. */
   writtenSeedConfirmedAt?: number
   /** Edit counter for the compare-and-swap of `commitWalletEdit` (AD-28, AD-18):
-   * absent is 0, +1 per edit of the checks. Additive: an older build ignores it. */
+   * absent is 0, +1 per edit of the checks. */
   rev?: number
+}
+
+/**
+ * A Transmitter Wallet (OS-FR-3): no Seed, no Signing Check, never signs. It lives
+ * in the `wallets` store beside the Seed records, told apart by `recordKind`, so
+ * no schema change is needed. `listStoredWallets` returns Seed records only; every
+ * caller that asks "what is on this device" also reads `listTransmitterRecords`.
+ *
+ * It sits on a lock of its own. `verifier` is known ciphertext under that lock's
+ * Open Key (SPEC Assumptions, OS-FR-3): the unlock is proven by decrypting it,
+ * never by deriving a key.
+ */
+export interface TransmitterRecord {
+  recordKind: 'transmitter'
+  /** Also the walletId: one record, one Wallet. */
+  id: string
+  label: string
+  createdAt: number
+  lockId: string
+  openCheck: OpenCheck
+  network: NetworkId
+  /** A custom Node's `wss://` URL, proven for `network` when it was saved. */
+  node?: string
+  /** "Sync to an address" (OS-FR-4). Absent: not synced. */
+  syncedAddress?: string
+  /** OS-FR-10, as on a `WalletView`: only `true` is stored. */
+  showBeforeSending?: true
+  verifier: { ivB64: string; ciphertextB64: string }
+}
+
+/** The plaintext a Transmitter's verifier holds: bound to its record id. */
+export const transmitterVerifierText = (id: string) => `xrpl-bench:transmitter:${id}:v1`
+
+export function isCompleteTransmitterRecord(w: unknown): w is TransmitterRecord {
+  if (!w || typeof w !== 'object') return false
+  const r = w as Record<string, unknown>
+  const str = (v: unknown) => typeof v === 'string' && v.length > 0
+  const verifier = r.verifier as Record<string, unknown> | undefined
+  return (
+    r.recordKind === 'transmitter' &&
+    str(r.id) &&
+    str(r.label) &&
+    typeof r.createdAt === 'number' &&
+    str(r.lockId) &&
+    isOpenCheck(r.openCheck) &&
+    isNetworkId(r.network) &&
+    (r.node === undefined || str(r.node)) &&
+    (r.syncedAddress === undefined || str(r.syncedAddress)) &&
+    !!verifier &&
+    str(verifier.ivB64) &&
+    str(verifier.ciphertextB64)
+  )
+}
+
+/** Every complete Transmitter record. */
+export async function listTransmitterRecords(): Promise<TransmitterRecord[]> {
+  const db = await getDb()
+  return ((await db.getAll('wallets')) as unknown[]).filter(isCompleteTransmitterRecord)
+}
+
+export async function putTransmitterRecord(record: TransmitterRecord): Promise<void> {
+  const db = await getDb()
+  await db.put('wallets', record as unknown as StoredWallet)
+}
+
+/** Reads one Transmitter record, applies `change` and writes it back in ONE
+ * transaction; `null` deletes it. A record that is not a complete Transmitter is
+ * never touched. */
+export async function mutateTransmitterRecord(id: string, change: (current: TransmitterRecord) => TransmitterRecord | null): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction('wallets', 'readwrite')
+  const done = tx.done
+  done.catch(() => {})
+  const current: unknown = await tx.store.get(id)
+  if (!isCompleteTransmitterRecord(current)) {
+    await done
+    return
+  }
+  const next = change(current)
+  if (next) await tx.store.put(next as unknown as StoredWallet)
+  else await tx.store.delete(id)
+  await done
 }
 
 /** `lock:<id>` in the `vault` store. Holds the derivation inputs a lock's keys
@@ -98,9 +215,8 @@ export interface LockRecord {
   pbkdf2: { iterations: number; hash: 'SHA-256'; keyBits: number }
   autoLockMinutes: number
   createdAt: number
-  /** Story 4 (additive; the legacy lock has none of these, its wrappers live in
-   * the vault meta). The Open Check this lock was created with. */
-  openCheck?: OpenCheck
+  /** The Open Check this lock was created with. */
+  openCheck: OpenCheck
   /** The Open Key (raw, base64) encrypted under the App PIN's key for this lock. */
   wrappedOpenKeyForPin?: { ivB64: string; ciphertextB64: string }
   /** The Open Key encrypted under this lock's own passkey. */
@@ -113,26 +229,13 @@ export interface LockRecord {
   openKey?: CryptoKey
 }
 
-export const LEGACY_LOCK_ID = 'legacy'
 export const lockKey = (id: string) => `lock:${id}`
 
-// The vault has one random "master key" that actually encrypts every stored
-// seed. It is never stored in the clear — only wrapped (encrypted) once per
-// unlock method, so either method can unwrap the SAME master key. Without
-// this, PIN and passkey would each derive their own independent key and
-// only whichever one was used at setup time could ever decrypt anything
-// (a real bug caught during live testing: the other method appeared to
-// "unlock" but was silently deriving a key that couldn't decrypt anything).
+/** The App PIN: its salt, the known ciphertext that proves it, and the one
+ * failure count every PIN use and passkey assertion shares (AD-25). */
 export interface VaultMeta {
   key: 'vault'
-  passkeyCredentialIdB64?: string
-  /** The rpId the legacy passkey was registered under, when recorded (AD-24). */
-  rpId?: string
   pinSaltB64?: string
-  wrappedMasterKeyForPin?: { ivB64: string; ciphertextB64: string }
-  wrappedMasterKeyForPasskey?: { ivB64: string; ciphertextB64: string }
-  /** Known ciphertext that proves the App PIN when no legacy wrapper exists
-   * (story 4): written when the App PIN is created by a non-legacy lock. */
   pinVerifier?: { ivB64: string; ciphertextB64: string; hkdfInfo: string }
   failedAttempts: number
   lockedUntil?: number
@@ -147,7 +250,7 @@ export interface VaultMeta {
 // every lock path (manual lock, auto-lock timeout, backgrounding, wallet
 // removal) — see lib/crypto/auth.ts and store/app-store.ts.
 export interface UnlockedSession {
-  /** `session` for the legacy lock, `session:<lockId>` for any other. */
+  /** `session:<lockId>`. */
   key: string
   masterKey: CryptoKey
   expiresAt: number
@@ -208,12 +311,62 @@ export async function putVaultMeta(meta: VaultMeta): Promise<void> {
   await db.put('vault', meta)
 }
 
+export const isOpenCheck = (v: unknown): v is OpenCheck => v === 'pin' || v === 'passkey' || v === 'none'
+export const isSeedMethod = (v: unknown): v is SeedMethod => v === 'stored' || v === 'passkey-derived'
+export const isSeedAlgorithm = (v: unknown): v is SeedAlgorithm => v === 'ed25519' || v === 'secp256k1' || v === 'unresolved'
+export const isSigningCheck = (v: unknown): v is SigningCheck => v === 'standard' || v === 'passkey' || v === 'pin'
+
+function isCompleteView(v: unknown): boolean {
+  if (!v || typeof v !== 'object') return false
+  const r = v as Record<string, unknown>
+  return (
+    typeof r.walletId === 'string' &&
+    r.walletId.length > 0 &&
+    isNetworkId(r.network) &&
+    // A Signs-for value that is not an address is never read as the key's own Account (fail closed).
+    (r.signsFor === undefined || (typeof r.signsFor === 'string' && isValidClassicAddress(r.signsFor)))
+  )
+}
+
+/** FR-95: the one validity rule for a Seed record. Every field the screens read
+ * must be present, `openCheck` must be one of the three, and a record with no
+ * views shows no Wallet. `algorithm: 'unresolved'` is a value, not an absence.
+ * An invalid record is not shown; it is never rewritten or deleted. */
+export function isCompleteStoredWallet(w: unknown): w is StoredWallet {
+  if (!w || typeof w !== 'object') return false
+  const r = w as Record<string, unknown>
+  const str = (v: unknown) => typeof v === 'string' && v.length > 0
+  return (
+    str(r.id) &&
+    str(r.label) &&
+    str(r.address) &&
+    typeof r.createdAt === 'number' &&
+    str(r.lockId) &&
+    isSeedMethod(r.seedMethod) &&
+    isSeedAlgorithm(r.algorithm) &&
+    isOpenCheck(r.openCheck) &&
+    isSigningCheck(r.signingCheck) &&
+    Array.isArray(r.views) &&
+    r.views.length > 0 &&
+    r.views.every(isCompleteView)
+  )
+}
+
+/** The one bulk read of Seed records: only complete ones come back. */
 export async function listStoredWallets(): Promise<StoredWallet[]> {
   const db = await getDb()
-  return db.getAll('wallets')
+  return (await db.getAll('wallets')).filter(isCompleteStoredWallet)
+}
+
+/** FR-93: a Wallet has one Network for life, so a record may hold at most one
+ * own view. A dropped FR-75 controlled view (`accountAddress`) is not one of them. */
+function assertOneOwnView(wallet: StoredWallet): void {
+  const plain = wallet.views.filter((v) => v.accountAddress === undefined)
+  if (plain.length > 1) throw new Error('A wallet can only be on one network.')
 }
 
 export async function putStoredWallet(wallet: StoredWallet): Promise<void> {
+  assertOneOwnView(wallet)
   const db = await getDb()
   await db.put('wallets', wallet)
 }
@@ -221,18 +374,6 @@ export async function putStoredWallet(wallet: StoredWallet): Promise<void> {
 export async function deleteStoredWallet(id: string): Promise<void> {
   const db = await getDb()
   await db.delete('wallets', id)
-}
-
-/** What the legacy Open Check is today: `either` if a passkey is registered
- * (credential id and wrapper both present), else `pin`. */
-export async function legacyOpenCheck(): Promise<OpenCheck> {
-  return openCheckOf(await getVaultMeta())
-}
-
-/** The one statement of the rule: a passkey is registered only when its
- * credential id and its wrapper are both present. */
-function openCheckOf(meta: VaultMeta | undefined): OpenCheck {
-  return meta?.passkeyCredentialIdB64 && meta.wrappedMasterKeyForPasskey ? 'either' : 'pin'
 }
 
 /**
@@ -272,18 +413,20 @@ export async function mutateStoredWallet(
     return
   }
   const next = change(current)
-  if (next) await tx.store.put(next)
-  else await tx.store.delete(id)
+  if (next) {
+    assertOneOwnView(next)
+    await tx.store.put(next)
+  } else await tx.store.delete(id)
   await done
 }
 
 /** What a lock record's wrappers and window are, as one comparable string: the
  * read an edit was based on, checked again inside its transaction. `undefined`
- * (the legacy lock before its record exists) has a stamp of its own. */
+ * (no record) has a stamp of its own. */
 export function lockStamp(record: LockRecord | undefined): string {
   if (!record) return 'absent'
   return JSON.stringify([
-    record.openCheck ?? null,
+    record.openCheck,
     record.autoLockMinutes,
     record.hkdfInfo,
     record.wrappedOpenKeyForPin?.ciphertextB64 ?? null,
@@ -294,7 +437,7 @@ export function lockStamp(record: LockRecord | undefined): string {
 
 /** The ciphertext and lock a Seed record was read with. */
 export function seedStamp(w: StoredWallet): string {
-  return JSON.stringify([w.rev ?? 0, w.lockId ?? LEGACY_LOCK_ID, w.encryptedSeed?.ciphertextB64 ?? null, w.sealedSeed?.ciphertextB64 ?? null])
+  return JSON.stringify([w.rev ?? 0, w.lockId, w.encryptedSeed?.ciphertextB64 ?? null, w.sealedSeed?.ciphertextB64 ?? null])
 }
 
 /** Another tab or flow changed what an edit was based on. Nothing was written. */
@@ -319,7 +462,7 @@ export interface WalletEditCommit {
   /** A lock record to write: a new lock, or the existing one with a new window. */
   putLock?: LockRecord
   /** The lock the record leaves. Deleted in the same transaction when no record
-   * is left on it; the legacy lock never is. */
+   * is left on it. */
   releaseLockId?: string
 }
 
@@ -347,8 +490,8 @@ export async function commitWalletEdit(input: WalletEditCommit): Promise<{ walle
     if (input.putLock) await vault.put(input.putLock)
     const released = input.releaseLockId
     let lockRemoved = false
-    if (released && released !== LEGACY_LOCK_ID) {
-      const others = (await wallets.getAll()).some((w) => w.id !== next.id && (w.lockId ?? LEGACY_LOCK_ID) === released)
+    if (released) {
+      const others = (await wallets.getAll()).some((w) => w.id !== next.id && w.lockId === released)
       if (!others) {
         await vault.delete(lockKey(released))
         lockRemoved = true
@@ -366,81 +509,8 @@ export async function commitWalletEdit(input: WalletEditCommit): Promise<{ walle
   }
 }
 
-export interface LegacyMigrationInput {
-  network: NetworkId
-  autoLockMinutes: number
-  hkdfInfo: string
-  prfSaltB64: string
-  pbkdf2Iterations: number
-}
-
-/**
- * AD-27: every Seed record written by a build before per-Wallet locks joins
- * one `lock:legacy` record and gains its additive fields. Nothing is
- * re-encrypted and no key material is touched or held.
- *
- * One transaction over `wallets` and `vault`: it commits whole or not at all,
- * so a crash leaves every Wallet openable exactly as before. Writes nothing
- * when no record lacks `views` and the lock exists (re-run), or the vault is
- * empty. A record that already carries `views` is left alone; an already
- * resolved `algorithm` is kept.
- *
- * Returns true only if it wrote.
- */
-export async function migrateLegacyVault(input: LegacyMigrationInput): Promise<boolean> {
-  const db = await getDb()
-  const tx = db.transaction(['wallets', 'vault'], 'readwrite')
-  const done = tx.done
-  done.catch(() => {})
-  try {
-    const lockExists = !!(await tx.objectStore('vault').get(lockKey(LEGACY_LOCK_ID)))
-    const all = await tx.objectStore('wallets').getAll()
-    // A record without `views` is pending, even when the lock exists: a build
-    // rolled back to before this story can add one after the first migration.
-    const pending = all.filter((w) => !w.views)
-    if (pending.length === 0 && (lockExists || all.length === 0)) {
-      await done
-      return false
-    }
-    const openCheck = openCheckOf((await tx.objectStore('vault').get('vault')) as VaultMeta | undefined)
-    for (const w of pending) {
-      await tx.objectStore('wallets').put({
-        ...w,
-        seedMethod: 'stored',
-        algorithm: w.algorithm ?? 'unresolved',
-        lockId: LEGACY_LOCK_ID,
-        openCheck,
-        signingCheck: 'standard',
-        views: [{ walletId: w.id, network: input.network }],
-      })
-    }
-    if (!lockExists) {
-      const lock: LockRecord = {
-        key: lockKey(LEGACY_LOCK_ID),
-        id: LEGACY_LOCK_ID,
-        hkdfInfo: input.hkdfInfo,
-        prfSaltB64: input.prfSaltB64,
-        pbkdf2: { iterations: input.pbkdf2Iterations, hash: 'SHA-256', keyBits: 256 },
-        autoLockMinutes: input.autoLockMinutes,
-        createdAt: Date.now(),
-      }
-      await tx.objectStore('vault').put(lock)
-    }
-    await done
-    return true
-  } catch (err) {
-    try {
-      tx.abort()
-    } catch {
-      // already finished or aborted
-    }
-    throw err
-  }
-}
-
-/** One persisted session per open lock (AD-21). The legacy lock keeps its
- * pre-story-4 key, so a refresh across the update still restores it. */
-export const sessionKeyOf = (lockId: string) => (lockId === LEGACY_LOCK_ID ? 'session' : `session:${lockId}`)
+/** One persisted session per open lock (AD-21). */
+export const sessionKeyOf = (lockId: string) => `session:${lockId}`
 
 export async function putLockSession(lockId: string, masterKey: CryptoKey, expiresAt: number): Promise<void> {
   const db = await getDb()
@@ -485,7 +555,8 @@ export async function clearAllLockSessions(): Promise<void> {
 
 export async function getLockRecord(lockId: string): Promise<LockRecord | undefined> {
   const db = await getDb()
-  return (await db.get('vault', lockKey(lockId))) as LockRecord | undefined
+  const record = (await db.get('vault', lockKey(lockId))) as LockRecord | undefined
+  return record && isOpenCheck(record.openCheck) ? record : undefined
 }
 
 export async function putLockRecord(record: LockRecord): Promise<void> {
@@ -493,19 +564,62 @@ export async function putLockRecord(record: LockRecord): Promise<void> {
   await db.put('vault', record)
 }
 
-/** Removes one `lock:<id>` record. Never the legacy lock's, whose wrappers
- * live in the vault meta. */
+/**
+ * AD-46: the ONE single-flight guard over every vault write that can create or
+ * discard the App PIN or a lock record. `createLock`/`withAppPin` write the App PIN
+ * in a transaction of its own BEFORE the lock record and the Wallet, so no one
+ * transaction can see a create in flight; a last-Wallet removal that checked
+ * "nothing left" in that window would delete the fresh PIN and the create would
+ * then wrap a lock under a PIN that no longer exists. Serialising the writers is
+ * what closes that window.
+ *
+ * Web Locks (`xrpl-vault-write`, cross-tab) when the browser has them, otherwise a
+ * module-level promise chain (one tab). It is NOT re-entrant: a function inside
+ * the guard must never call another guarded one, or it waits on itself.
+ *
+ * Wrapped, in `keystore.ts` (a test checks every name below):
+ *  - keystore: `createStoredWallet`, `createDerivedWallet`, `importStoredWallet`,
+ *    `editChecks`, `removeWallet`, `createTransmitterWallet`
+ * Not wrapped, because each reaches a wrapped one: `restorePasskeyWallet`
+ * (`createDerivedWallet`), `setLockAutoLock` (`editChecks`).
+ */
+let vaultWriteTail: Promise<unknown> = Promise.resolve()
+export function exclusiveVaultWrite<T>(work: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  if (locks && typeof locks.request === 'function') return locks.request('xrpl-vault-write', work)
+  const run = vaultWriteTail.then(work, work)
+  // The stored tail swallows a failure, so one rejected write never poisons the next.
+  vaultWriteTail = run.then(
+    () => undefined,
+    () => undefined,
+  )
+  return run
+}
+
+/** Removes one `lock:<id>` record. */
 export async function deleteLockRecord(lockId: string): Promise<void> {
-  if (lockId === LEGACY_LOCK_ID) throw new Error('The legacy lock cannot be deleted.')
   const db = await getDb()
   await db.delete('vault', lockKey(lockId))
+}
+
+/** Deletes EVERY `lock:<id>` record in one transaction. Only for a vault that
+ * holds no Wallet (AD-46): an emptied vault must hold nothing that reads as a
+ * lock. Call it under `exclusiveVaultWrite`, after the emptiness check. */
+export async function deleteAllLockRecords(): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction('vault', 'readwrite')
+  const done = tx.done
+  done.catch(() => {})
+  const all = (await tx.store.getAll()) as Array<VaultMeta | LockRecord>
+  for (const r of all) if (r.key.startsWith('lock:')) await tx.store.delete(r.key)
+  await done
 }
 
 /** Every `lock:<id>` record. */
 export async function listLockRecords(): Promise<LockRecord[]> {
   const db = await getDb()
   const all = (await db.getAll('vault')) as Array<VaultMeta | LockRecord>
-  return all.filter((r): r is LockRecord => r.key.startsWith('lock:'))
+  return all.filter((r): r is LockRecord => r.key.startsWith('lock:') && isOpenCheck((r as LockRecord).openCheck))
 }
 
 /** Full teardown — wallet removal / logout must wipe the vault, per

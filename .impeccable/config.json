@@ -20,6 +20,12 @@
         ],
         "createdAt": "2026-10-09T03:12:11.575Z",
         "reason": "Claude: standalone BMAD forge-report keepsake in _bmad-output, not app UI governed by DESIGN.md"
+      },
+      {
+        "rule": "design-system-font-size",
+        "value": "1.0625rem",
+        "createdAt": "2026-12-06T02:31:51.348Z",
+        "reason": "spec-mandated: story 17 frozen Boundaries, 'the one P-89 question in a card plate (semibold 1.0625rem)'"
       }
     ]
   }

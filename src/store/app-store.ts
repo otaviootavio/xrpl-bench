@@ -4,27 +4,23 @@ import { get as idbGet, set as idbSet, del as idbDel } from 'idb-keyval'
 import { canonicalNodeUrl, isNetworkId, type NetworkId } from '@/lib/xrpl/networks'
 import type { WalletMeta } from '@/lib/crypto/keystore'
 import { endAllLockSessions, endLockSession } from '@/lib/crypto/lock'
-import { LEGACY_LOCK_ID } from '@/lib/crypto/db'
+import { isOpenCheck, isSeedAlgorithm, isSeedMethod, isSigningCheck } from '@/lib/crypto/db'
+import { navigate, walletScreenPath } from '@/lib/route'
 import { migrateAddressBook, upsertAddressBookEntry, type AddressBookEntry } from '@/store/address-book'
 
 interface AppState {
   // Non-secret, persisted state
   /** NOT the network any read uses (AD-19): the active Wallet's `network` is.
-   * This field survives only as the story-1 migration input — the network a
-   * pre-per-Wallet build had selected — and, on write (`partialize`), as a
-   * mirror of the active Wallet's network so a rolled-back build opens on the
-   * network the user was last on. Read it through `useActiveNetwork()`. */
+   * This field is only the default `useActiveNetwork()` falls back to when no
+   * Wallet is active; on write (`partialize`) it mirrors the active Wallet's
+   * network. Read it through `useActiveNetwork()`. */
   network: NetworkId
   wallets: WalletMeta[]
   activeWalletId: string | null
-  /** Identity is the `(address, destination tag)` pair — see
+  /** One list per Wallet, keyed by `WalletMeta.id` (AD-50). Identity inside a
+   * list is the `(network, address, destination tag)` triple — see
    * `store/address-book.ts`, the one place that decides it (AD-6). */
-  addressBook: AddressBookEntry[]
-  /** NOT read by anything (AD-26): each lock's auto-lock minutes live on its
-   * lock record. Kept only as the migration's input — the value a pre-story-4
-   * build had persisted becomes the legacy lock's minutes — and so a rolled-back
-   * build still finds its setting. Tolerated in `merge`. */
-  autoLockMinutes: number
+  addressBook: Record<string, AddressBookEntry[]>
   /** app-versioning-and-updates.md US-4: a declined release's identifier (its
    * commit SHA) is remembered so it stops nagging, while a newer one still
    * surfaces. Non-secret, so it's fine alongside the rest of this state. */
@@ -50,7 +46,10 @@ interface AppState {
 
   setWallets: (wallets: WalletMeta[]) => void
   setActiveWalletId: (id: string | null) => void
-  addAddressBookEntry: (entry: AddressBookEntry) => void
+  /** Saves under the sending Wallet only; ignored if that Wallet is gone. */
+  addAddressBookEntry: (walletId: string, entry: AddressBookEntry) => void
+  /** Deletes one Wallet's list (teardown). Never throws. */
+  removeAddressBook: (walletId: string) => void
   declineUpdateVersion: (id: string) => void
   setTxInFlight: (inFlight: boolean) => void
   /** Records a lock as open and starts its expiry. */
@@ -75,15 +74,25 @@ interface OpenLock {
 // lock expired.
 const expiries = new Map<string, number>()
 
-/** Restarts the expiry of the ACTIVE Wallet's lock only — activity in one
- * Wallet is not activity in another (AD-26). Returns its id, if open. */
-export function touchActiveLock(now = Date.now()): string | null {
-  const { openLocks, wallets, activeWalletId } = useAppStore.getState()
-  const lockId = wallets.find((w) => w.id === activeWalletId)?.lockId
+/** Restarts the expiry of ONE wallet's lock — the wallet the user is inside —
+ * and nothing else: activity in one Wallet is not activity in another (AD-26).
+ * `null` (no wallet entered) extends nothing (AD-35). Returns the lock id, if open. */
+export function touchLock(walletId: string | null, now = Date.now()): string | null {
+  if (walletId === null) return null
+  const { openLocks, wallets } = useAppStore.getState()
+  const lockId = wallets.find((w) => w.id === walletId)?.lockId
   const lock = lockId ? openLocks[lockId] : undefined
   if (!lockId || !lock) return null
   expiries.set(lockId, now + lock.autoLockMinutes * 60_000)
   return lockId
+}
+
+/** The one function that selects a wallet and navigates into it (AD-34). */
+export function enterWallet(walletId: string): void {
+  // An id that is not a Wallet here selects nothing and goes nowhere.
+  if (!useAppStore.getState().wallets.some((w) => w.id === walletId)) return
+  useAppStore.getState().setActiveWalletId(walletId)
+  navigate(walletScreenPath('wallet', walletId))
 }
 
 /** Milliseconds until an open lock expires (0 if past), or null if not open. */
@@ -105,7 +114,7 @@ export const APP_STATE_STORAGE_KEY = 'xrpl-wallet-app-state'
 
 type PersistedAppState = Pick<
   AppState,
-  'network' | 'wallets' | 'activeWalletId' | 'addressBook' | 'autoLockMinutes' | 'declinedUpdateVersions'
+  'network' | 'wallets' | 'activeWalletId' | 'addressBook' | 'declinedUpdateVersions'
 >
 
 /** The persisted slice's initial values — one object, used both as the
@@ -115,61 +124,103 @@ const PERSISTED_DEFAULTS: PersistedAppState = {
   network: 'testnet',
   wallets: [],
   activeWalletId: null,
-  addressBook: [],
-  autoLockMinutes: 5,
+  addressBook: {},
   declinedUpdateVersions: [],
 }
 
 /**
- * Story 12.1: a Wallet persisted by an earlier build has no `network` and no
- * `seedId`. It is given the persisted app-wide network (the same value the
- * vault migration labels the Seed's first view with) and its own id as Seed id.
- * Total: a value that is not an array leaves the current wallets alone, never
- * throws.
+ * FR-95: a saved Wallet missing any field the screens read is invalid and is not
+ * shown; nothing is guessed. The stored entry is left as it is. `node` is the one
+ * optional field: it must pass the shared validator (wss://, no userinfo, query or
+ * fragment) or the Wallet falls back to its built-in Nodes. Total: a value that is
+ * not an array leaves the current wallets alone, never throws.
  */
-function normaliseWallets(persisted: unknown, persistedNetwork: unknown, fallback: NetworkId, current: WalletMeta[]): WalletMeta[] {
+function isCompleteSavedWallet(w: unknown): w is WalletMeta {
+  if (!w || typeof w !== 'object') return false
+  const r = w as Record<string, unknown>
+  const str = (v: unknown) => typeof v === 'string' && v.length > 0
+  // A Transmitter (OS-FR-3) has no Seed fields: its address is the Synced one or null.
+  if (r.kind === 'transmitter') {
+    return (
+      str(r.id) &&
+      str(r.seedId) &&
+      str(r.lockId) &&
+      str(r.label) &&
+      (r.address === null || str(r.address)) &&
+      typeof r.createdAt === 'number' &&
+      isNetworkId(r.network) &&
+      isOpenCheck(r.openCheck)
+    )
+  }
+  return (
+    str(r.id) &&
+    str(r.seedId) &&
+    str(r.lockId) &&
+    str(r.label) &&
+    str(r.address) &&
+    str(r.keyAddress) &&
+    typeof r.createdAt === 'number' &&
+    isNetworkId(r.network) &&
+    isSeedAlgorithm(r.algorithm) &&
+    isSeedMethod(r.seedMethod) &&
+    isOpenCheck(r.openCheck) &&
+    isSigningCheck(r.signingCheck)
+  )
+}
+
+function normaliseWallets(persisted: unknown, current: WalletMeta[]): WalletMeta[] {
   if (!Array.isArray(persisted)) return current
-  const network = isNetworkId(persistedNetwork) ? persistedNetwork : fallback
-  return persisted
-    .filter((w): w is Record<string, unknown> => !!w && typeof w === 'object' && typeof (w as { id?: unknown }).id === 'string')
-    .map((w) => ({
-      ...(w as unknown as WalletMeta),
-      seedId: typeof w.seedId === 'string' ? w.seedId : (w.id as string),
-      // Persisted before a Wallet could operate another Account: the key's address is the Account.
-      keyAddress: typeof w.keyAddress === 'string' ? w.keyAddress : (w.address as string),
-      // A Wallet persisted before per-Wallet locks belongs to the one legacy lock.
-      lockId: typeof w.lockId === 'string' ? w.lockId : LEGACY_LOCK_ID,
-      network: isNetworkId(w.network) ? w.network : network,
-      // A custom Node must pass the shared validator (wss://, no userinfo, query
-      // or fragment); anything else on a persisted record is dropped, so a Wallet falls back to its built-in Nodes rather than
-      // contacting a host nobody proved.
-      node: canonicalNodeUrl(w.node) ?? undefined,
-      algorithm: (w.algorithm as WalletMeta['algorithm']) ?? 'unresolved',
-      seedMethod: w.seedMethod === 'passkey-derived' ? 'passkey-derived' : 'stored',
-      openCheck: (w.openCheck as WalletMeta['openCheck']) ?? 'pin',
-      signingCheck: (w.signingCheck as WalletMeta['signingCheck']) ?? 'standard',
-    }))
+  return persisted.filter(isCompleteSavedWallet).map((w) => ({
+    ...w,
+    node: canonicalNodeUrl((w as { node?: unknown }).node) ?? undefined,
+  }))
 }
 
 /**
- * Reads the persisted slice into the current shape, on every hydration — the
- * Address Book migration (Epic 9).
+ * Per-Wallet Address Book (AD-50). An old array-shaped book, or anything that is
+ * not a plain object, reads as `{}` (AD-48: no migration of the array). Each
+ * stored list is cleaned with `migrateAddressBook`. Total, never throws; a
+ * `__proto__` key is skipped and the map is built with `Object.fromEntries`.
+ */
+function normaliseAddressBook(persisted: unknown): Record<string, AddressBookEntry[]> {
+  if (!persisted || typeof persisted !== 'object' || Array.isArray(persisted)) return {}
+  try {
+    return Object.fromEntries(
+      Object.entries(persisted as Record<string, unknown>)
+        .filter(([id]) => id !== '__proto__')
+        .map(([id, list]) => [id, migrateAddressBook(list)] as const),
+    )
+  } catch {
+    return {}
+  }
+}
+
+/** The one shared empty list: a fresh `[]` per selector call re-renders forever. */
+const EMPTY_ADDRESS_BOOK: readonly AddressBookEntry[] = Object.freeze([])
+
+/** One Wallet's list, or the shared frozen empty one (no Wallet, no list, or an
+ * unhydrated store). Own-property read, so `__proto__` or `constructor` ids find nothing. */
+export function selectAddressBook(walletId: string | null | undefined) {
+  return (s: Pick<AppState, 'addressBook'>): readonly AddressBookEntry[] =>
+    walletId && Object.prototype.hasOwnProperty.call(s.addressBook, walletId) ? s.addressBook[walletId] : EMPTY_ADDRESS_BOOK
+}
+
+export function useAddressBook(walletId: string | null | undefined): readonly AddressBookEntry[] {
+  return useAppStore(selectAddressBook(walletId))
+}
+
+/**
+ * Reads the persisted slice into the current shape, on every hydration.
  *
  * Done in `merge`, deliberately NOT by bumping `persist`'s `version` with a
- * `migrate`. Every build before this one is version 0 with no `migrate`, and
- * zustand's answer to a stored version it does not expect, with no `migrate`,
- * is to hydrate nothing; its next `set()` then writes defaults over storage.
- * A version bump would therefore make rolling `prod` back past this commit
- * erase the Address Book, the network, the auto-lock setting and the declined
- * updates. Normalising on read keeps the stored version at 0, which every
- * build reads: an older build sees the new entries as `{ address }` rows and
- * ignores the tag.
+ * `migrate`: zustand's answer to a stored version it does not expect, with no
+ * `migrate`, is to hydrate nothing, and its next `set()` then writes defaults
+ * over storage. Normalising on read keeps the stored version at 0.
  *
- * `migrateAddressBook` is idempotent, so running it on every load is safe: a
- * pre-Epic-9 entry `{ address, label }` reads as an entry with no recorded
- * network and its tag not recorded (it silences no first-send warning), minus
- * the label the old Send screen fabricated from the address, and nothing with
- * an address is dropped.
+ * `migrateAddressBook` is idempotent, so running it on every load is safe: an
+ * entry `{ address, label }` reads as an entry with no recorded network and its
+ * tag not recorded (it silences no first-send warning), and nothing with an
+ * address is dropped.
  *
  * Total and non-throwing: a throw here would leave the store on its in-memory
  * defaults, and the next `set()` (even `closeLock()`) would write them over the
@@ -183,8 +234,8 @@ export function mergePersistedAppState<S extends PersistedAppState>(persisted: u
   return {
     ...current,
     ...(state as Partial<PersistedAppState>),
-    addressBook: migrateAddressBook(state.addressBook),
-    wallets: normaliseWallets(state.wallets, state.network, current.network, current.wallets),
+    addressBook: normaliseAddressBook(state.addressBook),
+    wallets: normaliseWallets(state.wallets, current.wallets),
   }
 }
 
@@ -202,7 +253,7 @@ function settleHydration() {
  * defaults and callers proceed with those. */
 /** True when the persisted slice could not be read: the store then holds its
  * defaults, not what the user last chose, so nothing may be derived from it and
- * written back (the legacy-vault relabel in particular). */
+ * written back. */
 export function appStateHydrationFailed(): boolean {
   return hydrationFailed
 }
@@ -231,7 +282,18 @@ export const useAppStore = create<AppState>()(
 
       setWallets: (wallets) => set({ wallets }),
       setActiveWalletId: (activeWalletId) => set({ activeWalletId }),
-      addAddressBookEntry: (entry) => set((s) => ({ addressBook: upsertAddressBookEntry(s.addressBook, entry) })),
+      addAddressBookEntry: (walletId, entry) =>
+        set((s) => {
+          // A removal mid-send must not resurrect the key.
+          if (!s.wallets.some((w) => w.id === walletId)) return s
+          const current = Object.prototype.hasOwnProperty.call(s.addressBook, walletId) ? s.addressBook[walletId] : []
+          return { addressBook: { ...s.addressBook, [walletId]: upsertAddressBookEntry(current, entry) } }
+        }),
+      removeAddressBook: (walletId) =>
+        set((s) => {
+          if (!Object.prototype.hasOwnProperty.call(s.addressBook, walletId)) return s
+          return { addressBook: Object.fromEntries(Object.entries(s.addressBook).filter(([id]) => id !== walletId)) }
+        }),
       declineUpdateVersion: (id) =>
         set((s) => (s.declinedUpdateVersions.includes(id) ? s : { declinedUpdateVersions: [...s.declinedUpdateVersions, id] })),
       setTxInFlight: (txInFlight) => set({ txInFlight }),
@@ -284,7 +346,6 @@ export const useAppStore = create<AppState>()(
         wallets: s.wallets,
         activeWalletId: s.activeWalletId,
         addressBook: s.addressBook,
-        autoLockMinutes: s.autoLockMinutes,
         declinedUpdateVersions: s.declinedUpdateVersions,
       }),
     },

@@ -103,6 +103,92 @@ export async function fetchAccountLines(network: NetworkId, address: string, nod
   }
 }
 
+/** One delegate of an Account (OS-FR-22): who may act, and the permissions the
+ * ledger names (transaction types or granular permissions), as written there. */
+export interface AccountDelegate {
+  authorize: string
+  permissions: string[]
+}
+
+/**
+ * Wraps `account_objects` of type `delegate` (XLS-75, `PermissionDelegationV1_1`),
+ * following `marker` to completion. `actNotFound` is an Account with no delegates;
+ * every other error (a server that does not know the type included) is a failed
+ * read and is thrown, so it is shown as unknown, never as "none".
+ */
+export async function fetchAccountDelegates(network: NetworkId, address: string, node?: string): Promise<AccountDelegate[]> {
+  const client = await getXrplClient(network, node)
+  try {
+    const delegates: AccountDelegate[] = []
+    let marker: unknown = undefined
+    // Every page reads the ledger the first page read: a later validated ledger could
+    // move entries between pages, so one is listed twice or not at all.
+    let ledger: number | 'validated' = 'validated'
+    do {
+      const res: { result: { account_objects: unknown[]; marker?: unknown; ledger_index?: number } } = await client.request({
+        command: 'account_objects',
+        account: address,
+        type: 'delegate',
+        ledger_index: ledger,
+        marker,
+      })
+      const pinned = res.result.ledger_index
+      if (ledger === 'validated' && typeof pinned === 'number') ledger = pinned
+      for (const o of res.result.account_objects) {
+        if (!isRecord(o) || o.LedgerEntryType !== 'Delegate' || o.Account !== address || typeof o.Authorize !== 'string') continue
+        if (delegates.some((d) => d.authorize === o.Authorize)) continue
+        const permissions = Array.isArray(o.Permissions)
+          ? o.Permissions.flatMap((p: unknown) => {
+              const value = isRecord(p) && isRecord(p.Permission) ? p.Permission.PermissionValue : undefined
+              return typeof value === 'string' || typeof value === 'number' ? [String(value)] : []
+            })
+          : []
+        delegates.push({ authorize: o.Authorize, permissions })
+      }
+      marker = res.result.marker
+    } while (marker !== undefined)
+    return delegates
+  } catch (err: unknown) {
+    if (rippledErrorCode(err) === 'actNotFound') return []
+    throw err
+  }
+}
+
+/** The Account's signer list (OS-FR-21 key state): how many signers and the quorum. */
+export interface SignerListSummary {
+  signers: number
+  quorum: number
+}
+
+/**
+ * Wraps `account_objects` of type `signer_list` (an Account has at most one).
+ * `null`: no signer list (also an Account not on the ledger). Any other error, or an
+ * entry it cannot read, is thrown, so it is shown as unknown (P-29), never as "none".
+ */
+export async function fetchSignerList(network: NetworkId, address: string, node?: string): Promise<SignerListSummary | null> {
+  const client = await getXrplClient(network, node)
+  try {
+    const res: { result: { account_objects: unknown[] } } = await client.request({
+      command: 'account_objects',
+      account: address,
+      type: 'signer_list',
+      ledger_index: 'validated',
+    })
+    const lists = res.result.account_objects.filter((o) => isRecord(o) && o.LedgerEntryType === 'SignerList')
+    if (lists.length === 0) return null
+    const o = lists[0] as Record<string, unknown>
+    const entries = o.SignerEntries
+    const quorum = o.SignerQuorum
+    if (lists.length > 1 || !Array.isArray(entries) || entries.length === 0 || typeof quorum !== 'number' || !Number.isInteger(quorum) || quorum < 1) {
+      throw new Error('The signer list could not be read.')
+    }
+    return { signers: entries.length, quorum }
+  } catch (err: unknown) {
+    if (rippledErrorCode(err) === 'actNotFound') return null
+    throw err
+  }
+}
+
 export interface ServerReserves {
   baseReserveDrops: string
   ownerReserveDrops: string
@@ -114,10 +200,37 @@ export async function fetchServerReserves(network: NetworkId, node?: string): Pr
   const client = await getXrplClient(network, node)
   const res = await client.request({ command: 'server_state' })
   const vl = res.result.state.validated_ledger
-  return {
-    baseReserveDrops: String(vl?.reserve_base ?? 1_000_000),
-    ownerReserveDrops: String(vl?.reserve_inc ?? 200_000),
+  // A syncing node has no validated ledger, so no reserve to report. A
+  // remembered default would be a figure the ledger never stated, shown and
+  // guarded on as if read: the read fails instead, and every consumer fails closed.
+  if (vl?.reserve_base == null || vl.reserve_inc == null) {
+    throw new Error('The node has no validated ledger, so the reserves could not be read.')
   }
+  return {
+    baseReserveDrops: String(vl.reserve_base),
+    ownerReserveDrops: String(vl.reserve_inc),
+  }
+}
+
+/**
+ * Wraps `server_state` for the validated ledger index (CAP-23, story 19): the
+ * Transmitter's validity-window strip's own live read, polled while it is mounted.
+ * A second `server_state` call, deliberately not folded into `fetchServerReserves`
+ * — this codebase's convention is one fetch function per read concern even where
+ * two concerns both call `server_state` (`fetchServerReserves`/
+ * `fetchRecommendedFeeDrops` are the same precedent: two functions, one each for a
+ * different concern, despite both being server-wide reads). A syncing node has no
+ * validated ledger, so there is no index to report: the read fails instead of
+ * returning a stale/default number, the same "a failed read is never shown as
+ * current" rule `fetchServerReserves` already follows. */
+export async function fetchValidatedLedgerIndex(network: NetworkId, node?: string): Promise<number> {
+  const client = await getXrplClient(network, node)
+  const res = await client.request({ command: 'server_state' })
+  const vl = res.result.state.validated_ledger
+  if (vl?.seq == null) {
+    throw new Error('The node has no validated ledger, so the validated ledger index could not be read.')
+  }
+  return vl.seq
 }
 
 /** Wraps `fee` for the current recommended open-ledger fee, in drops. */
@@ -219,7 +332,13 @@ export async function fetchAccountTx(
     const listed: ListedEntry = entry
     const tx = listed.tx_json ?? listed.tx
     const meta = entry.meta
-    if (!tx || typeof meta !== 'object') continue
+    if (!tx) continue
+    // A row whose meta is missing, `null` or carries no `TransactionResult` is
+    // kept, never skipped: a skipped row makes the page look complete when it
+    // is not. A validated one is marked `'unknown'` ("Result not read"), never
+    // `''` (which reads as "Failed"); an unvalidated one stays Pending.
+    const validated = !!entry.validated
+    const readCode = isRecord(meta) && typeof meta.TransactionResult === 'string' && meta.TransactionResult !== '' ? meta.TransactionResult : undefined
     // Every transaction type this account was involved in is listed, not just
     // Payments. Filtering to Payment hid the wallet's own TrustSet activity
     // entirely, and made `limit`-based pagination return near-empty pages.
@@ -231,8 +350,8 @@ export async function fetchAccountTx(
       counterparty: isSender ? (tx.Destination ?? '') : tx.Account,
       ...paymentAmountOf(tx, meta),
       date: typeof tx.date === 'number' ? tx.date + 946684800 : undefined, // ripple epoch -> unix epoch
-      validated: !!entry.validated,
-      resultCode: typeof meta === 'object' ? meta.TransactionResult ?? '' : '',
+      validated,
+      resultCode: readCode ?? (validated ? 'unknown' : ''),
       ledgerIndex: entry.ledger_index ?? undefined,
       destinationTag: tx.DestinationTag,
       feeDrops: tx.Fee,

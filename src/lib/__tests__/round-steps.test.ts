@@ -1,6 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { currentRowLabel, currentRowOf, isShowAgainAvailable, OFFLINE_STEPS, rowStatusOf, TRANSMITTER_STEPS } from '../round-steps'
+import {
+  currentRowLabel,
+  currentRowOf,
+  isShowAgainAvailable,
+  OFFLINE_STEPS,
+  rowStatusOf,
+  TRANSMITTER_BUILDS_OFFLINE_STEPS,
+  TRANSMITTER_BUILDS_TRANSMITTER_STEPS,
+  TRANSMITTER_STEPS,
+} from '../round-steps'
 
 const FIXED = readFileSync('_bmad-output/specs/spec-offline-signing/consequence-texts.md', 'utf8')
 function rowFixed(id: string): string {
@@ -11,10 +20,10 @@ function rowFixed(id: string): string {
 const quoted = (s: string) => `"${s}"`
 
 describe('round-steps.ts (OS-FR-11, OS-FR-13, OS-FR-14, story 17)', () => {
-  it('every row of both tables holds a P-68/P-87 word approved in consequence-texts.md', () => {
+  it('every row of all four tables holds a P-68/P-87 word approved in consequence-texts.md', () => {
     const p68 = rowFixed('P-68')
     const p87 = rowFixed('P-87')
-    for (const row of [...OFFLINE_STEPS, ...TRANSMITTER_STEPS]) {
+    for (const row of [...OFFLINE_STEPS, ...TRANSMITTER_STEPS, ...TRANSMITTER_BUILDS_TRANSMITTER_STEPS, ...TRANSMITTER_BUILDS_OFFLINE_STEPS]) {
       expect(row.kind === 'wait' ? p87 : p68).toContain(quoted(row.words))
     }
   })
@@ -24,6 +33,14 @@ describe('round-steps.ts (OS-FR-11, OS-FR-13, OS-FR-14, story 17)', () => {
     expect(TRANSMITTER_STEPS.map((r) => r.id)).toEqual([1, 2, 3, 4, 5])
     expect(OFFLINE_STEPS.filter((r) => r.kind === 'wait').map((r) => r.id)).toEqual([3, 7])
     expect(TRANSMITTER_STEPS.filter((r) => r.kind === 'wait').map((r) => r.id)).toEqual([3])
+  })
+
+  it('TRANSMITTER_BUILDS_TRANSMITTER_STEPS and TRANSMITTER_BUILDS_OFFLINE_STEPS (story 18) each have 5 rows, ids 1..5 in order', () => {
+    expect(TRANSMITTER_BUILDS_TRANSMITTER_STEPS.map((r) => r.id)).toEqual([1, 2, 3, 4, 5])
+    expect(TRANSMITTER_BUILDS_OFFLINE_STEPS.map((r) => r.id)).toEqual([1, 2, 3, 4, 5])
+    expect(TRANSMITTER_BUILDS_TRANSMITTER_STEPS.filter((r) => r.kind === 'wait').map((r) => r.id)).toEqual([3])
+    expect(TRANSMITTER_BUILDS_OFFLINE_STEPS.filter((r) => r.kind === 'wait').map((r) => r.id)).toEqual([4])
+    expect(TRANSMITTER_BUILDS_TRANSMITTER_STEPS.find((r) => r.id === 5)?.kind).toBe('terminal')
   })
 
   describe('rowStatusOf', () => {
@@ -73,6 +90,18 @@ describe('round-steps.ts (OS-FR-11, OS-FR-13, OS-FR-14, story 17)', () => {
       expect(isShowAgainAvailable(TRANSMITTER_STEPS, 4, 2)).toBe(true)
       expect(isShowAgainAvailable(TRANSMITTER_STEPS, 5, 2)).toBe(false)
     })
+    it('story 18: Transmitter row 2 ("Show the unsigned transaction") stays pressable through now 3 and 4, retired at 5', () => {
+      expect(isShowAgainAvailable(TRANSMITTER_BUILDS_TRANSMITTER_STEPS, 4, 2)).toBe(true)
+      expect(isShowAgainAvailable(TRANSMITTER_BUILDS_TRANSMITTER_STEPS, 5, 2)).toBe(false)
+    })
+    it('story 18: offline row 3 ("Show the signed transaction") stays pressable for the rest of the round', () => {
+      expect(isShowAgainAvailable(TRANSMITTER_BUILDS_OFFLINE_STEPS, 4, 3)).toBe(true)
+      expect(isShowAgainAvailable(TRANSMITTER_BUILDS_OFFLINE_STEPS, 5, 3)).toBe(true)
+    })
+    it('story 18: offline row 1 ("Scan the unsigned transaction.") and row 2 ("Sign the transaction.") are never pressable once Done', () => {
+      expect(isShowAgainAvailable(TRANSMITTER_BUILDS_OFFLINE_STEPS, 2, 1)).toBe(false)
+      expect(isShowAgainAvailable(TRANSMITTER_BUILDS_OFFLINE_STEPS, 3, 2)).toBe(false)
+    })
   })
 
   describe('currentRowLabel (P-77-style: P-68 minus the trailing period)', () => {
@@ -88,6 +117,12 @@ describe('round-steps.ts (OS-FR-11, OS-FR-13, OS-FR-14, story 17)', () => {
     })
     it('a waiting row keeps its full words, period included', () => {
       expect(currentRowLabel(OFFLINE_STEPS[2])).toBe('Wait for the Transmitter to show the data to sign.')
+    })
+    it('story 18: "Show the unsigned transaction", "Sign the transaction" and "Show the signed transaction" drop the trailing period; "Record the result." keeps it', () => {
+      expect(currentRowLabel(TRANSMITTER_BUILDS_TRANSMITTER_STEPS[1])).toBe('Show the unsigned transaction')
+      expect(currentRowLabel(TRANSMITTER_BUILDS_OFFLINE_STEPS[1])).toBe('Sign the transaction')
+      expect(currentRowLabel(TRANSMITTER_BUILDS_OFFLINE_STEPS[2])).toBe('Show the signed transaction')
+      expect(currentRowLabel(TRANSMITTER_BUILDS_OFFLINE_STEPS[4])).toBe('Record the result.')
     })
   })
 })

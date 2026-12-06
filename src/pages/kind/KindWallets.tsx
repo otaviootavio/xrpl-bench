@@ -109,7 +109,7 @@ export function OfflineWallet({ wallet }: { wallet: KeyWalletMeta }) {
         {
           value: 'sign',
           label: s.signFromTransmitter.label,
-          render: () => <OfflineSign wallet={wallet} />,
+          render: (onBack) => <OfflineSign wallet={wallet} onBack={onBack} />,
         },
         {
           value: 'receive',
@@ -171,7 +171,7 @@ export function TransmitterWallet({ wallet }: { wallet: TransmitterMeta }) {
                 {
                   value: 'new-transaction',
                   label: s.newTransaction.label,
-                  render: () => <TransmitterNewTransaction wallet={wallet} address={address} />,
+                  render: (onBack) => <TransmitterNewTransaction wallet={wallet} address={address} onBack={onBack} />,
                 },
               ]
             : [transmit]

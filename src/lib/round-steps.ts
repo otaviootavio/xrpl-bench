@@ -1,4 +1,4 @@
-import { RECORD_THE_RESULT, STEP_WORDS, WAIT_WORDS } from '@/lib/offline-round-words'
+import { RECORD_THE_RESULT, SHOW_ROW_WORDS, STEP_WORDS, WAIT_WORDS } from '@/lib/offline-round-words'
 
 /**
  * The round guide's static step tables (round-guide.md "Each phone has its own
@@ -66,6 +66,26 @@ export const TRANSMITTER_STEPS: StepTable = [
   { id: 3, words: WAIT_WORDS.forSignedTransaction, kind: 'wait', showAgainUntil: 3 },
   { id: 4, words: STEP_WORDS.scanTheSignedTransaction, kind: 'own', showAgainUntil: 4 },
   { id: 5, words: STEP_WORDS.sendTheTransaction, kind: 'terminal', showAgainUntil: 5 },
+]
+
+/** The Transmitter's 5 steps on the Transmitter-builds route (round-guide.md "The Transmitter
+ * starts", story 18). The Transmitter builds the transaction itself; the offline wallet only signs. */
+export const TRANSMITTER_BUILDS_TRANSMITTER_STEPS: StepTable = [
+  { id: 1, words: STEP_WORDS.makeTheTransaction, kind: 'own', showAgainUntil: 1 },
+  { id: 2, words: STEP_WORDS.showTheUnsignedTransaction, rowWords: SHOW_ROW_WORDS.unsignedTransaction, kind: 'own', showAgainUntil: 4 },
+  { id: 3, words: WAIT_WORDS.forSignedTransaction, kind: 'wait', showAgainUntil: 3 },
+  { id: 4, words: STEP_WORDS.scanTheSignedTransaction, kind: 'own', showAgainUntil: 4 },
+  { id: 5, words: STEP_WORDS.sendTheTransaction, kind: 'terminal', showAgainUntil: 5 },
+]
+
+/** The offline wallet's 5 steps on the Transmitter-builds route (round-guide.md "The Transmitter
+ * starts", story 18). It only scans, signs and shows the result back; it never builds. */
+export const TRANSMITTER_BUILDS_OFFLINE_STEPS: StepTable = [
+  { id: 1, words: STEP_WORDS.scanTheUnsignedTransaction, kind: 'own', showAgainUntil: 1 },
+  { id: 2, words: STEP_WORDS.signTheTransaction, kind: 'own', showAgainUntil: 2 },
+  { id: 3, words: STEP_WORDS.showTheSignedTransaction, rowWords: SHOW_ROW_WORDS.signedTransaction, kind: 'own', showAgainUntil: null },
+  { id: 4, words: WAIT_WORDS.forResult, kind: 'wait', showAgainUntil: 4 },
+  { id: 5, words: RECORD_THE_RESULT, rowWords: RECORD_THE_RESULT, kind: 'own', showAgainUntil: null },
 ]
 
 /** A step `id` is Done exactly when `id < now`, Now when `id === now`, otherwise pending (frozen Boundaries). */

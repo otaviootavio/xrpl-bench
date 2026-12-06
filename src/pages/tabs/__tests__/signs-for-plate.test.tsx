@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * write and the lock read. Online and Offline Wallets have it; a change of the
  * Account drops the old Account's cached reads on an Online Wallet.
  */
-const h = vi.hoisted(() => ({ setSignsFor: vi.fn(), lockInfo: vi.fn(), clearRound: vi.fn() }))
+const h = vi.hoisted(() => ({ setSignsFor: vi.fn(), lockInfo: vi.fn(), clearRound: vi.fn(), clearOfflineSignRound: vi.fn() }))
 vi.mock('@/lib/crypto/auth', () => ({ wipeVault: async () => {} }))
 vi.mock('@/lib/crypto/lock', () => ({
   endLockSession: async () => {},
@@ -28,6 +28,11 @@ vi.mock('@/lib/crypto/keystore', async (importOriginal) => {
 vi.mock('@/lib/offline-round', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/offline-round')>()
   return { ...actual, clearRound: (...a: unknown[]) => h.clearRound(...a) }
+})
+
+vi.mock('@/lib/offline-sign-round', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/offline-sign-round')>()
+  return { ...actual, clearOfflineSignRound: (...a: unknown[]) => h.clearOfflineSignRound(...a) }
 })
 
 import { WalletTab } from '../WalletTab'
@@ -59,6 +64,7 @@ const plate = () => screen.getByRole('heading', { name: 'This key signs for anot
 beforeEach(() => {
   h.setSignsFor.mockReset()
   h.clearRound.mockReset()
+  h.clearOfflineSignRound.mockReset()
   h.lockInfo.mockReset().mockResolvedValue({ id: 'L', openCheck: 'pin', autoLockMinutes: 5, pin: true, passkey: false })
 })
 afterEach(cleanup)
@@ -89,8 +95,11 @@ describe('the Signs for plate (OS-FR-20)', () => {
     await act(async () => void fireEvent.click(within(plate()).getByRole('button', { name: 'Set it' })))
     expect(h.setSignsFor).toHaveBeenCalledWith('w', X)
     await waitFor(() => expect(within(plate()).getByText(`This wallet signs for ${X}.`)).toBeTruthy())
-    // The kept round was for the old Account: erased (frozen matrix row).
+    // The kept round was for the old Account: erased (frozen matrix row). Both routes' own round
+    // records are for the old Account too (story 18): the Transmitter-builds route's offline-side
+    // review is erased alongside the Offline-builds route's own kept round.
     expect(h.clearRound).toHaveBeenCalledWith('w')
+    expect(h.clearOfflineSignRound).toHaveBeenCalledWith('w')
     await act(async () => void fireEvent.click(within(plate()).getByRole('button', { name: 'Remove the address' })))
     expect(h.setSignsFor).toHaveBeenLastCalledWith('w', null)
     await waitFor(() => expect(within(plate()).queryByText(/This wallet signs for/)).toBeNull())

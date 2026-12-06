@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * write and the lock read. A Sync change or removal drops the old address's cached
  * reads; the same address as an Offline Wallet here is warned.
  */
-const h = vi.hoisted(() => ({ sync: vi.fn(), listWallets: vi.fn() }))
+const h = vi.hoisted(() => ({ sync: vi.fn(), listWallets: vi.fn(), clearTransmitterBuildsRound: vi.fn() }))
 vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {}, del: async () => {} }))
 vi.mock('@/lib/crypto/lock', () => ({
   getLockInfo: async (id: string) => ({ id, openCheck: 'pin', autoLockMinutes: 5, pin: true, passkey: false }),
@@ -25,6 +25,10 @@ vi.mock('@/lib/crypto/keystore', () => ({
   setLockAutoLock: vi.fn(),
   setShowBeforeSending: vi.fn(),
 }))
+vi.mock('@/lib/transmitter-builds-round', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/transmitter-builds-round')>()
+  return { ...actual, clearTransmitterBuildsRound: (...a: unknown[]) => h.clearTransmitterBuildsRound(...a) }
+})
 
 import { WalletTab } from '../WalletTab'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -62,6 +66,7 @@ function mount(client: QueryClient) {
 beforeEach(() => {
   h.sync.mockReset()
   h.listWallets.mockReset()
+  h.clearTransmitterBuildsRound.mockReset()
 })
 afterEach(cleanup)
 
@@ -81,6 +86,10 @@ describe('the Synced address plate (OS-FR-4)', () => {
     expect(h.sync).toHaveBeenCalledWith('t', B)
     await waitFor(() => expect(useAppStore.getState().wallets[0].address).toBe(B))
     expect(cached(client, A)).toEqual([false, false, false])
+    // The Transmitter-builds round (story 18) is the real Sync-change erasure path for it — erased
+    // alongside the old address's cached reads, same `old !== next` branch.
+    expect(h.clearTransmitterBuildsRound).toHaveBeenCalledWith('t')
+    h.clearTransmitterBuildsRound.mockClear()
     seed(client, B)
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove the address' }))
@@ -88,6 +97,7 @@ describe('the Synced address plate (OS-FR-4)', () => {
     expect(h.sync).toHaveBeenLastCalledWith('t', null)
     await waitFor(() => expect(useAppStore.getState().wallets[0].address).toBeNull())
     expect(cached(client, B)).toEqual([false, false, false])
+    expect(h.clearTransmitterBuildsRound).toHaveBeenCalledWith('t')
   })
 
   it('a failed write changes nothing and keeps the cached reads', async () => {

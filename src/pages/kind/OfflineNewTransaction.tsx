@@ -1185,7 +1185,7 @@ function Step8Record({
           </DialogContent>
         </Dialog>
       )}
-      <BackToSteps onBack={onBack} />
+      <BackToSteps onBack={onBack} apart />
     </StepPage>
   )
 }

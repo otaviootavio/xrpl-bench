@@ -31,6 +31,7 @@ import { isValidClassicAddress } from 'xrpl'
 import { Input } from '@/components/ui/input'
 import { WarningSentence } from '@/components/wallet/WarningSentence'
 import { forgetSyncedAddress } from '@/lib/teardown'
+import { clearTransmitterBuildsRound } from '@/lib/transmitter-builds-round'
 import { INVALID_ADDRESS, offlineWalletHas, transmitterSyncedTo } from '@/lib/same-address'
 import { NO_KEY, REMOVE_THE_ADDRESS, SAME_ADDRESS_OFFLINE_HERE, SAME_ADDRESS_TRANSMITTER_HERE, SYNC_TO_AN_ADDRESS } from '@/lib/transmitter-words'
 import { BEFORE_SENDING_DESCRIPTION, BEFORE_SENDING_PLATE, SHOW_BEFORE_SENDING } from '@/lib/transmit-words'
@@ -423,7 +424,12 @@ function SyncPlate({ wallet }: { wallet: TransmitterMeta }) {
       // From the write's own result: a failed re-list must not leave the old address on screen.
       const { wallets: current } = useAppStore.getState()
       setWallets(current.map((w) => (w.id === meta.id ? meta : w)))
-      if (old !== next) forgetSyncedAddress(queryClient, wallet.id, wallet.network, old)
+      if (old !== next) {
+        forgetSyncedAddress(queryClient, wallet.id, wallet.network, old)
+        // The real Sync-change erasure path for the Transmitter-builds round (story 18):
+        // the round's own stored `address` field is a defensive backstop only.
+        clearTransmitterBuildsRound(wallet.id)
+      }
       setDraft('')
     } finally {
       setBusy(false)

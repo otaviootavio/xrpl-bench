@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -18,6 +18,7 @@ vi.mock('@/lib/xrpl/writes', async (importOriginal) => {
 })
 vi.mock('@/lib/answer-request', () => ({ answerRequest: (...a: unknown[]) => h.answer(...a) }))
 vi.mock('@/hooks/usePrompts', () => ({ usePrompts: () => ({ pin: async () => null }) }))
+vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {}, del: async () => {} }))
 
 import { TransmitScreen } from '../TransmitScreen'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -28,6 +29,7 @@ import * as R from '@/lib/offline-round-words'
 import { CONFIRM_ACCOUNT, UNSIGNED_ON_TRANSMIT } from '@/lib/transmitter-words'
 import { queryKeys } from '@/lib/xrpl/query-keys'
 import { clearTransmitterRound, resetTransmitterRounds, transmitterRoundOf } from '@/lib/transmitter-round'
+import { useAppStore } from '@/store/app-store'
 
 // Signed once in Node by xrpl.js (see transmit-screen.test.tsx): 1 XRP to DEST, LastLedgerSequence 4321.
 const master = 'rG31cLyErnqeVj2eomEjBZtq7PYaupGYzL'
@@ -93,8 +95,14 @@ beforeEach(() => {
   h.transmit.mockReset()
   h.answer.mockReset()
   resetTransmitterRounds()
+  // Story 18 drive-by fix: `answer()`/`Step5Send.send()` check the wallet's lock is still open
+  // immediately before writing a round, matching this story's own new round-creating writes.
+  useAppStore.setState({ wallets: [unsynced], openLocks: { L: { key: {} as CryptoKey, autoLockMinutes: 5 } } } as never)
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  useAppStore.setState({ wallets: [], openLocks: {} } as never)
+})
 
 describe('Transmit answers a Data-to-Sign Request (OS-FR-15)', () => {
   it('shows what was checked on its Network, then the Data to Sign QR, its heading focused', async () => {
@@ -169,6 +177,18 @@ describe('Transmit answers a Data-to-Sign Request (OS-FR-15)', () => {
     paste(DATA)
     await waitFor(() => expect(screen.getAllByRole('alert').some((a) => a.textContent === UNSIGNED_ON_TRANSMIT)).toBe(true))
     expect(h.answer).not.toHaveBeenCalled()
+  })
+
+  it('a lock closing while answer() is in flight never creates a round (story 18 drive-by fix)', async () => {
+    let finish: (v: unknown) => void = () => {}
+    h.answer.mockReturnValue(new Promise((r) => (finish = r)))
+    mount()
+    paste(REQUEST)
+    await waitFor(() => expect(h.answer).toHaveBeenCalled())
+    await act(async () => useAppStore.setState({ openLocks: {} } as never))
+    await act(async () => finish(answered()))
+    expect(transmitterRoundOf(unsynced.id)).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 })
 
@@ -359,5 +379,24 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     expect(await screen.findByRole('heading', { name: R.DATA_TO_SIGN_TITLE })).toBeTruthy()
     expect(screen.queryByText(R.W4_SENTENCE)).toBeNull()
     expect(screen.queryByText(R.W2_SENTENCE)).toBeNull()
+  })
+
+  it('a lock closing while Step5Send.send() is in flight never writes the round (story 18 drive-by fix)', async () => {
+    let finish: (v: unknown) => void = () => {}
+    h.answer.mockResolvedValue(answered())
+    h.transmit.mockReturnValue(new Promise((r) => (finish = r)))
+    mount()
+    paste(REQUEST)
+    await toSignedScanner()
+    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
+    await openSend()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
+    expect(transmitterRoundOf(unsynced.id)!.phase.name).toBe('sending')
+    await act(async () => useAppStore.setState({ openLocks: {} } as never))
+    await act(async () => finish({ status: 'validated', hash: 'H', resultCode: 'tesSUCCESS', ledgerIndex: 4001 }))
+    // The write bailed: the round is never moved to 'result' (or anywhere else) after the lock closed.
+    expect(transmitterRoundOf(unsynced.id)!.phase.name).toBe('sending')
   })
 })

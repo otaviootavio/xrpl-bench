@@ -108,9 +108,11 @@ async function toScanner() {
   fireEvent.click(await screen.findByRole('button', { name: W.YES }))
   fireEvent.click(await screen.findByRole('button', { name: 'Scan the data to sign' }))
 }
-/** Reopens row 2's page from the progress page (a "Show again" press). */
+/** Reopens row 2's page from the progress page (a "Show again" press). Done but still pressable,
+ * and not the current row, so its own button keeps the trailing period (`StepTable`'s own fix:
+ * only the current row's button drops it). */
 async function reopenRow2() {
-  fireEvent.click(await screen.findByRole('button', { name: W.SHOW_THE_REQUEST }))
+  fireEvent.click(await screen.findByRole('button', { name: `${W.SHOW_THE_REQUEST}.` }))
 }
 function keptRequest() {
   const r = roundOf(wallet.id)!

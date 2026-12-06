@@ -18,7 +18,7 @@ import { ReadingValue } from '@/components/wallet/ReadingValue'
 import { QueryErrorState } from '@/components/wallet/QueryErrorState'
 import { TrustLineRow } from '@/components/wallet/TrustLineRow'
 import { ReadyView, ResultView } from '@/components/wallet/TransmitStep'
-import { readySigned, sendReady, type Ready, type StepResult } from '@/lib/transmit-step'
+import { readySigned, sendReady, type Ready } from '@/lib/transmit-step'
 import { WRAPPING_KEYS } from '@/components/wallet/wrapping-keys'
 import { useAccountState } from '@/hooks/useAccountState'
 import { useDestinationCheck } from '@/hooks/useDestinationCheck'
@@ -28,6 +28,7 @@ import { useServerReserves } from '@/hooks/useServerReserves'
 import { useSignerList } from '@/hooks/useSignerList'
 import { useSpendableBalance } from '@/hooks/useSpendableBalance'
 import { useTrustLines } from '@/hooks/useTrustLines'
+import { useWakeLock } from '@/hooks/useWakeLock'
 import type { TransmitterMeta } from '@/lib/crypto/keystore'
 import { canonicalLimit, PAYLOAD_NAMES, replacesRegularKey } from '@/lib/offline-round'
 import { isCurrencyCode, payloadKindOf, type KeyState } from '@/lib/qr-codec'
@@ -42,51 +43,72 @@ import { checkFunds, heldTokenLines, selectedTokenLine, spendableReadState, toke
 import { displayCurrencyCode, dropsToXrpString, formatXrp, xrpToDropsString } from '@/lib/xrpl/money'
 import { NETWORKS } from '@/lib/xrpl/networks'
 import { DESTINATION_CHECK_FRESHNESS_MS } from '@/lib/xrpl/query-reads'
+import { useAppStore } from '@/store/app-store'
 import { KindScreenPlate } from './KindScreenPlate'
+import { BackToSteps, StepPage, WaitStepPage } from '@/components/wallet/StepPage'
+import { StepTable } from '@/components/wallet/StepTable'
+import { TRANSMITTER_BUILDS_TRANSMITTER_STEPS } from '@/lib/round-steps'
+import { clearRoundFocus, setRoundFocus } from '@/store/round-focus'
+import { SCAN_COMPLETE } from '@/lib/animated-qr-words'
+import {
+  clearTransmitterBuildsRound,
+  setTransmitterBuildsRound,
+  transmitterBuildsRoundOf,
+  type Made,
+  type TransmitterBuildsRound,
+} from '@/lib/transmitter-builds-round'
+import { useTransmitterBuildsRound } from '@/hooks/useTransmitterBuildsRound'
 
 const MAX_DESTINATION_TAG = 4294967295
 type HeadingRef = React.RefObject<HTMLHeadingElement | null>
-type Made = Extract<MakeResult, { status: 'made' }>
 
-type Phase =
-  | { name: 'building'; failure?: { kind: 'refused'; text: string } | { kind: 'read-failed' } }
-  | { name: 'making' }
-  | { name: 'unsigned'; made: Made; refusal?: string; ready?: Ready; sending?: boolean; result?: StepResult }
+/** The pre-round phase: no Unsigned Transaction made yet. The round (once `make()` succeeds) lives
+ * in `transmitter-builds-round.ts` instead — it survives this screen unmounting, unlike this phase. */
+type Phase = { name: 'building'; failure?: { kind: 'refused'; text: string } | { kind: 'read-failed' } } | { name: 'making' }
+
+/** The round guide's step words (P-68/P-77), by id, for this route's 5 steps on the Transmitter
+ * (`round-steps.ts`'s `TRANSMITTER_BUILDS_TRANSMITTER_STEPS`). */
+const STEP_WORDS_BY_ID = new Map(TRANSMITTER_BUILDS_TRANSMITTER_STEPS.map((r) => [r.id, r.words]))
+/** The signed-transaction scan's own dwell (round-guide.md "Moving between pages"), the same
+ * guarded pattern as every other round-step dwell in this story. */
+const READ_DWELL_MS = 900
 
 /**
  * A Synced Transmitter's New transaction (OS-FR-17, EXPERIENCE "Transmitter-builds
- * round"): the type, then that type's online fields with live reads of the Synced
- * address; "Make the unsigned transaction" (P-38) runs the online pre-flight on
- * fresh reads and makes the Unsigned Transaction; its plate (P-33) shows the code
- * and the scanner for the signed code below it, which enters the Transmit step
- * (checks, fields, Send) with the Synced address as the expected Account. Nothing
- * here signs. The round lives in this screen only: a lock, a Sync change or leaving
- * the screen drops it (EXPERIENCE: "The Unsigned Transaction is dropped").
+ * round", round-guide.md, story 18): the type, then that type's online fields with
+ * live reads of the Synced address; "Make the unsigned transaction" (P-38) runs the
+ * online pre-flight on fresh reads and makes the Unsigned Transaction, which opens
+ * the round guide's progress page. Its own step 2 shows the Unsigned plate alone;
+ * the scanner for the signed code back lives on step 4's own page. Step 5 is the
+ * Transmit step (checks, fields, Send) with the Synced address as the expected
+ * Account, then the outcome, which replaces the table with no resend key.
+ *
+ * The round now survives leaving the screen: it is erased only by a lock (wired
+ * into `useClearCacheOnLock.ts`), a Sync change (`WalletTab.tsx`'s `apply()`), or
+ * "Back to Wallet" from the outcome page. A tab switch or "Back to Wallet" from any
+ * earlier phase leaves it untouched.
  */
-export function TransmitterNewTransaction({ wallet, address }: { wallet: TransmitterMeta; address: string }) {
+export function TransmitterNewTransaction({ wallet, address, onBack }: { wallet: TransmitterMeta; address: string; onBack: () => void }) {
   const [phase, setPhase] = useState<Phase>({ name: 'building' })
   const [build, setBuild] = useState<TransmitterBuild | null>(null)
   const queryClient = useQueryClient()
-  const prompts = usePrompts()
   const headingRef = useRef<HTMLHeadingElement | null>(null)
-  const scannerRef = useRef<HTMLDivElement | null>(null)
+  const round = useTransmitterBuildsRound(wallet.id)
 
-  // A new state with a heading takes focus there (EXPERIENCE "Focus"); a refusal leaves it on the scanner.
-  const focusKey = phase.name === 'unsigned' ? `u-${phase.ready ? 'r' : ''}-${phase.result?.kind ?? ''}-${phase.refusal ?? ''}` : phase.name
+  // Awake while a build is being made, or a round is up and has not reached its outcome.
+  useWakeLock(phase.name === 'making' || (round !== null && round.phase.name !== 'result'))
+
+  // A new pre-round phase with a heading takes focus there (EXPERIENCE "Focus"); once a round
+  // exists, StepPage's own heading-focus effect is the only one acting.
   const first = useRef(true)
   useEffect(() => {
+    if (round) return
     if (first.current) {
       first.current = false
       return
     }
-    if (phase.name === 'unsigned' && phase.refusal) {
-      scannerRef.current?.querySelector<HTMLElement>('button, textarea')?.focus()
-      return
-    }
-    if (phase.name === 'unsigned' && phase.result?.kind === 'refused') return
     headingRef.current?.focus()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusKey])
+  }, [phase.name, round])
 
   async function make(next: TransmitterBuild) {
     setBuild(next)
@@ -97,87 +119,242 @@ export function TransmitterNewTransaction({ wallet, address }: { wallet: Transmi
     } catch {
       result = { status: 'read-failed' }
     }
-    if (result.status === 'made') setPhase({ name: 'unsigned', made: result })
-    else setPhase({ name: 'building', failure: result.status === 'refused' ? { kind: 'refused', text: result.reason } : { kind: 'read-failed' } })
+    if (result.status === 'made') {
+      // Every round-creating write checks the lock is still open immediately before it writes,
+      // and that the Synced address this was made for is still the live one (a Sync change mid-
+      // read must not resurrect a round under a now-stale address).
+      const live = useAppStore.getState().wallets.find((w) => w.id === wallet.id)
+      const liveAddress = live && live.kind === 'transmitter' ? live.address : null
+      if (!(wallet.lockId in useAppStore.getState().openLocks) || liveAddress !== address) return
+      setTransmitterBuildsRound(wallet.id, { lockId: wallet.lockId, now: 2, address, phase: { name: 'unsigned', made: result } })
+      setPhase({ name: 'building' })
+    } else {
+      setPhase({ name: 'building', failure: result.status === 'refused' ? { kind: 'refused', text: result.reason } : { kind: 'read-failed' } })
+    }
   }
 
-  function onSigned(made: Made, text: string) {
-    if (phase.name !== 'unsigned' || phase.sending) return
-    const kind = payloadKindOf(text)
-    if (kind === 'u') return setPhase({ name: 'unsigned', made, refusal: UNSIGNED_ON_TRANSMIT })
-    if (kind !== null && kind !== 's') return setPhase({ name: 'unsigned', made, refusal: fill(WRONG_KIND, PAYLOAD_NAMES[kind], PAYLOAD_NAMES.s) })
-    const r = readySigned({ ...wallet, address }, text)
-    if (r.kind !== 'ready') return setPhase({ name: 'unsigned', made, refusal: r.text })
-    // Only the transaction this plate made is sent from here (round two): P-26's heading and P-17's request reason.
-    if (!signedIsMade(r.ready.txBlob, made.tx)) return setPhase({ name: 'unsigned', made, refusal: `${NOT_SENT} ${W.DATA_REFUSAL.request}` })
-    setPhase({ name: 'unsigned', made, ready: r.ready })
-  }
-
-  async function send(made: Made, ready: Ready) {
-    setPhase({ name: 'unsigned', made, ready, sending: true })
-    const result = await sendReady({ ...wallet, address }, ready, { prompts, queryClient })
-    setPhase(result.kind === 'refused' ? { name: 'unsigned', made, refusal: result.text } : { name: 'unsigned', made, result })
-  }
+  if (round) return <RoundView wallet={wallet} round={round} onBack={onBack} />
 
   return (
     <KindScreenPlate title={TRANSMITTER_SCREENS.newTransaction.title}>
       <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
-        {phase.name !== 'unsigned' ? (
-          <>
-            <BuildForm wallet={wallet} address={address} initial={build} busy={phase.name === 'making'} onMake={(b) => void make(b)} headingRef={headingRef} />
-            <div role="alert">
-              {phase.name === 'building' && phase.failure?.kind === 'refused' && <p className="break-words text-sm text-text-destructive">{phase.failure.text}</p>}
-            </div>
-            {phase.name === 'building' && phase.failure?.kind === 'read-failed' && build && (
-              <div className="flex min-w-0 flex-col items-start gap-2">
-                <p className="text-sm">{LEDGER_UNREAD}</p>
-                <Button type="button" variant="outline" size="sm" onClick={() => void make(build)}>
-                  {W.READ_AGAIN}
-                </Button>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            <UnsignedPlate made={phase.made} wallet={wallet} headingRef={phase.ready || phase.result ? undefined : headingRef} />
-            <section aria-labelledby="tx-scan-signed" className="flex min-w-0 flex-col gap-2">
-              <h3 id="tx-scan-signed" className="panel-legend">
-                {W.SCAN_SIGNED_TITLE}
-              </h3>
-              <p className="text-sm">{W.SCAN_LINE.waitingForSigned}</p>
-              <div ref={scannerRef}>
-                <QrScanner onPayload={(t) => onSigned(phase.made, t)} label="a code" />
-              </div>
-              <div role="alert">{phase.refusal && <p className="break-words text-sm text-text-destructive">{phase.refusal}</p>}</div>
-            </section>
-            {phase.ready && !phase.result && (
-              <ReadyView
-                ready={phase.ready}
-                network={wallet.network}
-                sending={phase.sending === true}
-                headingRef={headingRef}
-                headingId="tx-ready"
-                onSend={() => phase.ready && void send(phase.made, phase.ready)}
-              />
-            )}
-            {phase.result && <ResultView result={phase.result} headingRef={headingRef} />}
-            <div className="flex flex-wrap gap-2">
-              {/* Past its window the plate offers to make it again with new values (EXPERIENCE). */}
-              {phase.result?.kind === 'expired' && build && (
-                <Button type="button" onClick={() => void make(build)}>
-                  {W.MAKE_THE_UNSIGNED}
-                </Button>
-              )}
-              {!phase.sending && (
-                <Button type="button" variant="outline" onClick={() => setPhase({ name: 'building' })}>
-                  {W.CHANGE_THE_TRANSACTION}
-                </Button>
-              )}
-            </div>
-          </>
+        <BuildForm wallet={wallet} address={address} initial={build} busy={phase.name === 'making'} onMake={(b) => void make(b)} headingRef={headingRef} />
+        <div role="alert">
+          {phase.name === 'building' && phase.failure?.kind === 'refused' && <p className="break-words text-sm text-text-destructive">{phase.failure.text}</p>}
+        </div>
+        {phase.name === 'building' && phase.failure?.kind === 'read-failed' && build && (
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            <p className="text-sm">{LEDGER_UNREAD}</p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void make(build)}>
+              {W.READ_AGAIN}
+            </Button>
+          </div>
         )}
       </div>
     </KindScreenPlate>
+  )
+}
+
+type Page = { kind: 'progress' } | { kind: 'step'; id: number } | { kind: 'wait'; id: number }
+
+/**
+ * The round guide's own view for the Transmitter (round-guide.md, story 18). Opens on the
+ * progress page on an ordinary mount (round-guide.md's Story 18 browser check: "Its table shows 5
+ * rows, with row 1 Done and row 2 … Now") — unlike story 17's offline-side "leave the Build
+ * review" exception. The one exception here: a round already at its outcome
+ * (`phase.name === 'result'`) opens straight back to step 5's own page, never the step table,
+ * which the frozen Boundaries says the outcome "replaces" with no way back into it.
+ */
+function RoundView({ wallet, round, onBack }: { wallet: TransmitterMeta; round: TransmitterBuildsRound; onBack: () => void }) {
+  const [page, setPage] = useState<Page>(() => (round.phase.name === 'result' ? { kind: 'step', id: 5 } : { kind: 'progress' }))
+  const onBackRef = useRef(onBack)
+  const roundRef = useRef(round)
+  useEffect(() => {
+    onBackRef.current = onBack
+    roundRef.current = round
+  })
+
+  useEffect(() => {
+    setRoundFocus({
+      onBack: () => {
+        // The round has reached its outcome: "Back to Wallet" is the only way on from there, and
+        // nothing else ever ends this round (no resend key, on any outcome), so this is where it
+        // is cleared — otherwise a later Make would have nowhere to land. Read via a ref (kept
+        // current by the effect above), never the `round` this effect's own closure captured on
+        // its one registration, which an in-round phase change would leave stale.
+        if (roundRef.current.phase.name === 'result') clearTransmitterBuildsRound(wallet.id)
+        onBackRef.current()
+      },
+    })
+    return () => clearRoundFocus()
+  }, [wallet.id])
+
+  const openProgress = () => setPage({ kind: 'progress' })
+
+  function onPressRow(id: number) {
+    const row = TRANSMITTER_BUILDS_TRANSMITTER_STEPS.find((r) => r.id === id)
+    setPage(row?.kind === 'wait' ? { kind: 'wait', id } : { kind: 'step', id })
+  }
+
+  return (
+    <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
+      {page.kind === 'progress' ? (
+        <StepTable pageTitle={TRANSMITTER_SCREENS.newTransaction.title} table={TRANSMITTER_BUILDS_TRANSMITTER_STEPS} now={round.now} onPressRow={onPressRow} />
+      ) : page.kind === 'wait' ? (
+        <WaitStepPage
+          now={3}
+          total={TRANSMITTER_BUILDS_TRANSMITTER_STEPS.length}
+          title={STEP_WORDS_BY_ID.get(3)!}
+          question={W.WAIT_QUESTION.forSignedTransaction}
+          onYes={() => {
+            setTransmitterBuildsRound(wallet.id, { ...round, now: Math.max(round.now, 4) })
+            openProgress()
+          }}
+          onNo={openProgress}
+        />
+      ) : page.id === 2 ? (
+        <Step2Unsigned wallet={wallet} round={round} onBack={openProgress} />
+      ) : page.id === 4 ? (
+        <Step4ScanSigned wallet={wallet} round={round} onRead={openProgress} onBack={openProgress} />
+      ) : (
+        <Step5Send wallet={wallet} round={round} onBack={openProgress} />
+      )}
+    </div>
+  )
+}
+
+/** Step 2's own page: the Unsigned hand-off plate only, no scanner — a "Show" step, so its own
+ * "Back to the steps" advances `now` to 3. The scanner for the signed code back lives on step 4. */
+function Step2Unsigned({ wallet, round, onBack }: { wallet: TransmitterMeta; round: TransmitterBuildsRound; onBack: () => void }) {
+  const made = round.phase.made
+  return (
+    <StepPage now={2} total={TRANSMITTER_BUILDS_TRANSMITTER_STEPS.length} title={STEP_WORDS_BY_ID.get(2)!}>
+      <UnsignedPlate made={made} wallet={wallet} />
+      <BackToSteps
+        onBack={() => {
+          setTransmitterBuildsRound(wallet.id, { ...round, now: Math.max(round.now, 3) })
+          onBack()
+        }}
+      />
+    </StepPage>
+  )
+}
+
+/** Step 4's own page: the signed-transaction scanner only. A scan step, not a "Show" step — its
+ * own "Back to the steps" only navigates; only a passing scan advances `now`. */
+function Step4ScanSigned({
+  wallet,
+  round,
+  onRead,
+  onBack,
+}: {
+  wallet: TransmitterMeta
+  round: TransmitterBuildsRound
+  onRead: () => void
+  onBack: () => void
+}) {
+  const made = round.phase.made
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const [reading, setReading] = useState(false)
+  const mountedRef = useRef(true)
+  const dwellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    // Written in the effect body too (not only its cleanup): StrictMode's dev-only double-invoke
+    // of effects on mount runs this cleanup once before the final effect run, which would
+    // otherwise leave `mountedRef.current` stuck at `false` for the rest of this mount.
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      if (dwellTimerRef.current) clearTimeout(dwellTimerRef.current)
+    }
+  }, [])
+
+  function onPayload(text: string) {
+    const kind = payloadKindOf(text)
+    if (kind === 'u') return setRefusal(UNSIGNED_ON_TRANSMIT)
+    if (kind !== null && kind !== 's') return setRefusal(fill(WRONG_KIND, PAYLOAD_NAMES[kind], PAYLOAD_NAMES.s))
+    const r = readySigned({ ...wallet, address: round.address }, text)
+    if (r.kind !== 'ready') return setRefusal(r.text)
+    // Only the transaction this plate made is sent from here (round two): P-26's heading and P-17's request reason.
+    if (!signedIsMade(r.ready.txBlob, made.tx)) return setRefusal(`${NOT_SENT} ${W.DATA_REFUSAL.request}`)
+    setRefusal(null)
+    // Re-read the store fresh: a lock or a Sync change mid-read must not resurrect it.
+    const current = transmitterBuildsRoundOf(wallet.id)
+    if (!current || current.address !== round.address || !(wallet.lockId in useAppStore.getState().openLocks)) return
+    setTransmitterBuildsRound(wallet.id, { ...current, now: Math.max(current.now, 5), phase: { name: 'ready', made, ready: r.ready } })
+    setReading(true)
+    // A second passing read while the first's own dwell is still pending must not schedule a
+    // second timer: that would fire `onRead()` twice (and leak the first, now-orphaned timer).
+    if (dwellTimerRef.current) clearTimeout(dwellTimerRef.current)
+    dwellTimerRef.current = setTimeout(() => {
+      dwellTimerRef.current = null
+      if (!mountedRef.current) return
+      setReading(false)
+      onRead()
+    }, READ_DWELL_MS)
+  }
+
+  return (
+    <StepPage now={4} total={TRANSMITTER_BUILDS_TRANSMITTER_STEPS.length} title={STEP_WORDS_BY_ID.get(4)!}>
+      <p className="text-sm">{W.SCAN_LINE.waitingForSigned}</p>
+      <QrScanner onPayload={onPayload} label="a code" />
+      <div role="status">{reading && <p className="text-sm">{SCAN_COMPLETE}</p>}</div>
+      <div role="alert">{refusal !== null && <p className="break-words text-sm text-text-destructive">{refusal}</p>}</div>
+      <BackToSteps onBack={onBack} />
+    </StepPage>
+  )
+}
+
+/** Step 5's own page: the Transmit (Send) page, then the outcome in place (round-guide.md
+ * "Outcome (Transmitter)": "It replaces the list ... The only way on is the bar's 'Back to
+ * Wallet'. There is no resend key."). The mock's own ready-view frame ("Send the transaction.
+ * [step page, Transmit]") keeps "Back to the steps" apart under the Send key; only the terminal
+ * outcome (after Send) drops it — "no resend key" names the outcome, not this page. No "Change
+ * the transaction" key anywhere in this round view. */
+function Step5Send({ wallet, round, onBack }: { wallet: TransmitterMeta; round: TransmitterBuildsRound; onBack: () => void }) {
+  const prompts = usePrompts()
+  const queryClient = useQueryClient()
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
+
+  async function send(ready: Ready) {
+    const made = round.phase.made
+    setTransmitterBuildsRound(wallet.id, { ...round, phase: { name: 'sending', made, ready } })
+    const result = await sendReady({ ...wallet, address: round.address }, ready, { prompts, queryClient })
+    // Re-read the store fresh rather than trusting this closure's own `round`, and bail if the
+    // lock closed meanwhile — the same guard every write in this story's own stores carries.
+    const current = transmitterBuildsRoundOf(wallet.id)
+    if (!current || current.address !== round.address || !(wallet.lockId in useAppStore.getState().openLocks)) return
+    if (result.kind === 'refused') {
+      // A refused Send (never reached in practice here: Send re-checks what step 4 already
+      // checked) stays on the ready view; nothing to persist differently. Mirrors
+      // `TransmitScreen.tsx`'s own `Step5Send` idiom for the Offline-builds route.
+      setTransmitterBuildsRound(wallet.id, { ...current, phase: { name: 'ready', made, ready } })
+      return
+    }
+    setTransmitterBuildsRound(wallet.id, { ...current, phase: { name: 'result', made, result } })
+  }
+
+  if (round.phase.name === 'result') {
+    return (
+      <StepPage now={5} total={TRANSMITTER_BUILDS_TRANSMITTER_STEPS.length} title={STEP_WORDS_BY_ID.get(5)!}>
+        <ResultView result={round.phase.result} headingRef={headingRef} />
+      </StepPage>
+    )
+  }
+  const ready = round.phase.name === 'ready' || round.phase.name === 'sending' ? round.phase.ready : null
+  if (!ready) return null
+  return (
+    <StepPage now={5} total={TRANSMITTER_BUILDS_TRANSMITTER_STEPS.length} title={STEP_WORDS_BY_ID.get(5)!}>
+      <ReadyView
+        ready={ready}
+        network={wallet.network}
+        sending={round.phase.name === 'sending'}
+        headingRef={headingRef}
+        headingId="tx-ready"
+        onSend={() => void send(ready)}
+      />
+      <BackToSteps onBack={onBack} apart />
+    </StepPage>
   )
 }
 

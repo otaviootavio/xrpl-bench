@@ -21,6 +21,7 @@ import { UNSIGNED_ON_TRANSMIT, WRONG_KIND } from '@/lib/transmitter-words'
 import { TRANSMITTER_SCREENS } from '@/lib/wallet-kind-words'
 import { NETWORKS } from '@/lib/xrpl/networks'
 import { forgetSyncedAddress } from '@/lib/teardown'
+import { useAppStore } from '@/store/app-store'
 import { KindScreenPlate } from './KindScreenPlate'
 import { BackToSteps, StepPage, WaitStepPage } from '@/components/wallet/StepPage'
 import { StepTable } from '@/components/wallet/StepTable'
@@ -30,6 +31,7 @@ import { SCAN_COMPLETE } from '@/lib/animated-qr-words'
 import {
   clearTransmitterRound,
   setTransmitterRound,
+  transmitterRoundOf,
   type TransmitterRound,
 } from '@/lib/transmitter-round'
 import { useTransmitterRound } from '@/hooks/useTransmitterRound'
@@ -130,6 +132,9 @@ export function TransmitScreen({ wallet, onBack }: { wallet: TransmitterMeta; on
     }
     if (result.status === 'answered') {
       everAnsweredRef.current.add(result.account)
+      // A lock that closed while this read was in flight must not resurrect a round under it
+      // (story 18 drive-by fix: the same guard this story's own round-creating writes carry).
+      if (!(wallet.lockId in useAppStore.getState().openLocks)) return
       // Round-guide.md "When a list starts": the Transmitter's round starts with `now` at 2
       // directly, row 1 Done — the passing read that creates this record is that same event.
       setTransmitterRound(wallet.id, { lockId: wallet.lockId, now: 2, account: result.account, phase: { name: 'answered', answer: result } })
@@ -242,7 +247,7 @@ function RoundView({ wallet, round, onBack }: { wallet: TransmitterMeta; round: 
       ) : page.id === 4 ? (
         <Step4ScanSigned wallet={wallet} round={round} onRead={openProgress} onBack={openProgress} />
       ) : (
-        <Step5Send wallet={wallet} round={round} />
+        <Step5Send wallet={wallet} round={round} onBack={openProgress} />
       )}
     </div>
   )
@@ -351,8 +356,11 @@ function Step4ScanSigned({
 
 /** Step 5's own page: the Transmit (Send) page, then the outcome in place (round-guide.md
  * "Outcome (Transmitter)": "It replaces the list ... The only way on is the bar's 'Back to
- * Wallet'. There is no resend key."). No "Back to the steps" on either (this row is `terminal`). */
-function Step5Send({ wallet, round }: { wallet: TransmitterMeta; round: TransmitterRound }) {
+ * Wallet'. There is no resend key."). Drive-by fix (story 18 investigation, confirmed against
+ * this mock, `key-round-offline-starts.html`'s own "Transmitter wallet · Step 5 of 5 — Send the
+ * transaction. [step page, Transmit]" frame): the ready view keeps "Back to the steps" apart
+ * under the Send key; "no resend key" names the terminal outcome (after Send), not this page. */
+function Step5Send({ wallet, round, onBack }: { wallet: TransmitterMeta; round: TransmitterRound; onBack: () => void }) {
   const prompts = usePrompts()
   const queryClient = useQueryClient()
   const headingRef = useRef<HTMLHeadingElement | null>(null)
@@ -360,13 +368,18 @@ function Step5Send({ wallet, round }: { wallet: TransmitterMeta; round: Transmit
   async function send(ready: Ready) {
     setTransmitterRound(wallet.id, { ...round, phase: { name: 'sending', ready } })
     const result = await sendReady(wallet, ready, { prompts, queryClient })
+    // Story 18 drive-by fix: re-read the round fresh rather than trusting this closure's own
+    // `round`, and bail if the lock closed meanwhile — the same guard every round-creating and
+    // round-updating write in this story's own two new stores carries.
+    const current = transmitterRoundOf(wallet.id)
+    if (!current || !(wallet.lockId in useAppStore.getState().openLocks)) return
     if (result.kind === 'refused') {
       // A refused Send (never reached in practice here: Send re-checks what step 4 already
       // checked) stays on the ready view; nothing to persist differently.
-      setTransmitterRound(wallet.id, { ...round, phase: { name: 'ready', ready } })
+      setTransmitterRound(wallet.id, { ...current, phase: { name: 'ready', ready } })
       return
     }
-    setTransmitterRound(wallet.id, { ...round, phase: { name: 'result', result } })
+    setTransmitterRound(wallet.id, { ...current, phase: { name: 'result', result } })
   }
 
   if (round.phase.name === 'result') {
@@ -388,6 +401,7 @@ function Step5Send({ wallet, round }: { wallet: TransmitterMeta; round: Transmit
         headingId="transmit-ready"
         onSend={() => void send(ready)}
       />
+      <BackToSteps onBack={onBack} apart />
     </StepPage>
   )
 }

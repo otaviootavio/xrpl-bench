@@ -82,7 +82,7 @@ export function StepTable({
                       }`}
                       onClick={() => onPressRow(row.id)}
                     >
-                      {currentRowLabel(row)}
+                      {isCurrent ? currentRowLabel(row) : row.words}
                     </button>
                   ) : (
                     row.words

@@ -5,6 +5,7 @@ import { disconnectAllClients, retireNetworkClient } from '@/lib/xrpl/client'
 import { removeAccountScoped } from '@/lib/xrpl/query-keys'
 import { clearPersistedAppState, useAppStore } from '@/store/app-store'
 import { clearRound } from '@/lib/offline-round'
+import { clearOfflineSignRound } from '@/lib/offline-sign-round'
 
 /**
  * The one owner of local teardown — AD-16, amended by AD-26. It has **three**
@@ -173,7 +174,12 @@ export function forgetSyncedAddress(queryClient: QueryClient, walletId: string, 
  */
 export function forgetSignsFor(queryClient: QueryClient, before: WalletMeta): void {
   if (before.kind === 'online') forgetSyncedAddress(queryClient, before.id, before.network, before.address)
-  else if (before.kind === 'offline') clearRound(before.id)
+  else if (before.kind === 'offline') {
+    clearRound(before.id)
+    // A Signs-for change mid-review means the judged Unsigned Transaction on the Sign tab
+    // (the Transmitter-builds route, story 18) was judged for the old Account.
+    clearOfflineSignRound(before.id)
+  }
 }
 
 /**

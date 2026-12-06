@@ -49,9 +49,10 @@ describe('StepTable (round-guide.md "Progress page", "Step table", story 17)', (
     render(<StepTable pageTitle="New transaction" table={TABLE} now={3} onPressRow={onPressRow} />)
     const table = screen.getByRole('table', { name: 'Steps' })
     const rows = within(table).getAllByRole('row')
-    // Row 2 (id 2) is Done at now=3, and showAgainUntil=3, so still pressable.
+    // Row 2 (id 2) is Done at now=3, and showAgainUntil=3, so still pressable. A Done-but-pressable
+    // row keeps its trailing period (only the current row's own button drops it).
     const row2 = rows[1]
-    const button = within(row2).getByRole('button', { name: 'Show the thing' })
+    const button = within(row2).getByRole('button', { name: 'Show the thing.' })
     expect(within(row2).getByText('Done')).toBeTruthy()
     fireEvent.click(button)
     expect(onPressRow).toHaveBeenCalledWith(2)

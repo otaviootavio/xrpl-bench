@@ -1,15 +1,15 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
- * The Synced Transmitter's New transaction (story 9; OS-FR-17, EXPERIENCE
- * "Transmitter-builds round"). Real: the codec, the Transmit step's preview checks
- * on a blob really signed by xrpl.js, the words. Faked: the live read hooks of the
- * form, `makeUnsigned` (its pre-flight and decoded Unsigned code are pinned in
- * `lib/__tests__/transmitter-build.test.ts`) and the one call that would reach the
- * ledger, `transmitSignedTransaction`.
+ * The Synced Transmitter's New transaction (story 9, story 18; OS-FR-17, EXPERIENCE
+ * "Transmitter-builds round", round-guide.md). Real: the codec, the Transmit step's
+ * preview checks on a blob really signed by xrpl.js, the words, the round store.
+ * Faked: the live read hooks of the form, `makeUnsigned` (its pre-flight and decoded
+ * Unsigned code are pinned in `lib/__tests__/transmitter-build.test.ts`) and the one
+ * call that would reach the ledger, `transmitSignedTransaction`.
  */
 const h = vi.hoisted(() => ({
   make: vi.fn(),
@@ -31,6 +31,7 @@ vi.mock('@/lib/xrpl/writes', async (importOriginal) => {
   return { ...real, transmitSignedTransaction: (...a: unknown[]) => h.transmit(...a) }
 })
 vi.mock('@/hooks/usePrompts', () => ({ usePrompts: () => ({ pin: async () => null }) }))
+vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {}, del: async () => {} }))
 vi.mock('@/hooks/useSpendableBalance', () => ({ useSpendableBalance: () => ({ status: 'ok', spendableDrops: '50000000', reservedDrops: '1000000', reserveFailed: false }) }))
 vi.mock('@/hooks/useRecommendedFee', () => ({ useRecommendedFee: () => (h.feeError ? { data: undefined, isError: true, refetch: vi.fn() } : { data: '12', isError: false }) }))
 vi.mock('@/hooks/useTrustLines', () => ({
@@ -69,8 +70,11 @@ import * as W from '@/lib/offline-round-words'
 import { LEDGER_UNREAD, fill } from '@/lib/transmit-words'
 import { UNSIGNED_ON_TRANSMIT } from '@/lib/transmitter-words'
 import { SHIPPED } from '@/lib/offline-round-words'
+import { resetTransmitterBuildsRounds, transmitterBuildsRoundOf } from '@/lib/transmitter-builds-round'
+import { useAppStore } from '@/store/app-store'
 
-/** The blob of `transmit-screen.test.tsx`: 1 XRP from rG31… to rPT1…, Fee 12, Sequence 3, LastLedgerSequence 4321, signed by rG31…'s key. */
+/** The blob of `transmit-screen.test.tsx`: 1 XRP from rG31… to rPT1…, Fee 12, Sequence 3,
+ * LastLedgerSequence 4321, signed by rG31…'s key. */
 const ACCOUNT = 'rG31cLyErnqeVj2eomEjBZtq7PYaupGYzL'
 const DEST = 'rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe'
 const GOOD =
@@ -89,26 +93,44 @@ function mount(w: TransmitterMeta = wallet) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
-        <TransmitterNewTransaction wallet={w} address={ACCOUNT} />
+        <TransmitterNewTransaction wallet={w} address={ACCOUNT} onBack={() => {}} />
       </TooltipProvider>
     </QueryClientProvider>,
   )
 }
-/** The Unsigned plate shown alongside the scanner carries its own "QR code"/"Text" switch
- * (story 14), so the scanner's own is reached scoped to its `data-testid` (story 16). */
 function paste(text: string) {
-  const scanner = within(screen.getByTestId('qr-scanner'))
-  fireEvent.mouseDown(scanner.getByRole('tab', { name: 'Text' }), { button: 0 })
-  fireEvent.change(scanner.getByLabelText(/Paste the text of a code/), { target: { value: text } })
-  fireEvent.click(scanner.getByRole('button', { name: 'Use the pasted text' }))
+  fireEvent.mouseDown(screen.getByRole('tab', { name: 'Text' }), { button: 0 })
+  fireEvent.change(screen.getByLabelText(/Paste the text of a code/), { target: { value: text } })
+  fireEvent.click(screen.getByRole('button', { name: 'Use the pasted text' }))
 }
 const alertText = () => screen.getAllByRole('alert').map((a) => a.textContent).join(' ')
 function fillPayment() {
   fireEvent.change(screen.getByLabelText(SHIPPED.destinationAddress), { target: { value: DEST } })
   fireEvent.change(screen.getByLabelText(SHIPPED.amount), { target: { value: '1' } })
 }
+/** Presses "Make the unsigned transaction" and waits for the progress page (round-guide.md "When
+ * a list starts": Make opens the progress page directly, not step 2). */
+async function toMade() {
+  fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
+  await waitFor(() => expect(screen.getByRole('table')).toBeTruthy())
+}
+/** From the progress page, to step 4's scanner: row 2 ("Show the unsigned transaction"), Back
+ * (row 3 waiting Now), its question, "Yes" (row 4 Now), then row 4 itself. */
+async function toScanSigned() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Show the unsigned transaction' }))
+  fireEvent.click(await screen.findByRole('button', { name: W.BACK_TO_THE_STEPS }))
+  fireEvent.click(await screen.findByRole('button', { name: W.WAIT_WORDS.forSignedTransaction }))
+  fireEvent.click(await screen.findByRole('button', { name: W.YES }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Scan the signed transaction' }))
+}
+/** The signed-transaction scan's own P-65 dwell, before the progress page replaces it. */
+async function afterDwell() {
+  await waitFor(() => expect(screen.getByRole('table')).toBeTruthy(), { timeout: 2000 })
+}
 
 beforeEach(() => {
+  resetTransmitterBuildsRounds()
+  useAppStore.setState({ wallets: [wallet], openLocks: { L: { key: {} as CryptoKey, autoLockMinutes: 5 } } } as never)
   h.make.mockReset()
   h.transmit.mockReset()
   h.accountError = false
@@ -119,40 +141,18 @@ beforeEach(() => {
   h.regularKey = 'rDsbeomae4FXwgQTJp9Rs64Qg9vDiTCdBv'
   h.masterOff = false
 })
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  useAppStore.setState({ wallets: [], openLocks: {} } as never)
+})
 
-describe('Synced Transmitter: New transaction (OS-FR-17)', () => {
+describe('Synced Transmitter: New transaction, pre-round build form (OS-FR-17)', () => {
   it('offers the four types that hold every online write; no "Other transactions"', () => {
     mount()
     expect(screen.getByRole('group', { name: W.TYPE_OF_TRANSACTION })).toBeTruthy()
     for (const t of [W.PAYMENT, W.TRUST_LINE, W.REGULAR_KEY_TYPE, W.MASTER_KEY_TYPE]) expect(screen.getByRole('radio', { name: t })).toBeTruthy()
     expect(screen.queryByText('Other transactions')).toBeNull()
     expect(screen.getAllByRole('radio', { name: /./ }).filter((r) => (r as HTMLInputElement).name === 'tx-type')).toHaveLength(4)
-  })
-
-  it('Payment: live readings, online errors; P-38 makes the Unsigned Transaction for the Synced address', async () => {
-    h.make.mockResolvedValue(MADE)
-    mount()
-    expect(screen.getByText(SHIPPED.networkFee)).toBeTruthy()
-    expect(screen.getByText(SHIPPED.spendable)).toBeTruthy()
-    const make = screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }) as HTMLButtonElement
-    expect(make.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText(SHIPPED.destinationAddress), { target: { value: ACCOUNT } })
-    expect(screen.getByText(SHIPPED.selfSend)).toBeTruthy()
-    fillPayment()
-    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
-    await waitFor(() => expect(h.make).toHaveBeenCalledTimes(1))
-    expect(h.make.mock.calls[0][0]).toMatchObject({ id: 't', address: ACCOUNT, network: 'testnet' })
-    expect(h.make.mock.calls[0][1]).toEqual({ type: 'payment', destination: DEST, amountDrops: '1000000' })
-    // The Unsigned plate: P-33 heads it (focused), the code on Testnet, what was made and checked.
-    const heading = await screen.findByRole('heading', { name: W.UNSIGNED_LINE })
-    await waitFor(() => expect(document.activeElement).toBe(heading))
-    expect(await screen.findByAltText('QR code: unsigned transaction for Testnet')).toBeTruthy()
-    expect(screen.getByText(fill(W.CHECKED_ON, 'Testnet'))).toBeTruthy()
-    expect(screen.getByText(W.SCAN_SIGNED_TITLE)).toBeTruthy()
-    // P-73 (story 16, CAP-22): the same "waiting for signed code" line as Transmit's own.
-    expect(screen.getByText(W.SCAN_LINE.waitingForSigned)).toBeTruthy()
-    expect(screen.queryByText(/Scan \d of/)).toBeNull()
   })
 
   it('a refusal is said in its online words under the form; a failed read offers "Read again"', async () => {
@@ -164,53 +164,8 @@ describe('Synced Transmitter: New transaction (OS-FR-17)', () => {
     fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
     expect(await screen.findByText(LEDGER_UNREAD)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: W.READ_AGAIN }))
-    expect(await screen.findByRole('heading', { name: W.UNSIGNED_LINE })).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('table')).toBeTruthy())
     expect(h.make).toHaveBeenCalledTimes(3)
-  })
-
-  it('the signed code enters the Transmit step: checks with the Synced address, Send on the envelope\'s Network', async () => {
-    h.make.mockResolvedValue(MADE)
-    h.transmit.mockResolvedValue({ status: 'validated', hash: 'H', resultCode: 'tesSUCCESS', ledgerIndex: 4200 })
-    mount()
-    fillPayment()
-    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
-    await screen.findByRole('heading', { name: W.UNSIGNED_LINE })
-    paste(MADE.text)
-    await waitFor(() => expect(alertText()).toContain(UNSIGNED_ON_TRANSMIT))
-    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
-    expect(await screen.findByText(`Account: ${ACCOUNT}, correct`)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(h.transmit).toHaveBeenCalledTimes(1))
-    expect(h.transmit.mock.calls[0][0]).toBe('testnet')
-    expect(h.transmit.mock.calls[0][1]).toEqual({ txBlob: GOOD, network: 'testnet' })
-    expect(h.transmit.mock.calls[0][2]).toBe(ACCOUNT)
-    expect(await screen.findByText(/validated/i)).toBeTruthy()
-  })
-
-  it('past the window: "Expired. Nothing was sent." and P-38 makes it again with new values', async () => {
-    h.make.mockResolvedValue(MADE)
-    h.transmit.mockResolvedValue({ status: 'expired', hash: 'H' })
-    mount()
-    fillPayment()
-    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
-    await screen.findByRole('heading', { name: W.UNSIGNED_LINE })
-    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
-    fireEvent.click(await screen.findByRole('button', { name: 'Send' }))
-    expect(await screen.findByText('Expired. Nothing was sent.')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
-    await waitFor(() => expect(h.make).toHaveBeenCalledTimes(2))
-    expect(h.make.mock.calls[1][1]).toEqual(h.make.mock.calls[0][1])
-  })
-
-  it('"Change the transaction" goes back to the form with its values', async () => {
-    h.make.mockResolvedValue(MADE)
-    mount()
-    fillPayment()
-    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
-    await screen.findByRole('heading', { name: W.UNSIGNED_LINE })
-    fireEvent.click(screen.getByRole('button', { name: W.CHANGE_THE_TRANSACTION }))
-    expect((screen.getByLabelText(SHIPPED.destinationAddress) as HTMLInputElement).value).toBe(DEST)
-    expect((screen.getByLabelText(SHIPPED.amount) as HTMLInputElement).value).toBe('1')
   })
 
   it('Regular Key: P-48\'s line, the live key state, W5 when the set key is replaced', () => {
@@ -233,16 +188,6 @@ describe('Synced Transmitter: New transaction (OS-FR-17)', () => {
     expect(screen.getByText(W.W4_SENTENCE)).toBeTruthy()
   })
 
-  it('a token Payment\'s warnings from the pre-flight are online Send\'s, on the Unsigned plate', async () => {
-    h.make.mockResolvedValue({ ...MADE, checks: { type: 'token-payment', tagSupplied: false, destinationExists: false, warnings: ['destination-not-activated', 'no-trust-line'] } })
-    mount()
-    fillPayment()
-    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
-    await screen.findByRole('heading', { name: W.UNSIGNED_LINE })
-    expect(screen.getByText(W.SHIPPED_SEND.notActivatedTitle)).toBeTruthy()
-    expect(screen.getByText(W.SHIPPED_SEND.noTrustLineTitle)).toBeTruthy()
-  })
-
   it('failed reads are said in online Send\'s words, never shown as empty or as a silently held key', () => {
     h.linesError = true
     h.feeError = true
@@ -263,50 +208,155 @@ describe('Synced Transmitter: New transaction (OS-FR-17)', () => {
     expect(screen.getByText(fill(W.SHIPPED_SEND.destStaleLine, 30))).toBeTruthy()
     expect(screen.getByRole('button', { name: W.SHIPPED_SEND.checkAgain })).toBeTruthy()
   })
+})
 
-  it('a Transmit refusal after Send drops the Send key, as on Transmit', async () => {
+describe('Synced Transmitter: New transaction, the round guide (story 18)', () => {
+  it('Make opens the progress page directly (not step 2 first), with row 1 Done and row 2 Now', async () => {
     h.make.mockResolvedValue(MADE)
-    const { TransmitRefusedError } = await import('@/lib/xrpl/writes')
-    h.transmit.mockRejectedValue(new TransmitRefusedError('expired' as never, 'Expired. Nothing was sent.'))
     mount()
     fillPayment()
-    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
-    await screen.findByRole('heading', { name: W.UNSIGNED_LINE })
+    await toMade()
+    const table = screen.getByRole('table', { name: 'Steps' })
+    const rows = screen.getAllByRole('row')
+    expect(rows).toHaveLength(5)
+    expect(table).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Show the unsigned transaction' })).toBeTruthy()
+    expect(transmitterBuildsRoundOf('t')).toMatchObject({ now: 2, address: ACCOUNT, phase: { name: 'unsigned' } })
+  })
+
+  it('row 2: the Unsigned plate, P-33, no scanner on this page; "Back to the steps" advances to row 3 waiting', async () => {
+    h.make.mockResolvedValue(MADE)
+    mount()
+    fillPayment()
+    await toMade()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the unsigned transaction' }))
+    const title = await screen.findByRole('heading', { name: 'Show the unsigned transaction.' })
+    await waitFor(() => expect(document.activeElement).toBe(title)) // StepPage's own h1 took focus, not the plate's own heading
+    expect(await screen.findByRole('heading', { name: W.UNSIGNED_LINE })).toBeTruthy()
+    expect(await screen.findByAltText('QR code: unsigned transaction for Testnet')).toBeTruthy()
+    expect(screen.getByText(fill(W.CHECKED_ON, 'Testnet'))).toBeTruthy()
+    expect(screen.queryByLabelText(/Paste the text of a code/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: W.BACK_TO_THE_STEPS }))
+    expect(await screen.findByRole('button', { name: W.WAIT_WORDS.forSignedTransaction })).toBeTruthy()
+    expect(transmitterBuildsRoundOf('t')!.now).toBe(3)
+  })
+
+  it('row 4: the signed-transaction scanner only, no Unsigned plate', async () => {
+    h.make.mockResolvedValue(MADE)
+    mount()
+    fillPayment()
+    await toMade()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the unsigned transaction' }))
+    fireEvent.click(screen.getByRole('button', { name: W.BACK_TO_THE_STEPS }))
+    fireEvent.click(await screen.findByRole('button', { name: W.WAIT_WORDS.forSignedTransaction }))
+    fireEvent.click(await screen.findByRole('button', { name: W.YES }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Scan the signed transaction' }))
+    expect(await screen.findByRole('heading', { name: 'Scan the signed transaction.' })).toBeTruthy()
+    expect(screen.getByText(W.SCAN_LINE.waitingForSigned)).toBeTruthy()
+    expect(screen.queryByAltText(/^QR code: unsigned transaction/)).toBeNull()
+    // "Back to the steps" here only navigates; it is a scan step, not a "Show" step.
+    fireEvent.click(screen.getByRole('button', { name: W.BACK_TO_THE_STEPS }))
+    expect(transmitterBuildsRoundOf('t')!.now).toBe(4)
+  })
+
+  it('a passing scan dwells with P-65, then opens the progress page with row 5 Now; row 2 no longer pressable', async () => {
+    h.make.mockResolvedValue(MADE)
+    mount()
+    fillPayment()
+    await toMade()
+    await toScanSigned()
     paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
-    fireEvent.click(await screen.findByRole('button', { name: 'Send' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Send' })).toBeNull())
+    expect(await screen.findByText('The app read the code.')).toBeTruthy()
+    await afterDwell()
+    expect(transmitterBuildsRoundOf('t')!.now).toBe(5)
+    expect(screen.queryByRole('button', { name: 'Show the unsigned transaction' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send the transaction' })).toBeTruthy()
+  })
+
+  it('an unsigned code, or a wrong Account, refuses under the scanner; "Back to the steps" still works', async () => {
+    h.make.mockResolvedValue(MADE)
+    mount()
+    fillPayment()
+    await toMade()
+    await toScanSigned()
+    paste(MADE.text)
+    await waitFor(() => expect(alertText()).toContain(UNSIGNED_ON_TRANSMIT))
+    expect(screen.queryByRole('button', { name: 'Send the transaction' })).toBeNull()
   })
 
   it('a signed code that is not the transaction this plate made is refused, never sent (round two)', async () => {
-    // The plate now shows 2 XRP; the scanned code is the 1 XRP one signed for an earlier Build.
     h.make.mockResolvedValue({ ...MADE, tx: { ...tx, Amount: '2000000' } })
     mount()
     fillPayment()
-    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
-    await screen.findByRole('heading', { name: W.UNSIGNED_LINE })
+    await toMade()
+    await toScanSigned()
     paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
     await waitFor(() => expect(alertText()).toContain(`The app did not send the transaction. ${W.DATA_REFUSAL.request}`))
-    expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Send/ })).toBeNull()
     expect(h.transmit).not.toHaveBeenCalled()
   })
-})
 
-describe('a pasted transaction naming no network, shared with Transmit (story 15, CAP-21)', () => {
-  it('a bare hex tx_blob (no envelope) shows the Caution alert and P-82\'s "not checked" line; Send passes network: null', async () => {
+  it('row 5: Send on the Synced address, checks with the Synced address, Send on the envelope\'s Network', async () => {
     h.make.mockResolvedValue(MADE)
     h.transmit.mockResolvedValue({ status: 'validated', hash: 'H', resultCode: 'tesSUCCESS', ledgerIndex: 4200 })
     mount()
     fillPayment()
-    fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED }))
-    await screen.findByRole('heading', { name: W.UNSIGNED_LINE })
-    paste(GOOD)
-    expect(await screen.findByText('Caution')).toBeTruthy()
-    expect(screen.getByText('This transaction does not name a network. The app sends it on Testnet.')).toBeTruthy()
-    expect(screen.getByText('Network: Testnet, not checked')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await toMade()
+    await toScanSigned()
+    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
+    await afterDwell()
+    fireEvent.click(await screen.findByRole('button', { name: 'Send the transaction' }))
+    expect(await screen.findByText(`Account: ${ACCOUNT}, correct`)).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    })
     await waitFor(() => expect(h.transmit).toHaveBeenCalledTimes(1))
-    expect(h.transmit.mock.calls[0][1]).toEqual({ txBlob: GOOD, network: null })
+    expect(h.transmit.mock.calls[0][0]).toBe('testnet')
+    expect(h.transmit.mock.calls[0][1]).toEqual({ txBlob: GOOD, network: 'testnet' })
+    expect(h.transmit.mock.calls[0][2]).toBe(ACCOUNT)
     expect(await screen.findByText(/validated/i)).toBeTruthy()
+    // The outcome replaces the table: no "Back to the steps", no resend key.
+    expect(screen.queryByRole('button', { name: W.BACK_TO_THE_STEPS })).toBeNull()
+  })
+
+  it('an expired outcome shows "Expired. Nothing was sent." with no resend key anywhere', async () => {
+    h.make.mockResolvedValue(MADE)
+    h.transmit.mockResolvedValue({ status: 'expired', hash: 'H' })
+    mount()
+    fillPayment()
+    await toMade()
+    await toScanSigned()
+    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
+    await afterDwell()
+    fireEvent.click(await screen.findByRole('button', { name: 'Send the transaction' }))
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Send' }))
+    })
+    expect(await screen.findByText('Expired. Nothing was sent.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: W.MAKE_THE_UNSIGNED })).toBeNull()
+    expect(screen.queryByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeNull()
+  })
+
+  it('never shows "Change the transaction" anywhere once a round exists', async () => {
+    h.make.mockResolvedValue(MADE)
+    mount()
+    fillPayment()
+    await toMade()
+    expect(screen.queryByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show the unsigned transaction' }))
+    expect(screen.queryByRole('button', { name: W.CHANGE_THE_TRANSACTION })).toBeNull()
+  })
+
+  it('a lock mid-Make never creates a round', async () => {
+    let resolve!: (v: unknown) => void
+    h.make.mockReturnValue(new Promise((r) => (resolve = r)))
+    mount()
+    fillPayment()
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: W.MAKE_THE_UNSIGNED })))
+    await act(async () => useAppStore.setState({ openLocks: {} } as never))
+    await act(async () => resolve(MADE))
+    expect(transmitterBuildsRoundOf('t')).toBeNull()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 })
 

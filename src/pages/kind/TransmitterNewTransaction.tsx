@@ -382,7 +382,11 @@ function Step5Send({ wallet, round, onBack }: { wallet: TransmitterMeta; round: 
         onSend={() => void send(ready)}
         showValidityWindow
       />
-      <BackToSteps onBack={onBack} apart />
+      {/* Hidden while sending: pressing it mid-Send would leave the user on the progress
+          table when the outcome lands, since nothing there watches the round's own phase
+          to navigate forward — "the outcome replaces the table" only holds if this page
+          stays put until the write settles. */}
+      {round.phase.name !== 'sending' && <BackToSteps onBack={onBack} apart />}
     </StepPage>
   )
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { ChevronRightIcon } from 'lucide-react'
 import { currentRowLabel, currentRowOf, isShowAgainAvailable, rowStatusOf, type StepTable as StepTableData } from '@/lib/round-steps'
 import { STEPS_TABLE_NAME, STEP_NUMBER_LABEL, STEP_STATUS } from '@/lib/offline-round-words'
@@ -28,6 +28,7 @@ export function StepTable({
   table,
   now,
   onPressRow,
+  beforeTable,
 }: {
   /** The screen's own hidden `<h1>` text (its existing tab title, e.g. "New transaction"). */
   pageTitle: string
@@ -36,6 +37,13 @@ export function StepTable({
   /** A row's own button was pressed: the current row (own or waiting), or an earlier Done
    * "Show …" row still pressable. */
   onPressRow: (id: number) => void
+  /** Story 19 (CAP-23): the Transmitter's own validity-window strip, rendered between this
+   * component's own sr-only `<h1>` and the "Steps" `<section>` — round-guide.md's own
+   * "Top to bottom: the validity window, the step table" order. Keeps this component the
+   * single owner of the progress page's heading structure, rather than each `RoundView`
+   * rendering the strip as an out-of-band sibling above `<StepTable>`. Never passed on the
+   * offline phone's own progress pages (`OfflineNewTransaction.tsx`), which have no strip. */
+  beforeTable?: ReactNode
 }) {
   const headingId = useId()
   const currentRef = useRef<HTMLButtonElement | null>(null)
@@ -50,6 +58,7 @@ export function StepTable({
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <h1 className="sr-only">{pageTitle}</h1>
+      {beforeTable}
       <section aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2">
         <h2 id={headingId} className="panel-legend">
           {STEPS_TABLE_NAME}

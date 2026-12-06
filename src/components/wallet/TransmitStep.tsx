@@ -5,6 +5,7 @@ import { TxLink } from '@/components/wallet/AddressLink'
 import { TxStatusBadge } from '@/components/wallet/TxStatusBadge'
 import { SignedFieldList } from '@/components/wallet/SignedTransactionReview'
 import { SignsForOffer } from '@/components/wallet/SignsForOffer'
+import { ValidityWindowStrip } from '@/components/wallet/ValidityWindowStrip'
 import * as R from '@/lib/offline-round-words'
 import { EXPIRED_NOTHING_SENT, NETWORK_NOT_NAMED, SEND_KEY, TRANSACTION_HASH, fill } from '@/lib/transmit-words'
 import { CHECK_LIST, CONFIRM_ACCOUNT } from '@/lib/transmitter-words'
@@ -24,17 +25,29 @@ import type { Ready, StepResult } from '@/lib/transmit-step'
 export function ReadyView({
   ready,
   network,
+  node,
   sending,
   headingRef,
   headingId,
   onSend,
+  showValidityWindow,
 }: {
   ready: Ready
   network: NetworkId
+  /** The Wallet's own Node, the same one `sendReady` transmits on (`transmit-step.ts`'s
+   * `sendReady`) — `ValidityWindowStrip` needs it alongside `network`. Unused when
+   * `showValidityWindow` is false (the pre-round cold-paste call site need not pass it). */
+  node?: string
   sending: boolean
   headingRef: React.RefObject<HTMLHeadingElement | null>
   headingId: string
   onSend: () => void
+  /** Story 19 (CAP-23): an explicit opt-in, never inferred from context. `true` on both
+   * routes' own round views (the Transmit page, from their own Step5Send); `false` on
+   * this component's third call site, `TransmitScreen.tsx`'s pre-round cold-paste
+   * rendering (a Signed/hex paste with no round, CAP-21's no-network-named path), which
+   * must never show the strip's own sub-block. */
+  showValidityWindow: boolean
 }) {
   const label = NETWORKS[network].label
   return (
@@ -51,8 +64,14 @@ export function ReadyView({
         <li>{CHECK_LIST.signature}</li>
         {ready.expected !== null && <li className="[overflow-wrap:anywhere]">{fill(CHECK_LIST.account, ready.checked.account)}</li>}
         <li>{ready.checked.networkNamed ? fill(CHECK_LIST.network, label) : fill(CHECK_LIST.networkNotChecked, label)}</li>
-        <li>{fill(CHECK_LIST.timeLimit, ready.checked.lastLedgerSequence)}</li>
+        {/* Story 19 (CAP-23, round-guide.md): the P-25 "Time limit" line is P-51 — this text
+            change applies here unconditionally, whether or not the strip's own sub-block
+            (bar/lamp/count) also renders beneath it. */}
+        <li>{fill(R.VALID_UNTIL_LEDGER, ready.checked.lastLedgerSequence)}</li>
       </ul>
+      {showValidityWindow && (
+        <ValidityWindowStrip lastLedgerSequence={ready.checked.lastLedgerSequence} network={network} node={node} headLine={false} />
+      )}
       {ready.expected === null && (
         <Alert variant="warning" role="none">
           <AlertDescription className="[overflow-wrap:anywhere]">{fill(CONFIRM_ACCOUNT, ready.checked.account)}</AlertDescription>

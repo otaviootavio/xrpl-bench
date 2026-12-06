@@ -11,6 +11,7 @@ import { answerRequest, type AnswerResult } from '@/lib/answer-request'
 import { HandoffPlate } from '@/components/wallet/HandoffPlate'
 import { KeyStateRows, KeyWarning } from '@/components/wallet/KeyStateRows'
 import { ReadyView, ResultView } from '@/components/wallet/TransmitStep'
+import { ValidityWindowStrip } from '@/components/wallet/ValidityWindowStrip'
 import { readySigned, sendReady, type Ready, type StepResult } from '@/lib/transmit-step'
 import { PAYLOAD_NAMES, replacesRegularKey } from '@/lib/offline-round'
 import { WRAPPING_KEYS } from '@/components/wallet/wrapping-keys'
@@ -166,7 +167,17 @@ export function TransmitScreen({ wallet, onBack }: { wallet: TransmitterMeta; on
       {/* Always mounted, so a refusal is announced when it arrives; focus stays on the scanner. */}
       <div role="alert">{state.kind === 'refused' && <p className="break-words text-sm text-text-destructive">{state.text}</p>}</div>
       {ready && (
-        <ReadyView ready={ready} network={wallet.network} sending={state.kind === 'sending'} headingRef={headingRef} headingId="transmit-ready" onSend={() => void send(ready)} />
+        <ReadyView
+          ready={ready}
+          network={wallet.network}
+          sending={state.kind === 'sending'}
+          headingRef={headingRef}
+          headingId="transmit-ready"
+          onSend={() => void send(ready)}
+          // A cold Signed/hex paste with no round (CAP-21's no-network-named path): the strip's
+          // own sub-block never shows here (frozen Boundaries).
+          showValidityWindow={false}
+        />
       )}
       {state.kind === 'read-failed' && (
         <div className={`flex min-w-0 flex-col items-start gap-2 ${WRAPPING_KEYS}`}>
@@ -226,10 +237,26 @@ function RoundView({ wallet, round, onBack }: { wallet: TransmitterMeta; round: 
     setPage(row?.kind === 'wait' ? { kind: 'wait', id } : { kind: 'step', id })
   }
 
+  // Story 19 (CAP-23, round-guide.md): on the Offline-builds route the progress page shows the
+  // strip only while `phase.name` is 'ready' or 'sending' (matching "only after the Transmitter
+  // read the signed transaction... its step 5") — never while 'answered' (steps 1 to 3, before
+  // the signed transaction comes back) and never on the terminal outcome.
+  const lastLedgerSequence = round.phase.name === 'ready' || round.phase.name === 'sending' ? round.phase.ready.checked.lastLedgerSequence : null
+
   return (
     <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
       {page.kind === 'progress' ? (
-        <StepTable pageTitle={TRANSMITTER_SCREENS.transmit.title} table={TRANSMITTER_STEPS} now={round.now} onPressRow={onPressRow} />
+        <StepTable
+          pageTitle={TRANSMITTER_SCREENS.transmit.title}
+          table={TRANSMITTER_STEPS}
+          now={round.now}
+          onPressRow={onPressRow}
+          beforeTable={
+            lastLedgerSequence !== null && (
+              <ValidityWindowStrip lastLedgerSequence={lastLedgerSequence} network={wallet.network} node={wallet.node} />
+            )
+          }
+        />
       ) : page.kind === 'wait' ? (
         <WaitStepPage
           now={3}
@@ -309,13 +336,17 @@ function Step4ScanSigned({
   // this page is no longer the one on screen.
   const mountedRef = useRef(true)
   const dwellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Written in the effect body too (not only its cleanup): StrictMode's dev-only double-invoke
+    // of effects on mount runs this cleanup once before the final effect run, which would
+    // otherwise leave `mountedRef.current` stuck at `false` for the rest of this mount (story 19
+    // drive-by fix, matching story 18's own two new instances of this same guard).
+    mountedRef.current = true
+    return () => {
       mountedRef.current = false
       if (dwellTimerRef.current) clearTimeout(dwellTimerRef.current)
-    },
-    [],
-  )
+    }
+  }, [])
 
   function onPayload(text: string) {
     const kind = payloadKindOf(text)
@@ -396,10 +427,12 @@ function Step5Send({ wallet, round, onBack }: { wallet: TransmitterMeta; round: 
       <ReadyView
         ready={ready}
         network={wallet.network}
+        node={wallet.node}
         sending={round.phase.name === 'sending'}
         headingRef={headingRef}
         headingId="transmit-ready"
         onSend={() => void send(ready)}
+        showValidityWindow
       />
       <BackToSteps onBack={onBack} apart />
     </StepPage>

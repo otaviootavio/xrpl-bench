@@ -212,6 +212,27 @@ export async function fetchServerReserves(network: NetworkId, node?: string): Pr
   }
 }
 
+/**
+ * Wraps `server_state` for the validated ledger index (CAP-23, story 19): the
+ * Transmitter's validity-window strip's own live read, polled while it is mounted.
+ * A second `server_state` call, deliberately not folded into `fetchServerReserves`
+ * — this codebase's convention is one fetch function per read concern even where
+ * two concerns both call `server_state` (`fetchServerReserves`/
+ * `fetchRecommendedFeeDrops` are the same precedent: two functions, one each for a
+ * different concern, despite both being server-wide reads). A syncing node has no
+ * validated ledger, so there is no index to report: the read fails instead of
+ * returning a stale/default number, the same "a failed read is never shown as
+ * current" rule `fetchServerReserves` already follows. */
+export async function fetchValidatedLedgerIndex(network: NetworkId, node?: string): Promise<number> {
+  const client = await getXrplClient(network, node)
+  const res = await client.request({ command: 'server_state' })
+  const vl = res.result.state.validated_ledger
+  if (vl?.seq == null) {
+    throw new Error('The node has no validated ledger, so the validated ledger index could not be read.')
+  }
+  return vl.seq
+}
+
 /** Wraps `fee` for the current recommended open-ledger fee, in drops. */
 export async function fetchRecommendedFeeDrops(network: NetworkId, node?: string): Promise<string> {
   const client = await getXrplClient(network, node)

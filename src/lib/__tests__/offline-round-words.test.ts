@@ -339,4 +339,11 @@ describe('Offline-builds round words (OS-FR-11, OS-FR-13 to OS-FR-16)', () => {
     expect(Object.keys(W)).not.toContain('I_KNOW_THE_RESULT')
     expect(Object.keys(W)).not.toContain('CANCEL_THIS_TRANSACTION')
   })
+
+  // Story 19 (CAP-23): the Transmitter-only validity-window strip. P-51 is already
+  // covered above (it is reused, not redefined); this is its two new words.
+  it('story 19: P-80 and P-81 hold the approved words', () => {
+    expect(row('P-80')).toContain(quoted(W.LAST_VALIDATED_LEDGER))
+    expect(row('P-81')).toContain(quoted(W.LEDGERS_UNTIL_TIME_LIMIT))
+  })
 })

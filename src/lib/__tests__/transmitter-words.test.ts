@@ -30,7 +30,11 @@ describe('Transmitter words (OS-FR-3, OS-FR-4, OS-FR-9, OS-FR-22)', () => {
     ['P-25', W.CHECK_LIST.signature],
     ['P-25', W.CHECK_LIST.account],
     ['P-25', W.CHECK_LIST.network],
-    ['P-25', W.CHECK_LIST.timeLimit],
+    // CHECK_LIST.timeLimit was dropped by story 19 (CAP-23): round-guide.md's own later rule,
+    // "On the Transmit page, the P-25 'Time limit' line is P-51", replaces it with
+    // `offline-round-words.ts`'s `VALID_UNTIL_LEDGER` directly — covered by that file's own
+    // test, not this one. EXPERIENCE.md's P-25 row is left unedited (an approved string), so
+    // it is no longer compared against a `CHECK_LIST` field here.
     ['P-82', W.CHECK_LIST.networkNotChecked],
     ['P-27', W.CONFIRM_ACCOUNT],
     ['P-36', W.WRONG_KIND],

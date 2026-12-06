@@ -18,6 +18,7 @@ import { ReadingValue } from '@/components/wallet/ReadingValue'
 import { QueryErrorState } from '@/components/wallet/QueryErrorState'
 import { TrustLineRow } from '@/components/wallet/TrustLineRow'
 import { ReadyView, ResultView } from '@/components/wallet/TransmitStep'
+import { ValidityWindowStrip } from '@/components/wallet/ValidityWindowStrip'
 import { readySigned, sendReady, type Ready } from '@/lib/transmit-step'
 import { WRAPPING_KEYS } from '@/components/wallet/wrapping-keys'
 import { useAccountState } from '@/hooks/useAccountState'
@@ -157,6 +158,17 @@ export function TransmitterNewTransaction({ wallet, address, onBack }: { wallet:
 
 type Page = { kind: 'progress' } | { kind: 'step'; id: number } | { kind: 'wait'; id: number }
 
+/** Story 19 (CAP-23): the `LastLedgerSequence` the validity-window strip needs, for every
+ * phase but the terminal outcome (which never shows the strip). `made.tx` is a
+ * `Record<string, unknown>` (`transmitter-build.ts`), so this is read behind a `typeof`
+ * guard rather than asserted — `makeUnsigned` always sets it as a number, but the strip's
+ * own display layer never trusts that without checking. */
+function lastLedgerSequenceOf(phase: TransmitterBuildsRound['phase']): number | null {
+  if (phase.name === 'result') return null
+  if (phase.name === 'unsigned') return typeof phase.made.tx.LastLedgerSequence === 'number' ? phase.made.tx.LastLedgerSequence : null
+  return phase.ready.checked.lastLedgerSequence
+}
+
 /**
  * The round guide's own view for the Transmitter (round-guide.md, story 18). Opens on the
  * progress page on an ordinary mount (round-guide.md's Story 18 browser check: "Its table shows 5
@@ -196,10 +208,25 @@ function RoundView({ wallet, round, onBack }: { wallet: TransmitterMeta; round: 
     setPage(row?.kind === 'wait' ? { kind: 'wait', id } : { kind: 'step', id })
   }
 
+  // Story 19 (CAP-23, round-guide.md): the progress page shows the strip from the moment the
+  // round is created (`phase.name === 'unsigned'`, "from step 2") through 'ready'/'sending',
+  // never on the terminal outcome.
+  const lastLedgerSequence = round.phase.name === 'result' ? null : lastLedgerSequenceOf(round.phase)
+
   return (
     <div className={`flex min-w-0 flex-col gap-3 ${WRAPPING_KEYS}`}>
       {page.kind === 'progress' ? (
-        <StepTable pageTitle={TRANSMITTER_SCREENS.newTransaction.title} table={TRANSMITTER_BUILDS_TRANSMITTER_STEPS} now={round.now} onPressRow={onPressRow} />
+        <StepTable
+          pageTitle={TRANSMITTER_SCREENS.newTransaction.title}
+          table={TRANSMITTER_BUILDS_TRANSMITTER_STEPS}
+          now={round.now}
+          onPressRow={onPressRow}
+          beforeTable={
+            lastLedgerSequence !== null && (
+              <ValidityWindowStrip lastLedgerSequence={lastLedgerSequence} network={wallet.network} node={wallet.node} />
+            )
+          }
+        />
       ) : page.kind === 'wait' ? (
         <WaitStepPage
           now={3}
@@ -348,10 +375,12 @@ function Step5Send({ wallet, round, onBack }: { wallet: TransmitterMeta; round: 
       <ReadyView
         ready={ready}
         network={wallet.network}
+        node={wallet.node}
         sending={round.phase.name === 'sending'}
         headingRef={headingRef}
         headingId="tx-ready"
         onSend={() => void send(ready)}
+        showValidityWindow
       />
       <BackToSteps onBack={onBack} apart />
     </StepPage>

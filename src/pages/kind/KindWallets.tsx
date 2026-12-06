@@ -26,7 +26,11 @@ const SETTINGS = { value: 'wallet', label: 'Local settings' } as const
  * and the routed task screens in place of the tabs. It mounts no ledger hook
  * itself (OS-FR-1, CAP-1). An Offline Wallet's screens never ask the pool for a
  * client; a Transmitter's Transmit asks for one only to answer a request or to
- * send (story 6), and its Synced screens read through their own hooks.
+ * send (story 6), and its Synced screens read through their own hooks — one
+ * narrow, scoped exception (story 19, CAP-23): the validity-window strip's own
+ * polling hook, mounted only while the strip itself is on screen (a round in
+ * progress past the points round-guide.md names, or the Transmit page), never
+ * app-wide or Transmit-screen-wide.
  *
  * Focus mode (round-guide.md "Focus mode", story 17): while a round view is
  * mounted and active (`useRoundFocus()`), the function selector (`TabsList`) is

@@ -89,8 +89,12 @@ function OnlineWallet() {
  * (its Account, History and live updates, for the Synced address) mount them; an
  * Offline Wallet and an unsynced Transmitter never ask the pool for a client
  * (OS-FR-1, OS-FR-4). Transmit reads the ledger only when it answers a scanned
- * request (story 6) or when Send is pressed, never through a hook. The lifecycle hooks,
- * chassis, header, skip link and main region live in `AppShell` (AD-31). */
+ * request (story 6) or when Send is pressed, never through a hook — one narrow,
+ * scoped exception (story 19, CAP-23): the validity-window strip's own polling hook
+ * (`ValidityWindowStrip.tsx`), mounted, and therefore polling, only while the strip
+ * itself is on screen (a round in progress past the points round-guide.md names, or
+ * the Transmit page). The lifecycle hooks, chassis, header, skip link and main
+ * region live in `AppShell` (AD-31). */
 export function Main() {
   const wallet = useActiveWallet()
   const open = useWalletIsOpen(wallet?.id)

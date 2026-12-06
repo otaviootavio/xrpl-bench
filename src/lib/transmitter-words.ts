@@ -31,7 +31,12 @@ export const SAME_ADDRESS_TRANSMITTER_HERE =
 /** P-48, first line: the Transmitter's This wallet plate. */
 export const NO_KEY = 'This wallet has no key. It cannot sign.'
 
-/** P-25: the Transmit step check list. */
+/** P-25: the Transmit step check list. Its "Time limit" line was retired by story 19
+ * (CAP-23, round-guide.md): "On the Transmit page, the P-25 'Time limit' line is P-51" —
+ * `ReadyView` renders `offline-round-words.ts`'s `VALID_UNTIL_LEDGER` there directly, not
+ * a field of this object (EXPERIENCE.md's own P-25 row still literally reads "Time limit:
+ * valid until ledger {n}"; that row is an approved string, left unedited — see
+ * `transmitter-words.test.ts` for why this line is deliberately no longer checked against it). */
 export const CHECK_LIST = {
   signature: 'Signature: correct',
   account: 'Account: {address}, correct',
@@ -39,7 +44,6 @@ export const CHECK_LIST = {
   /** P-82 (story 15, CAP-21): in place of `network` wherever P-74 shows — the payload names
    * no Network at all, so this Wallet's own is assumed, not checked. */
   networkNotChecked: 'Network: {Network}, not checked',
-  timeLimit: 'Time limit: valid until ledger {n}',
 } as const
 
 /** P-27: no expected Account (unsynced, not an answered request). */

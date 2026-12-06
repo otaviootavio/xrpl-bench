@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * `answerRequest` (its reads are pinned in `answer-request.test.ts`) and the
  * ledger call `transmitSignedTransaction`.
  */
-const h = vi.hoisted(() => ({ transmit: vi.fn(), answer: vi.fn() }))
+const h = vi.hoisted(() => ({ transmit: vi.fn(), answer: vi.fn(), useValidated: vi.fn() }))
 vi.mock('@/lib/xrpl/writes', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/xrpl/writes')>()
   return { ...real, transmitSignedTransaction: (...a: unknown[]) => h.transmit(...a) }
@@ -19,6 +19,13 @@ vi.mock('@/lib/xrpl/writes', async (importOriginal) => {
 vi.mock('@/lib/answer-request', () => ({ answerRequest: (...a: unknown[]) => h.answer(...a) }))
 vi.mock('@/hooks/usePrompts', () => ({ usePrompts: () => ({ pin: async () => null }) }))
 vi.mock('idb-keyval', () => ({ get: async () => undefined, set: async () => {}, del: async () => {} }))
+// Story 19 (CAP-23): once the round reaches 'ready'/'sending' the progress page and Step5Send
+// mount the validity-window strip, which polls the ledger through its own hook. A spy, not a
+// fixed literal, so a test can assert the exact (network, node) the strip's own hook was called
+// with — proving `ValidityWindowStrip`'s `node` prop actually reaches it at Step5Send's own call
+// site, not only that the gating shows or hides the strip (review finding, story 19 review round
+// one).
+vi.mock('@/hooks/useValidatedLedgerIndex', () => ({ useValidatedLedgerIndex: (...a: unknown[]) => h.useValidated(...a) }))
 
 import { TransmitScreen } from '../TransmitScreen'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -94,6 +101,11 @@ async function openSend() {
 beforeEach(() => {
   h.transmit.mockReset()
   h.answer.mockReset()
+  // A fresh, non-stale read by default: `dataUpdatedAt` computed per call (not a captured
+  // literal), so the strip's sub-block renders at every point this suite reaches it, however
+  // much real wall-clock time the surrounding test takes.
+  h.useValidated.mockReset()
+  h.useValidated.mockImplementation(() => ({ data: 4171, isError: false, dataUpdatedAt: Date.now() }))
   resetTransmitterRounds()
   // Story 18 drive-by fix: `answer()`/`Step5Send.send()` check the wallet's lock is still open
   // immediately before writing a round, matching this story's own new round-creating writes.
@@ -398,5 +410,45 @@ describe('after an answer, the Transmit step expects the request\'s Account (OS-
     await act(async () => finish({ status: 'validated', hash: 'H', resultCode: 'tesSUCCESS', ledgerIndex: 4001 }))
     // The write bailed: the round is never moved to 'result' (or anywhere else) after the lock closed.
     expect(transmitterRoundOf(unsynced.id)!.phase.name).toBe('sending')
+  })
+
+  it('story 19 (CAP-23): no strip on the progress page while the round is "answered" (steps 1 to 3); it appears once the round reaches "ready"', async () => {
+    h.answer.mockResolvedValue(answered())
+    mount()
+    paste(REQUEST)
+    await waitFor(() => expect(screen.getByRole('table')).toBeTruthy())
+    expect(transmitterRoundOf(unsynced.id)?.phase.name).toBe('answered')
+    expect(screen.queryByText(/Valid until ledger/)).toBeNull()
+
+    await toSignedScanner()
+    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
+    // The passing scan moves the round to 'ready' and dwells back to the progress page.
+    await waitFor(() => expect(transmitterRoundOf(unsynced.id)?.phase.name).toBe('ready'), { timeout: 2000 })
+    await waitFor(() => expect(screen.getByText('Valid until ledger 4321')).toBeTruthy())
+    expect(screen.getByText('150 ledgers until the time limit')).toBeTruthy()
+    expect(screen.getByText('Last validated ledger: 4171')).toBeTruthy()
+  })
+
+  it('story 19 (CAP-23): Step5Send\'s own ReadyView shows the strip\'s sub-block too, with the Wallet\'s own Node (not the progress page\'s props by coincidence)', async () => {
+    const node = 'wss://custom.example.com'
+    const wallet = { ...unsynced, node }
+    h.answer.mockResolvedValue(answered())
+    useAppStore.setState({ wallets: [wallet], openLocks: { L: { key: {} as CryptoKey, autoLockMinutes: 5 } } } as never)
+    mount(wallet)
+    paste(REQUEST)
+    await toSignedScanner()
+    paste(encodeSigned({ network: 'testnet', txBlob: GOOD }).text)
+    // The dwell completes and the progress page replaces the scanner.
+    await waitFor(() => expect(screen.getByRole('table')).toBeTruthy(), { timeout: 2000 })
+    // Progress page: the hook already ran with this Wallet's Node.
+    expect(screen.getByText('Last validated ledger: 4171')).toBeTruthy()
+    expect(h.useValidated.mock.calls.at(-1)).toEqual(['testnet', node])
+    fireEvent.click(await screen.findByRole('button', { name: 'Send the transaction' }))
+    // Step5Send's own ReadyView: `showValidityWindow` is true and `node` reaches the hook here
+    // too — a regression that dropped either prop at this one call site would pass every other
+    // test in this file silently (both were stale-mocked before this test existed).
+    expect(await screen.findByText('150 ledgers until the time limit')).toBeTruthy()
+    expect(screen.getByText('Last validated ledger: 4171')).toBeTruthy()
+    expect(h.useValidated.mock.calls.at(-1)).toEqual(['testnet', node])
   })
 })

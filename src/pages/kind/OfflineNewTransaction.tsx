@@ -292,13 +292,17 @@ function Step4Scan({ wallet, round, onRead, onBack }: { wallet: KeyWalletMeta; r
   // this page is no longer the one on screen.
   const mountedRef = useRef(true)
   const dwellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Written in the effect body too (not only its cleanup): StrictMode's dev-only double-invoke
+    // of effects on mount runs this cleanup once before the final effect run, which would
+    // otherwise leave `mountedRef.current` stuck at `false` for the rest of this mount (story 19
+    // drive-by fix, matching story 18's own two new instances of this same guard).
+    mountedRef.current = true
+    return () => {
       mountedRef.current = false
       if (dwellTimerRef.current) clearTimeout(dwellTimerRef.current)
-    },
-    [],
-  )
+    }
+  }, [])
   useWakeLock(true)
 
   async function onPayload(scanned: string) {

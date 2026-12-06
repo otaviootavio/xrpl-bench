@@ -90,7 +90,13 @@ describe('Transmit on a Synced Transmitter (OS-FR-9)', () => {
     expect(await screen.findByText('Signature: correct')).toBeTruthy()
     expect(screen.getByText(`Account: ${master.address}, correct`)).toBeTruthy()
     expect(screen.getByText('Network: Testnet')).toBeTruthy()
-    expect(screen.getByText('Time limit: valid until ledger 4321')).toBeTruthy()
+    // Story 19 (CAP-23): the P-25 "Time limit" line is P-51 ("Valid until ledger {n}"), with
+    // no strip sub-block here (this is the pre-round cold-paste ReadyView, showValidityWindow false).
+    expect(screen.getByText('Valid until ledger 4321')).toBeTruthy()
+    // No strip sub-block on the pre-round cold-paste ReadyView: `showValidityWindow` is false,
+    // so `ValidityWindowStrip` (and its own ledger poll) never mounts here at all.
+    expect(screen.queryByText(/ledgers until the time limit/)).toBeNull()
+    expect(screen.queryByText(/Last validated ledger/)).toBeNull()
     expect(screen.getByText(signed.hash)).toBeTruthy()
     expect(screen.getByText('Destination')).toBeTruthy()
     expect(h.transmit).not.toHaveBeenCalled()

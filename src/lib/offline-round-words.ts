@@ -41,6 +41,16 @@ export const SIGNING_FOR = 'You are signing for {Network}'
 export const TIME_LIMIT_TEN_MINUTES = 'Time limit: approximately 10 minutes'
 export const VALID_UNTIL_LEDGER = 'Valid until ledger {n}'
 
+/**
+ * Story 19 (CAP-23, round-guide.md "Validity window"): the Transmitter-only
+ * validity-window strip's own two new words, beside P-51 above (reused there,
+ * not redefined). `P-80` is the last-validated-ledger line; `P-81` sits beside
+ * the lamp and is used verbatim even when `n` is 1 (no singular-form special
+ * case — an approved string is never reworded for grammar).
+ */
+export const LAST_VALIDATED_LEDGER = 'Last validated ledger: {n}'
+export const LEDGERS_UNTIL_TIME_LIMIT = '{n} ledgers until the time limit'
+
 /** P-14: the highest-seen ledger warning, one of the two first lines, then the third. */
 export const LEDGER_LOWER = 'The ledger index is lower than an index that this wallet received before.'
 export const LEDGER_TOO_HIGH = 'The ledger index is too high for the time since the last index.'

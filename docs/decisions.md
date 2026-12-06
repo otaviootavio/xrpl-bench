@@ -23,7 +23,7 @@ These close out the open questions raised in the earlier gap analysis, so they d
 | Gap | Decision |
 |---|---|
 | First-time-destination warning | **Yes, ship it.** Any send whose (network, address, destination tag) is not already recorded in the local address book shows a "you haven't sent here before" confirmation step. A known address sent to with a tag it was never paid with is new, and so is one sent to without a tag when it was only ever paid with one; so is a pair recorded only on the other network. An entry saved before entries recorded their network silences the warning on no network. Identity is AD-6 (`_bmad-output/planning-artifacts/architecture/architecture-xrpl-wallet-2026-09-12/ARCHITECTURE-SPINE.md`), owned by `src/store/address-book.ts`. |
-| Address book | **Yes, shipped (Epic 9).** Local-only, no on-chain component. Every validated send records the counterparty it paid (network, address, tag) automatically; the app writes no labels and has no add/edit/delete controls. Settings lists every network's entries. Pre-existing entries are kept and shown with their network and (if tagless) tag as "Not recorded". The persisted version stays 0 so an older build still reads the slice instead of discarding it; a rollback can only drop the recorded network, which turns entries back into unrecorded ones (more warnings, never fewer). |
+| Address book | **Yes, shipped (Epic 9).** Local-only, no on-chain component. Every validated send records the counterparty it paid (network, address, tag) automatically; the app writes no labels and has no add/edit/delete controls. Each Wallet has its own book (AD-50), stored as a map keyed by Wallet id; a send reads and writes only the sending Wallet's list, and removing a Wallet deletes its list. The Local settings tab lists that Wallet's entries on every network (first 10, then "Show all N"); `/settings` lists none. An old array-shaped book reads as empty (no migration). Pre-existing entries are kept and shown with their network and (if tagless) tag as "Not recorded". The persisted version stays 0 so an older build still reads the slice instead of discarding it; a rollback can only drop the recorded network, which turns entries back into unrecorded ones (more warnings, never fewer). |
 | Auto-lock timeout | Default **5 minutes** of inactivity; user-configurable to 1/5/15/30 min. Immediate lock on app backgrounding on mobile; on desktop a **30-second grace window** applies instead (see §5, 2026-09-01). |
 | Failed unlock attempts | Exponential backoff starting at the 3rd failed passkey/PIN attempt; after 8 consecutive failures, the wallet requires full re-import via seed (no silent unlimited retry). |
 | Non-biometric fallback for unlock | **Mandatory**, not optional: an app-level password/PIN is set during onboarding alongside the passkey, for environments with no platform authenticator. Passkey is preferred; PIN is the guaranteed fallback. *Planned to be superseded — see §15.* |
@@ -279,6 +279,15 @@ this failure was in the *generic* primitives, which that rule does not name —
 so the rule now reads: **no component, generic or bespoke, suppresses or
 recolors the platform focus indicator.**
 
+**The one exception: the skip link's reveal.** The skip link in `Main.tsx` is
+`sr-only` until it is focused, and its `focus:` utilities (`not-sr-only`,
+position, box, type) exist only to make it appear. `:focus-visible` cannot be
+that trigger, because a click-focus landing must reveal it too. They style
+visibility, never an indicator: no ring, no outline, no `outline-none`. A test
+pins that the link's classes contain neither. `grep -rnE "focus:|outline-none" src`
+therefore matches that one line and nothing else. Select items use Radix's
+`data-[highlighted]` state, not `focus:`.
+
 ### 6.4 Card titles are headings; controls are never hidden to convey state
 
 **Decision.** `CardTitle` renders an `<h2>` by default, with an `as` prop for
@@ -448,6 +457,26 @@ control — and a single-wallet, unfunded test account renders none of them.
 `docs/sprints/interface-sprints.md` now carries this as a standing verification
 prerequisite.
 
+**Amended (chooser story 6, AD-45).** The wallet picker `Select` is removed from
+the header, so the multi-wallet crush above can no longer occur there:
+switching wallets is the **Wallets** key (back to the chooser), then Open. The
+header now carries the nameplate, the Wallets key and, for an open lock only,
+the network plate and the Lock key, and still wraps onto its own row below `sm`.
+
+**Amended (chooser story 17, AD-32, AD-45).** The Settings wallet rows are gone
+with the rest of the per-wallet Settings content: the Wallets plate (Use this
+wallet, Reveal seed, Edit checks, Use on a network, Let another wallet sign,
+the master key, two-device signing, Node, Remove, Add wallet) and the Security
+plate (auto-lock, Lock now). Each lives once elsewhere — the chooser card (Open,
+Rename, Lock, Remove, Add wallet) or the Configure screen (checks and auto-lock,
+Seed, operating another account, other networks, Node, two-device signing) —
+and Settings, served only at `/settings` (the in-wallet tab is Local settings,
+not Settings), is the one `AppSettings` component: Version and
+updates, Remove all wallets from this device. The wrapping rule survives in
+Configure's keys. Story 17 deleted these entry points only after each Settings
+test was mapped to a Configure or chooser test (the mapping is attached to
+`_bmad-output/specs/spec-wallet-chooser/stories/17-settings-reduced-to-app-level.md`).
+
 ---
 
 ## 7. Decisions made during the 2026-09-01 visual-world replacement
@@ -490,6 +519,18 @@ off-screen with no affordance at both 320px and 390px — on a scene the owner
 called co-primary with desktop. §6.8's own goal (never shorten the labels, never
 clip a trigger) is better served by wrapping than by scrolling. A keypad of
 function keys is also more native to §7.1's world than a scrolling strip.
+
+**Amendment, 2026-10-18 (200% text at 320px).** Below `sm` the nav list is a
+wrapping flex of third-width triggers that cannot shrink under their own word,
+not a `minmax(0,1fr)` grid, which overprinted BALANCES / SEND / RECEIVE once a
+word outgrew its column. At 100% it is still two rows of three; at 200% text
+each word (about 165px) fills a 256px row, so the six functions stack one per
+row (367px tall). **Decided: that stack stays.** The condition is a layout about
+160px wide, the failure worth preventing there is a clipped or unreachable
+control, and all six are reachable and legible; a scroll was ruled out above,
+and a bottom bar or menu would put every function behind a tap to relieve a
+layout nobody uses day to day. Revisit only if the stack is reported as a
+problem at a size people actually use.
 
 `variant="inline"` remains for compact filter rows (History's sent/received),
 which are a different control and must not stretch to six columns.
@@ -1140,6 +1181,10 @@ test runner cannot resolve at all, mockable or not — behind a one-line
 indirection, `src/lib/sw-register.ts`; the hook now imports `registerSW` from
 there instead of the virtual module directly.
 
+**Amended (chooser story 17, AD-45; Epic 23 story 1).** `SettingsTab` no longer exists, and the in-wallet Settings tab is now the Local settings tab (named "Wallet" when first built; this wallet's own settings; the Configure screen, route and header key are retired with no alias). `AppSettings` (Version and updates, Remove all; the Address Book moved to the Wallet tab in Epic 23 story 2) is served by `/settings` only. **Epic 23 story 3:** the chooser key and the `/settings` page are named "Global settings" (first built as "XRPL Bench", h1 "XRPL Bench settings"), the Remove all plate is "All wallets on this device" with the wallet count and the App PIN stated, and the update marker moved to the wallet header's Wallets key ("Wallets, update available", open or locked wallet; applying stays in `/settings`). `useAppUpdate` is now called
+from `useUpdateMarker` and `AppSettings`; the per-release module-scoped notice
+guard and the pre-unlock build stamp (§10.2) are unchanged.
+
 ### 10.3 A fourth thing found, not a story gap but a promotion-pipeline bug
 
 Promoting this pass's work from `dev` to `stage` hit a real blocker, discovered
@@ -1488,8 +1533,8 @@ its passkey, and the confirm dialog names which. A copy-guard test bans wording
 that calls a key unrevealable: the Seed is revealable behind its checks.
 
 **Editing a Wallet's checks (story 8, 2026-10-11).** `keystore.editChecks` is the
-one edit (FR-73, AD-28); `sealSeedUnderSigningCheck` stays only as the legacy
-passkey-only write and nothing new calls it. `policy.ts` resolves the result of a
+one edit (FR-73, AD-28); `sealSeedUnderSigningCheck` stayed only as the legacy
+passkey-only write and nothing new called it (deleted 2026-11-02 with the legacy lock, FR-95, AD-52). `policy.ts` resolves the result of a
 request (`resolveEdit`), judges it with the same `checkWalletRequest` creation uses,
 and renders the dialog's answers (`describeEditOptions`, `olderBuildCannotOpen`); a
 Passkey-Derived Wallet's Signing Check, and every Wallet's Seed Method and
@@ -1511,6 +1556,11 @@ authenticator.
 
 ### 15.1 Controlling Wallet and Regular Key (story 9; AD-18, AD-29)
 
+**Retired (offline signing story 12, 2026-11-15; OS-FR-19).** `addControlledView`,
+`lib/control.ts` and the controlled view are gone. A stored view with `accountAddress`
+is dropped, not converted (FR-95): not listed, signs nothing. A key signs for another
+Account through `WalletView.signsFor` (OS-FR-20). Kept below as the record.
+
 A Wallet's view may carry `accountAddress`: the Account its key operates as a Regular
 Key. `WalletMeta.address` is that Account (else the Seed's own address) and is the only
 ledger identity every read, query key, send, receive and teardown uses;
@@ -1525,6 +1575,10 @@ guard from `fetchAccountStateFresh` (staleTime 0, same key), not the 15-second
 cache. Duplicate `(network, account, key)` views are refused. No IndexedDB version bump.
 
 ### 15.2 Account Master Key off and on (story 10; AD-29, FR-77)
+
+**Retired (offline signing story 12; OS-FR-21).** `lib/master-key.ts` and
+`MasterKeyControl.tsx` are gone; the Key state plate (`KeysPlate.tsx`,
+`lib/key-actions.ts`) warns and never refuses. Kept below as the record.
 
 `lib/master-key.ts` owns the rule: `masterKeyStatus` is `on`, `off` or `unknown` (an
 errored or loading read, or an Account not on the ledger), read from `account_info`
@@ -1544,6 +1598,13 @@ Not verified against a real ledger: a Testnet disable and re-enable remains to b
 
 
 ### 15.3 Two-device signing by QR (story 11; AD-30, FR-78)
+
+**Retired (offline signing story 12; OS-FR-19).** `lib/two-device.ts`,
+`TwoDeviceSign.tsx`, `prepareUnsigned`, `submitSignedBlob` and the
+`xrplbench:1:<u|s>:` form are gone; at the Transmit step such a code is answered as
+from a version this one does not understand, and the offline screens answer P-17's
+malformed reason. The offline routes and the Transmit step replace it. Kept below
+as the record.
 
 `lib/qr-codec.ts` is the only definition of either payload: `xrplbench:1:u:<base64url
 JSON {v, network_id, tx}>` and `xrplbench:1:s:<base64url JSON {v, tx_blob}>`. It is a
@@ -1566,3 +1627,57 @@ the blob is never resubmitted. Scanning is `BarcodeDetector` over `getUserMedia`
 browser has both; otherwise, and always, the dialog takes the payload as pasted text. No new
 dependency; a scanner library (jsQR) would need an owner decision. Not verified: a real
 camera scan, or a Testnet round trip between two browser profiles.
+
+---
+
+## 16. A validated write whose result cannot be read is `unknown`, never failed
+
+Decided 2026-11-05, in
+`_bmad-output/implementation-artifacts/spec-deferred-small-fixes-a.md` and
+`spec-deferred-small-fixes-b-trust-lines-reserve-fee.md` (PR #63). This adds an
+outcome next to §5.5's `claimed`; it does not change §5.5 or §14.
+
+**The outcome.** `submitAndClassify` (`writes.ts`) returns
+`{ status: 'unknown', hash }` when `submitAndWait` answers with a validated
+transaction whose `meta` is missing, not an object (binary meta), or has no
+non-empty `TransactionResult`. It is not `failed`: the transaction is in a
+validated ledger and may have done what was asked, so reading it as a failure
+invites a resend that pays twice.
+
+**How it is shown.** One sentence, `UNKNOWN_OUTCOME_WORDS` in
+`result-codes.ts` ("Outcome unknown. … Check it by its hash before trying
+again."), followed by the hash. It is a warning, never an error. The caller
+refreshes the account-scoped reads (Send also refreshes the destination check,
+which the payment may have activated) and never resubmits; Trust lines closes
+its sheet so one more click cannot pay a second fee. Setting a Regular Key
+(`control.ts`), turning the Account Master Key off or on (`master-key.ts`) and
+two-device signing (`two-device.ts`) map `unknown` to their existing
+`unconfirmed` result, whose "check again" re-reads the ledger.
+
+**History.** `reads.ts` keeps a validated row whose result cannot be read and
+marks it `resultCode: 'unknown'`; `TxStatusBadge` shows it as "Result not read"
+in the caution tone. It is never `''`, which reads as "Failed", and never
+skipped, which would make the page look complete when it is not. An
+unvalidated row with no result stays Pending.
+
+---
+
+## 17. Dialog footers: sheet scroll padding, and keys that wrap
+
+Decided 2026-11-05, in `spec-deferred-small-fixes-b-trust-lines-reserve-fee.md`
+(PR #63) and `spec-batch2-d-footer-wrap-and-unknown-record.md`.
+
+**Sheet scroll padding.** Below `sm` a sheet's footer sticks to the bottom of
+its scrolling body, so the body (`data-slot="dialog-body"`) carries
+`scroll-pb-24`: an element scrolled into view by keyboard focus lands above the
+footer, not under it (WCAG 2.4.11, Focus Not Obscured).
+
+**Footer keys wrap.** Every key that is a direct child of a `DialogFooter`
+(`data-slot="button"`, so an `asChild` link too), in a sheet or a plain dialog
+and at every width, wraps its label, centred, and grows in height, as
+`ScreenFooter`'s keys do: `h-auto`, `min-h-9` (`min-h-11` on a coarse pointer),
+`whitespace-normal`, `py-1.5`, `text-center`. The shared `Button`'s defaults
+are unchanged outside dialog footers. The intent is that a one-line key keeps
+its usual height and a long label at 320px with 200% text is never cut off and
+never pushes the sheet body sideways; those layout results are checked by the
+browser pass, not by the gates.

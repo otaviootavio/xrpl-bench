@@ -8,8 +8,8 @@ import { cn } from '@/lib/utils'
  *
  * Every variant is a physical key on the instrument's face: a raised cap with a
  * light top edge and a shadow under it, an engraved legend cut into the cap,
- * and real travel when pressed. Nothing here styles `:focus` or sets
- * `outline-none` — the browser's own two-tone ring is the focus indicator
+ * and real travel when pressed. Nothing here styles the focus state or
+ * removes the outline — the browser's own two-tone ring is the focus indicator
  * (docs/decisions.md §6.3).
  *
  * `destructive` is the saturated red fill and, like `commit`, is reserved for
@@ -73,10 +73,10 @@ const buttonVariants = cva(
         link: 'border-transparent normal-case tracking-normal text-foreground underline underline-offset-4 hover:text-text-warning',
       },
       size: {
-        default: 'h-9 px-4 text-[0.8125rem]',
-        sm: 'h-8 px-3 text-[0.6875rem]',
-        lg: 'h-11 px-6 text-sm',
-        icon: 'h-9 w-9 px-0',
+        default: 'h-9 px-4 text-[0.8125rem] pointer-coarse:h-11 pointer-coarse:text-base',
+        sm: 'h-8 px-3 text-[0.6875rem] pointer-coarse:h-11 pointer-coarse:text-base',
+        lg: 'h-11 px-6 text-sm pointer-coarse:text-base',
+        icon: 'h-9 w-9 px-0 pointer-coarse:size-11',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

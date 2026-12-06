@@ -82,19 +82,15 @@ vi.mock('idb', () => ({
   },
 }))
 
-import { setUpVaultAuth } from '../auth'
-import { LEGACY_LOCK_ID } from '../db'
 import { openLock } from '../lock'
 import { seedSalt } from '../derive'
 import {
   createDerivedWallet,
-  addNetworkView,
   createStoredWallet,
-  listWallets,
+  listKeyWallets as listWallets,
   openSigner,
   restorePasskeyWallet,
   revealSeed,
-  sealSeedUnderSigningCheck,
   type CreateDerivedWalletInput,
   type Prompts,
 } from '../keystore'
@@ -222,7 +218,6 @@ describe('a new passkey on Testnet', () => {
     expect(rec.sealedSeed).toBeUndefined()
     expect(rec.signing).toBeUndefined()
     expect(rec.lockId).toBe(meta.lockId)
-    expect(meta.lockId).not.toBe(LEGACY_LOCK_ID)
   })
 
   it('holds no Seed, entropy or PRF output anywhere in the vault', async () => {
@@ -347,10 +342,6 @@ describe('signing and reveal', () => {
     expect(failedAttempts()).toBe(before)
   })
 
-  it('a derived Wallet cannot be given a stored signing check', async () => {
-    const { meta, openKey } = ok(await createDerivedWallet(base, { pin: PIN }))
-    await expect(sealSeedUnderSigningCheck(meta.id, 'passkey', { openKey, prompts })).rejects.toThrow(/no stored Seed/)
-  })
 })
 
 describe('one passkey, one purpose per salt', () => {
@@ -538,13 +529,6 @@ describe('getRpId is the only rpId source', () => {
   })
 })
 
-describe('legacy vault set-up records the rpId of a new passkey', () => {
-  it('stores it on the vault meta', async () => {
-    await setUpVaultAuth('Me', PIN)
-    expect(h.state.stores.vault.get('vault').rpId).toBe('localhost')
-  })
-})
-
 describe('rpId recording and replay on the existing paths', () => {
   const stored = {
     label: 'Old',
@@ -575,16 +559,16 @@ describe('rpId recording and replay on the existing paths', () => {
     expect(auth.gets[0].publicKey).not.toHaveProperty('rpId')
   })
 
-  it("openLock('legacy', 'passkey') passes the vault meta's rpId, and none when it has none", async () => {
-    await setUpVaultAuth('Me', PIN)
+  it("openLock(<passkey lock>, 'passkey') passes the lock record's rpId, and none when it has none", async () => {
+    const { meta } = ok(await createStoredWallet({ ...stored, signing: 'standard', openCheck: 'passkey' }, { pin: PIN }))
     auth.gets = []
-    ok(await openLock(LEGACY_LOCK_ID, 'passkey'))
+    ok(await openLock(meta.lockId, 'passkey'))
     expect(auth.gets[0].publicKey.rpId).toBe('localhost')
-    const meta = h.state.stores.vault.get('vault')
-    delete meta.rpId
-    h.state.stores.vault.set('vault', meta)
+    const record = h.state.stores.vault.get(`lock:${meta.lockId}`)
+    delete record.rpId
+    h.state.stores.vault.set(`lock:${meta.lockId}`, record)
     auth.gets = []
-    ok(await openLock(LEGACY_LOCK_ID, 'passkey'))
+    ok(await openLock(meta.lockId, 'passkey'))
     expect(auth.gets[0].publicKey).not.toHaveProperty('rpId')
   })
 
@@ -596,24 +580,10 @@ describe('rpId recording and replay on the existing paths', () => {
   })
 })
 
-describe('a Mainnet view of a derived Seed goes through policy', () => {
-  it('is refused at a b-cdn.net origin, and when the origin is unknown', async () => {
-    const { meta } = ok(await createDerivedWallet(base, { pin: PIN }))
-    vi.stubGlobal('location', { hostname: 'x.b-cdn.net' })
-    await expect(addNetworkView(meta.id, 'mainnet')).rejects.toThrow(/temporary web address/)
-    vi.stubGlobal('location', { hostname: '' })
-    await expect(addNetworkView(meta.id, 'mainnet')).rejects.toThrow(/could not be determined/)
-    expect(recordOf(meta.id).views).toHaveLength(1)
-  })
-
-  it('is allowed on a custom domain with an App PIN Open Check, and refused for a passkey-only one', async () => {
-    const pinned = ok(await createDerivedWallet(base, { pin: PIN }))
-    const passkeyOnly = ok(await createDerivedWallet({ ...base, openCheck: 'passkey' }))
-    vi.stubGlobal('location', { hostname: 'wallet.example.com' })
-    expect((await addNetworkView(pinned.meta.id, 'mainnet')).network).toBe('mainnet')
-    await expect(addNetworkView(passkeyOnly.meta.id, 'mainnet')).rejects.toThrow(/written, confirmed Seed/)
-    // Testnet-to-Devnet is unaffected at any origin.
-    vi.stubGlobal('location', { hostname: 'x.b-cdn.net' })
-    expect((await addNetworkView(passkeyOnly.meta.id, 'devnet')).network).toBe('devnet')
+describe('the name of a new Seed (AD-42, chooser story 11)', () => {
+  it('an empty or taken label becomes the auto-suffixed default, as for a Stored Seed', async () => {
+    const first = ok(await createDerivedWallet({ ...base, label: '' }, { pin: PIN })).meta
+    const second = ok(await createDerivedWallet({ ...base, label: 'wallet' }, { pin: PIN })).meta
+    expect([first.label, second.label]).toEqual(['Wallet', 'Wallet 2'])
   })
 })

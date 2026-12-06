@@ -2,6 +2,10 @@ import { useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAppStore } from '@/store/app-store'
 import { removeLockedAccountData } from '@/lib/teardown'
+import { eraseRoundsOfLocks } from '@/lib/offline-round'
+import { eraseTransmitterRoundsOfLocks } from '@/lib/transmitter-round'
+import { eraseTransmitterBuildsRoundsOfLocks } from '@/lib/transmitter-builds-round'
+import { eraseOfflineSignRoundsOfLocks } from '@/lib/offline-sign-round'
 
 /**
  * Whenever a lock leaves the open set, remove the account-scoped query data of
@@ -30,6 +34,16 @@ export function useClearCacheOnLock() {
     const now = Object.keys(openLocks)
     const closed = previous.current.filter((id) => !now.includes(id))
     previous.current = now
-    if (closed.length > 0) removeLockedAccountData(queryClient, closed)
+    if (closed.length > 0) {
+      removeLockedAccountData(queryClient, closed)
+      // An Offline Wallet's kept Build, request ID and signed QR live only while
+      // its lock is open (OS-FR-13, OS-FR-16): a lock erases them.
+      eraseRoundsOfLocks(closed)
+      // A Transmitter's own round guide state (story 17) lives only while its lock is open too.
+      eraseTransmitterRoundsOfLocks(closed)
+      // The Transmitter-builds route's own two round stores (story 18): same rule, same lock.
+      eraseTransmitterBuildsRoundsOfLocks(closed)
+      eraseOfflineSignRoundsOfLocks(closed)
+    }
   }, [openLocks, queryClient])
 }

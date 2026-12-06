@@ -17,12 +17,10 @@ export type { SeedMethod }
  * | Testnet, Devnet | optional                  | any       |
  *
  * A floor applies to what is being created or edited. It never reaches back and
- * changes an existing Wallet: the legacy lock is not made weaker or stronger by
- * this module, and only an edit to its auto-lock is asked to meet the floor.
+ * changes an existing Wallet: only an edit is asked to meet the floor.
  */
 
-/** The Open Check a new lock may be created with. `either` is the legacy lock's
- * and cannot be created. */
+/** The Open Check a new lock may be created with. */
 export type NewOpenCheck = 'pin' | 'passkey' | 'none'
 
 export const MAINNET_MIN_AUTO_LOCK_MINUTES = 1
@@ -88,6 +86,9 @@ export interface WalletRequest {
    * anything is written (story 7). Without it, or `writtenSeedConfirmed`, a
    * Mainnet passkey-only Wallet is refused. Testnet and Devnet never ask. */
   canConfirmWrittenSeed?: boolean
+  /** The Seed comes from outside (an import): it may already hold funds this
+   * device cannot see, so it is held to at least Mainnet strength on every network. */
+  imported?: boolean
 }
 
 /** A Passkey-Derived Seed is bound to the domain it was made under. The preview
@@ -112,6 +113,8 @@ function derivedBlock(network: NetworkId, passkey: PasskeyCapability, origin: st
   if (network === 'mainnet' && isTemporaryOrigin(origin)) return { ok: false, reason: MAINNET_DERIVED_ORIGIN_REASON }
   return { ok: true }
 }
+export const IMPORT_NEEDS_OPEN_CHECK_REASON =
+  'An imported key may already hold funds this device cannot see, so it needs an Open Check on every network: choose the App PIN or a passkey.'
 export const NO_PRF_REASON = 'This device or browser cannot use a passkey to protect a wallet.'
 export const PRF_CHECKED_LATER_NOTE = 'Checked when the passkey is created.'
 export const WRITTEN_SEED_REASON =
@@ -152,6 +155,7 @@ export function checkWalletRequest(req: WalletRequest): PolicyVerdict {
   }
   const signing = checkSigningCheck(req.seedMethod, req.signing)
   if (!signing.ok) return signing
+  if (req.imported && req.openCheck === 'none') return { ok: false, reason: IMPORT_NEEDS_OPEN_CHECK_REASON }
   const lock = checkLockRequest(req)
   if (!lock.ok) return lock
   if (usesPasskey(req.openCheck, req.signing) && req.passkey === 'no') return { ok: false, reason: NO_PRF_REASON }
@@ -184,8 +188,10 @@ export interface OptionsContext {
    * existing Wallet): `writtenSeedRequired` is then false. */
   writtenSeedConfirmed?: boolean
   /** The networks of every Wallet on the lock the auto-lock answers apply to, when
-   * that is more than `network` (a lock shared by legacy Wallets). */
+   * that is more than `network` (a lock shared by several Wallets). */
   lockNetworks?: readonly NetworkId[]
+  /** The Seed comes from outside (an import): Open Check `none` is unavailable on every network. */
+  imported?: boolean
 }
 
 export interface DescribedOptions {
@@ -230,7 +236,9 @@ export function describeOptions(ctx: OptionsContext): DescribedOptions {
   const openCheck: Record<NewOpenCheck, OptionState> = {
     pin: { available: true },
     passkey: passkeyState(ctx.passkey),
-    none: fromVerdict(checkLockRequest({ network: ctx.network, openCheck: 'none', autoLockMinutes: MAINNET_MIN_AUTO_LOCK_MINUTES })),
+    none: ctx.imported
+      ? { available: false, reason: IMPORT_NEEDS_OPEN_CHECK_REASON }
+      : fromVerdict(checkLockRequest({ network: ctx.network, openCheck: 'none', autoLockMinutes: MAINNET_MIN_AUTO_LOCK_MINUTES })),
   }
   const signingFor = (kind: SigningKind): OptionState => {
     const allowed = checkSigningCheck(ctx.seedMethod, kind)
@@ -266,7 +274,7 @@ export const DERIVED_SIGNING_NOT_EDITABLE_REASON =
 
 export type PasskeyChoice = 'new' | 'existing'
 
-/** What a Wallet has now. `either` is the legacy lock's (a PIN or a passkey). */
+/** What a Wallet has now. */
 export interface CurrentChecks {
   seedMethod: SeedMethod
   openCheck: OpenCheck
@@ -289,8 +297,7 @@ export interface ResolvedEdit {
   autoLockChange: boolean
   /** True when any axis changes: nothing is asked and nothing written otherwise. */
   changed: boolean
-  /** The state the edit would leave, which is what the policy judges. `either`
-   * is not a passkey-only check, so it reads as the App PIN. */
+  /** The state the edit would leave, which is what the policy judges. */
   result: { openCheck: NewOpenCheck; signing: SigningKind; autoLockMinutes: number }
 }
 
@@ -306,7 +313,7 @@ export function resolveEdit(current: CurrentChecks, request: CheckEditRequest): 
     autoLockChange,
     changed: openChange || signingChange || autoLockChange,
     result: {
-      openCheck: openChange && open ? open.kind : current.openCheck === 'either' ? 'pin' : current.openCheck,
+      openCheck: openChange && open ? open.kind : current.openCheck,
       signing: signingChange && sign ? sign.kind : current.signing,
       autoLockMinutes: autoLockChange && request.autoLockMinutes !== undefined ? request.autoLockMinutes : current.autoLockMinutes,
     },
@@ -317,15 +324,6 @@ export function resolveEdit(current: CurrentChecks, request: CheckEditRequest): 
 export function checkEditAllowed(current: CurrentChecks, resolved: ResolvedEdit): PolicyVerdict {
   if (current.seedMethod === 'passkey-derived' && resolved.signingChange) return { ok: false, reason: DERIVED_SIGNING_NOT_EDITABLE_REASON }
   return { ok: true }
-}
-
-/** After an edit of this kind an older version of the app can no longer open the
- * Wallet: adding a Signing Check, or leaving the legacy lock (AD-23, AD-27). */
-export function olderBuildCannotOpen(
-  current: { lockIsLegacy: boolean; signing: SigningKind },
-  resolved: Pick<ResolvedEdit, 'openChange' | 'result'>,
-): boolean {
-  return (current.signing === 'standard' && resolved.result.signing !== 'standard') || (current.lockIsLegacy && resolved.openChange)
 }
 
 /** `describeOptions` for an edit. The Wallet's Signing Check answers are all

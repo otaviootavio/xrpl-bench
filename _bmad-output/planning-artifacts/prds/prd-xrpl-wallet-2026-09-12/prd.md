@@ -2,7 +2,7 @@
 title: XRPL Bench
 status: draft
 created: 2026-09-12
-updated: 2026-10-09
+updated: 2026-11-15
 ---
 
 # PRD: XRPL Bench
@@ -112,6 +112,8 @@ Full positioning, principles, and the reasoning behind each: `PRODUCT.md`.
   keys. Omnibus addresses are permanently out (§5); **multi-signing is a v1
   boundary rather than a closed door** — §6.2 files it as a future epic, and
   this section describes who v1 is not for, not who the product can never serve.
+  *Replaced by the Offline signing PRD §2.2 (`prds/prd-offline-signing-2026-11-07/prd.md`, built 2026-11-15): one
+  operator, but no longer one device.*
 
 ### 2.3 User Journeys
 
@@ -131,8 +133,14 @@ restated only to the depth an FR needs; the full set lives in
 - **Account** — an address that exists on-ledger. An address becomes an Account
   only on receiving at least the Base Reserve; there is no "create account"
   transaction.
-- **Active Wallet** — the one Wallet, of possibly several, that every read and
-  every write applies to. Exactly one at a time.
+- **Active Wallet** — the one Wallet, of possibly several, that the user last
+  chose to open. Every read and every write applies to it, and only while the
+  user is inside it. Exactly one at a time. *Planned (FR-14, FR-82): the
+  chooser opens on no Wallet.*
+- **Chooser** — *planned (FR-79).* The first screen: one card per Seed, showing
+  names and lock states only.
+- **Configure screen** — *planned (FR-88); to become the Wallet tab (FR-94).* One screen per open Wallet holding
+  everything that belongs to that Wallet alone.
 - **Account Master Key** — an XRPL Account's own master key pair, the one its
   address is derived from. Distinct from the app's **Master Key** below. Where a
   §4.14 FR asks "Will this wallet be controlled by a master key?", it means the
@@ -161,7 +169,9 @@ restated only to the depth an FR needs; the full set lives in
   a Wallet with a Signing Check is never decryptable by the session key.*
 - **Controlling Wallet** — a Wallet that holds the Account Master Key of an
   Account another Wallet operates through a Regular Key (FR-75). It can be on
-  this device or on an offline device that signs by QR.
+  this device or on an offline device that signs by QR. *Replaced by the Offline
+  signing PRD's Wallet kinds and "Signs for" (`prds/prd-offline-signing-2026-11-07/prd.md`, OS-FR-19, OS-FR-20; see its
+  §3 Glossary). Removed 2026-11-15; no controlled Wallet is migrated.*
 - **Node** — one RPC endpoint on one Network. *Planned (FR-61): chosen per
   Wallet, from a built-in list or added by the user.*
 - **Open Check** — *planned (FR-65).* The per-Wallet check that must pass before
@@ -312,6 +322,10 @@ The app locks after inactivity — default 5 minutes, user-configurable to
 1/5/15/30.
 - *Planned change (FR-65): auto-lock is set per Wallet. On Mainnet it is
   required and never below 1 minute.*
+- *Planned change (FR-83, FR-88): time spent on the chooser counts as
+  inactivity for every Wallet, and auto-lock is set on the Wallet's Configure
+  screen, not in Settings.* *Superseded in part by FR-95: no Wallet predates
+  per-Wallet locks, so no lock is shared and no count is stated.*
 
 #### FR-11: Auto-lock on backgrounding
 The app locks immediately on backgrounding on coarse-pointer devices, and after a
@@ -329,9 +343,11 @@ requirement exists to prevent.
   lives in the query cache, which this requirement covers.
 - Removal is different: FR-13 tears down that Wallet's persisted state as well,
   because the device is being handed over rather than locked.
+- *Planned (FR-83): leaving a Wallet for the chooser clears what the Wallet read
+  but does not lock it. Locking stays a separate action.*
 
 ### 4.3 Multi-Wallet Management
-*Detail: `docs/user-stories/multi-wallet-management.md`*
+*Detail: `docs/user-stories/multi-wallet-management.md`. FR-79 to FR-90: `_bmad-output/specs/spec-wallet-chooser/SPEC.md`. FR-91: planned, no spec yet. FR-92, FR-93, FR-94, FR-95: planned (2026-10-30, 2026-11-02).*
 
 #### FR-13: Add, list, and remove Wallets
 The user can hold several independent Wallets and remove any of them.
@@ -341,10 +357,20 @@ The user can hold several independent Wallets and remove any of them.
   it**, including locally stored labels. A flow that says everything is gone and
   leaves labelled addresses behind is the shared-device failure this exists to
   prevent.
+- *Planned change (FR-79 to FR-87): adding, renaming and removing a Wallet move
+  to the chooser. Removing the last Wallet also deletes the App PIN, since
+  nothing on the device uses it any more, and the confirm step says so.*
+- *Planned change (FR-94): removing a Wallet also removes that Wallet's Address
+  Book entries, and the confirm step says so.*
 
 #### FR-14: Exactly one Active Wallet
-Every read and every write applies to the Active Wallet.
+The Active Wallet is the one the user last chose to open. Every read and every
+write applies to the Wallet the user is inside, and to no other.
 - Switching Wallet never leaves data from the previous one on screen.
+- On the chooser no Wallet is read, so no Wallet's data is on screen.
+- *As built: the Active Wallet is also the one shown on every screen, with a
+  picker in the header to switch it. Planned change (FR-79, FR-82, FR-83): the
+  picker is removed. Switching is the Wallets key, then Open.*
 
 #### FR-15: Per-Wallet key isolation
 Each Wallet has independent key material; re-authentication is required only
@@ -352,6 +378,353 @@ when signing needs that Wallet's key.
 - *As built, signing never re-authenticates: the unlocked session key decrypts
   any Seed. Planned change (FR-66, FR-67): a Wallet with a Signing Check
   re-authenticates on every signature, and the session key cannot open its Seed.*
+
+#### FR-79: The app opens on a chooser
+Every launch lands on the chooser, whatever address the app was opened at,
+including a reload inside a Wallet.
+- It shows one card per Seed, in the order the Seeds were created, which never
+  changes with lock state or activity.
+- It reads only what the device already holds. It issues no ledger read and
+  shows no balance.
+- With no Wallet on the device, the first-run flow is shown instead (§4.1).
+- *Built (Epics 17 to 19).*
+
+#### FR-80: A failed read of the Wallet list is an error, never first run
+If the Wallets on the device, or the saved app state, cannot be read, the app
+says so, offers Retry, and shows neither the first-run flow nor an empty
+chooser.
+- Nothing is written, and no lock is opened, until a read has succeeded.
+- A read that succeeded and found no Wallet is first run (FR-79). Only that
+  case is.
+- This is FR-59's rule applied to the Wallet list.
+
+#### FR-81: A locked Wallet is a name and nothing else
+*Planned change (FR-93, decided 2026-11-02): a card, locked or open, shows its name, its address and its Network, with the Mainnet "Real funds" stamp where it applies. Nothing else shows while locked: no Node, no kind of check, no balance. Trade-off: someone who sees the screen learns the address and the Network, never a key. The "looks like a locked Testnet Wallet" bullet and the "row per network" bullet end with it.*
+
+On the chooser a Wallet whose lock is closed shows its name, that it is
+locked, and nothing more: no address, no network, no Node, no kind of check.
+- A locked Mainnet Wallet looks like a locked Testnet Wallet. Telling them
+  apart needs the lock open.
+- An open Wallet shows, for each network it is on, the network word, a stamp
+  where one applies (Mainnet "Real funds", Devnet "Not stable") and its address.
+  Meaning is carried by words, never by colour alone (NFR-6).
+- Several networks on one Seed are one card with a row per network (FR-61).
+- This is FR-65's rule ("no ledger read for a locked Wallet") applied to the
+  chooser.
+
+#### FR-82: Open a Wallet
+*Planned change (FR-93): Open asks the Wallet's own Open Check while its lock is closed. After unlocking, the user enters that Wallet; there is no return to the chooser to pick a network. A Mainnet Wallet is entered only by choosing its own card and passing its own Open Check.*
+
+The user opens a Wallet from its card, or from one network row of its card.
+- A locked Wallet shows its own Open Check first (FR-65). An open one is
+  entered directly.
+- After unlocking a Seed that is on several networks the user is returned to the
+  chooser with the card open, so the network is chosen on purpose. A Mainnet
+  view is never entered by default.
+- Creating or importing a Wallet never selects it and never enters it (FR-87).
+
+#### FR-83: Leave a Wallet without locking it
+The user returns from a Wallet to the chooser with a Wallets key in the header,
+or with the device's Back.
+- The Wallet's lock stays open. What the Wallet read (balances, history,
+  trustlines) is cleared, and nothing for it is read while the chooser shows.
+- Back from a Wallet is the chooser. Back from the chooser leaves the app.
+- A screen that must not be left half-way (a key-changing write, a Seed backup) keeps the Wallets key disabled, with the
+  reason in visible text.
+- Activity on the chooser extends no lock. Auto-lock expiry (FR-10) and
+  backgrounding (FR-11) close locks while the chooser shows.
+- The Lock key inside a Wallet closes its lock and returns to the chooser.
+
+#### FR-84: Lock a Wallet from its card
+The user can lock an open Wallet from the chooser without entering it.
+- Every card on the same lock changes to locked together, with a line naming
+  them, and the change is announced.
+- A Wallet whose Open Check is none shows the reason there is nothing to lock,
+  in visible text.
+
+#### FR-85: Rename a Wallet
+*Planned change (FR-92): renaming moves from the chooser card to the Wallet's Configure screen.*
+
+The user can rename a Wallet from the chooser. The name belongs to the Seed, so
+every network row under the card shows it. *Planned change (FR-93): the name belongs to the one Wallet.*
+- A name is 1 to 40 characters and cannot match, ignoring case, another
+  Seed's name. Names that already collide on a device are left as they are.
+- Renaming asks for no lock, changes no key and no check, and sends nothing to
+  the ledger. The name is local to the device.
+- If the write fails the user is told nothing changed, and the name they typed
+  is kept.
+
+#### FR-86: Remove a Wallet from the chooser
+*Planned change (FR-92): removing moves from the chooser card to the Wallet's Configure screen. Planned change (FR-93): a Wallet is one Network, so the "sibling network view stays" body ends. The sibling body stays for a controlled account that shares the key (FR-75), and the others are unchanged. Replaced by the Offline signing PRD (OS-FR-19): the sibling body ends with FR-75.*
+
+The user can remove one Wallet view from the chooser, only while that Wallet's
+own lock is open.
+- A locked card says it must be opened first. The rule holds even if the control
+  is activated anyway.
+- The confirm step (FR-13) says which of three things is about to happen: a
+  sibling network view stays, this was the only view of the Seed, or this is the
+  last Wallet on the device.
+- The Active Wallet is never left naming a removed Wallet. The last Wallet
+  removed returns the app to first run and deletes the App PIN (FR-13).
+
+#### FR-87: Add a Wallet from the chooser
+The user can add a Wallet from the chooser by Generate or by Import, even when
+every lock is closed.
+- Both ask the same per-Wallet questions (FR-60) and neither enters the Wallet.
+  The chooser shows the new card. *Planned (FR-91): the questions are asked one
+  at a time.*
+- Import gives the new Wallet its own lock. It refuses an Open Check of none, on
+  every network, applies the Mainnet floor (FR-65) and the written-Seed
+  confirmation (FR-72), and refuses a Seed whose address is already on the
+  device before asking for anything or reading the ledger.
+- *Planned change (FR-93): the refusal narrows to the same address on the same
+  Network. The same Seed on a different Network is allowed, as a separate Wallet.*
+- A failed import leaves no lock behind. The Seed is never kept past the
+  operation (NFR-2).
+- *Known gap, closed by FR-95: the first-run import (§4.1) still uses the shared
+  lock until FR-95 is built.*
+
+#### FR-88: A Configure screen for each Wallet
+*Planned change (FR-94, decided 2026-11-02): there is no separate Configure screen or header key. Everything below is the Wallet tab inside the Wallet, which is that Wallet's own settings. Back and the Wallets key behave as FR-83 says.*
+
+Each open Wallet has one Configure screen for everything that belongs to that
+Wallet alone, reached from its card and from the Wallet's header. *Planned change (FR-92): reached from the Wallet's header only, and it also holds Rename and Remove. Planned change (FR-93): no "Other networks" section.*
+- It holds, in this order: Checks (with auto-lock, FR-10), Seed (reveal,
+  FR-69), Operating another account (FR-75, FR-77), Other networks (FR-61), Node
+  (FR-61) and Two-device signing (FR-78). *Replaced by the Offline signing PRD
+  (`prds/prd-offline-signing-2026-11-07/prd.md`, OS-FR-19): Operating another account and Two-device signing are removed.*
+- It exists only while the Wallet's lock is open. Otherwise the app returns to
+  the chooser.
+- Changing auto-lock asks the lock's Open Check again and cannot go below the
+  Mainnet floor for any Wallet on that lock (FR-65).
+- Each existing flow keeps its own confirm steps, checks and focus return, and
+  its Back returns to Configure.
+
+#### FR-89: Settings holds only what belongs to the app
+*Planned change (FR-94): the Address Book leaves it (it is the Wallet's, FR-45). Settings is reached from the chooser only, by the XRPL Bench key; inside a Wallet the Wallet tab is that Wallet's own settings.*
+
+Settings contains the Address Book (FR-45), Version and updates (§4.12), and
+Remove all Wallets from this device. It holds no per-Wallet control, no Lock now
+and no auto-lock.
+- It is reachable from the chooser and from inside a Wallet, and shows the same
+  content in both.
+- Remove all works with no Wallet and no open lock, including for a user whose
+  App PIN is hard-locked (FR-68).
+
+#### FR-90: The update marker is visible on the chooser
+When an update is waiting (FR-48), the chooser's Settings key says so in its
+name and in visible text. *Planned change (FR-94): that key is "XRPL Bench".
+Inside a Wallet the header's Wallets key says "Wallets, update available" in its
+name and with the lamp. The update is accepted only on the chooser.*
+- It is never a modal or a redirect, and an update the user declined does not
+  light it again.
+
+#### FR-91: The per-Wallet questions are asked one at a time
+*Planned; partly built (the shell, the first steps and the walk). Changes how
+FR-60 is asked, not what it asks. Raised 2026-10-29. Revised 2026-10-30: no
+recommended-setup shortcut, and Create or Import is the first question.*
+*Replaced by the Offline signing PRD (OS-FR-2, OS-FR-8): step 1 adds "Online
+wallet or offline wallet?" after Create or Import, before Label and Network; an
+Offline Wallet skips the Seed Method question (Stored Seed only).*
+
+Creating or importing a Wallet (FR-87) asks the per-Wallet questions (FR-60) as
+a short quiz instead of one long form. The users are advanced, so the quiz makes
+them choose every setting. It does not offer a shortcut.
+- **Step 1 asks whether to create a new Wallet or import one**, then the Label
+  and the Network. This choice is part of the quiz, not a switch beside it. It
+  cannot be changed after step 1 except by going back to step 1. Changing it
+  there starts the answers again, because the two paths ask different questions.
+  Network comes before the other questions because it decides which of them
+  are legal (FR-65).
+- **There is no recommended-setup step.** Every question has its answer
+  pre-selected (FR-60) and every question is asked.
+- **Each question has its own step**, in FR-60's order: Node, Seed Method (with
+  the Passkey choice and the domain warning when Passkey-Derived is picked,
+  FR-63), Signature type, Open Check with auto-lock (FR-65), Signing Check
+  (FR-66). Each says in plain words what it means for access and recovery. On
+  Mainnet the Open Check step also says in text that an Open Check is required
+  and that auto-lock is at least 1 minute (FR-65).
+- **The walk ends on a review step** listing every answer, each with a **Change**
+  action that returns to that question. **Create wallet** (or **Import wallet**)
+  is on this step. If an App PIN is needed, its fields are reachable on this step
+  without scrolling past the footer, and a refused or missing PIN moves focus to
+  the PIN field and shows the reason beside it.
+- **Wording follows ASD-STE100** (Simplified Technical English): short
+  sentences, one idea in each, simple verbs. The Open Check question reads
+  "Authentication required to open the wallet", and its no-check answer reads
+  "No authentication required to open the wallet". The Signing Check question
+  reads "Authentication required to sign a transaction", and its no-check answer
+  reads "Nothing is asked for signing." The app signs transactions only: it has
+  no data or message signing. One list of words serves the quiz, Configure and
+  Edit checks, so the same check is never named two ways.
+- Import (FR-2, FR-87) skips Seed Method and Signature type, because the Seed
+  fixes both. Its Seed field and written-Seed confirmation (FR-72) are unchanged.
+  The Seed field is on step 1: Next is blocked until a Seed is typed, and a
+  refused Seed returns the user to step 1 with the reason beside the field.
+  Decided 2026-10-29.
+- **Back keeps every answer, except when Network changes.** Network is chosen on
+  step 1 and is locked once the user leaves step 1. Later steps and the review
+  show it as plain text with no Change action; the review says to go Back to
+  step 1 to change it. Changing Network on step 1 resets every later answer to
+  its pre-selection, as changing Create or Import does, and a short polite status
+  line on step 1 says the later questions start again (FR-55). Nothing is kept or
+  reconciled. Decided 2026-10-30.
+- An unavailable answer stays visible and `aria-disabled` with its reason as
+  visible text (FR-60, §9.1). It is never hidden, and the step does not skip it.
+- **A failed Node test keeps the user on the Node step** with the reason shown
+  and the built-in Nodes still selected.
+- **Steps are named in text** ("Step 3 of 7"), never by colour alone. Focus moves
+  to the new step's heading on Next and Back. Motion between steps respects
+  reduced motion. It works at 320px and at 200% text (NFR-9), with the actions
+  always reachable. The review step uses the plate vocabulary of `DESIGN.md`,
+  not a dark readout well.
+- What stays untouched: the policy that decides which answers are legal (FR-60,
+  FR-65), creation, PIN entry (FR-7, FR-9), the Seed backup (FR-3), and NFR-2. No
+  secret is held in quiz state.
+- The quiz is the same at first run (§4.1) as from the chooser. *Known gap:* the
+  first-run Import button still uses the older flow (FR-87's known gap).
+- The Configure screen (FR-88) is a separate surface and is not changed here,
+  except for the shared wording above.
+- `[ASSUMPTION]` Sequencing: the quiz renders whatever questions the policy
+  lists, so the passkey-signing work (§4.14) can add or change a question without
+  reworking it. Decided 2026-10-29.
+
+#### FR-92: Rename and Remove live on the Wallet's Configure screen
+*Planned change (FR-94): they are sections of the Wallet tab, and the Wallet's header has no Configure key.*
+
+*Planned, not built. Decided 2026-10-30. Changes FR-81, FR-85, FR-86 and FR-88.*
+
+A Wallet's card on the chooser has two actions at most: **Open**, and **Lock**
+while its lock is open. The card has no Configure, Rename or Remove.
+- **Configure is reached from the Wallet's header**, inside the Wallet. It is not
+  on the card.
+- **Rename (FR-85) is a section of Configure**, with the same rules: 1 to 40
+  characters, unique ignoring case, no lock asked, nothing sent to the ledger.
+- **Remove (FR-86) is a section of Configure**, with the same confirm bodies and
+  rules. Configure exists only while the lock is open, so a locked card can no
+  longer show a Remove control at all.
+- A locked card shows its name and nothing else (FR-81), with Open.
+- Removing the last Wallet still returns the app to first run and deletes the
+  App PIN (FR-13). Remove all, in Settings (FR-89), is unchanged.
+- *Planned change (FR-93): the card also shows address and Network, so "a name and nothing else" reads as FR-81 now says.*
+
+#### FR-93: One network per Wallet
+*Planned, not built. Decided 2026-11-02. Changes FR-38, FR-61, FR-81, FR-82, FR-85, FR-86, FR-88 and FR-92.*
+
+A Wallet is one address on one Network, for its whole life.
+- **The Network cannot change after creation.** There is no switch, no "add a
+  network" and no "Other networks" in Configure.
+- **The same Seed can be two Wallets**, on two Networks. There is no flow for
+  it: the user creates a Wallet, then imports the same Seed on the other
+  Network, and each is its own Wallet. The app does not stop this, and does not
+  make it feel natural: no "use on another network" key, no shortcut, no
+  default. The same address on the *same* Network is still refused, since
+  it would be one Account twice. Confirmed 2026-11-02. *Replaced by the Offline
+  signing PRD (OS-FR-20, OS-FR-3): the refusal compares the Signs-for Account and
+  the Network; an Offline and a Transmitter Wallet for one address on one device
+  are warned, not refused.*
+- **Each Wallet has its own lock, Open Check and auto-lock**, even when two
+  Wallets share a Seed. Opening one never opens another, and a closed lock
+  asks its own Open Check (FR-82).
+- **The chooser card shows the name, the address and the Network** of each
+  Wallet (FR-81), with "Real funds" on Mainnet, so the user sees which Network
+  they are about to enter before they open it.
+- **A Mainnet Wallet is a different Wallet, not a setting.** It is made like
+  any Wallet, by the normal creation flow (FR-91): Create for a new Seed, or
+  Import for one the user holds, with Mainnet chosen at step 1 and confirmed on
+  the review step with the "Real funds" warning. There is no native move from
+  Testnet to Mainnet. The danger this rule guards against is a Testnet Seed
+  reused on Mainnet.
+- **Import on Mainnet states one fact, and gives no opinion.** One plain
+  sentence on the review step, beside "Real funds", says a Seed used on another
+  Network is the same key on Mainnet. It does not say "do not", and it blocks
+  nothing. The app cannot see a Seed used elsewhere.
+- **No backward compatibility.** Nothing reads a Wallet made by an older build,
+  including a Seed on several networks. Nobody but the owner uses the app yet, so
+  the owner removes their wallets before running this build, with any Seed that
+  matters backed up first.
+- **Controlled accounts and two-device signing are not changed by this
+  requirement.** A Wallet that operates another Account through a Regular Key
+  (FR-75, FR-77) and the QR signing round (FR-78) keep working as built. A
+  controlled Wallet has no key of its own, so it opens with the lock of the
+  Wallet that holds the key: the one exception to "its own lock", until the
+  Offline signing work (§6.2, now `prds/prd-offline-signing-2026-11-07/prd.md`). *Replaced by the Offline signing PRD
+  (OS-FR-19): controlled Wallets and two-device signing are removed with no
+  migration, so the lock exception ends.*
+- The quiz (FR-91) is unchanged: it already asks one Network at step 1 and locks
+  it. Rename, Remove, the Mainnet floor (FR-65) and FR-13's removal rules are
+  unchanged.
+
+#### FR-94: Every setting is the Wallet's or XRPL Bench's
+*Planned, not built. Decided 2026-11-02. Changes FR-13, FR-21, FR-45, FR-88, FR-89 and FR-92.*
+*Replaced by the Offline signing PRD (OS-FR-5, OS-FR-6, OS-FR-10, OS-FR-19), in the
+Local settings list and the plate order below: Operating another account and
+Two-device signing are removed; the kind change and "Show the signed transaction
+before sending" are added.*
+
+A setting belongs either to one Wallet or to the app as a whole, never both, and
+the words on screen say which.
+- **Inside a Wallet, the Wallet tab is that Wallet's own settings.** Its page
+  heading is "Settings for <name>", with the Network beside it (Mainnet "Real
+  funds", Devnet "Not stable"). It holds
+  what the Configure screen holds (Name, Checks with auto-lock, Seed, Operating
+  another account, Node, Two-device signing, Remove this Wallet) and that
+  Wallet's Address Book. The separate Configure screen and the header's
+  Configure key are gone.
+- **On the chooser, the key is "XRPL Bench" and its page "XRPL Bench
+  settings".** It holds Version and updates
+  (§4.12, FR-90) and Remove all Wallets from this device (FR-89), and no
+  Address Book and no per-Wallet control. It is reached from the chooser only.
+  Nothing app-wide, such as "Remove all Wallets", is shown inside a Wallet.
+- **The Address Book belongs to a Wallet (FR-45).** It shows only that Wallet's
+  addresses, the first-time warning (FR-21) tests only against it, and removing
+  the Wallet removes its entries (FR-13).
+- **No backward compatibility.** Entries in the old shared Address Book are not
+  migrated. The owner clears their own device.
+- **Plate order in the Wallet tab (decided 2026-11-02):** identity (name and
+  Network, not a setting), Name, Address Book, Checks with auto-lock, Seed,
+  Operating another account, Node, Two-device signing, Remove this Wallet last.
+  One column on a phone, with no jump list.
+- **Words (decided 2026-11-02):** the chooser's plate is "All wallets on this
+  device" with the action "Remove all wallets from this device", and says how
+  many Wallets go and that the App PIN goes. The Wallet's plate is "Remove this
+  wallet" and names that Wallet and its Address Book. The chooser's Settings
+  opens with "These settings are for the whole app. Each wallet's own settings
+  are inside that wallet."
+- **Update marker:** inside a Wallet the Wallets key carries it (FR-90).
+- **Revised 2026-11-02, after the owner's first look at the built screens.**
+  The words "Wallet" (tab) and "XRPL Bench" (key and page) above are replaced:
+  the chooser's key and page are **Global settings**, and the tab inside a
+  Wallet is **Local settings**. The Wallet's name is shown as its own element,
+  in the case the user typed, and not inside an upper-case heading, so it reads
+  as this Wallet's name. The identity plate also shows, read-only, what was
+  chosen when the Wallet was created: signature curve, Seed Method, Node, Open
+  Check and Signing Check. The app keeps one top bar; its hierarchy and spacing
+  are for the UX pass. The update marker keeps its place on the Wallets key
+  (FR-90), and the chooser key reads "Global settings, update available".
+
+#### FR-95: No legacy lock, no backward compatibility
+*Planned, not built. Decided 2026-11-02. Supersedes FR-74 and the shared-lock
+notes under FR-10 and FR-87. Builds on FR-93's "No backward compatibility".*
+
+The product has not launched and has no users, so nothing is kept for a Wallet
+made by an older build.
+- **Every Wallet has its own lock from the moment it is created**, including the
+  first Wallet, whether created or imported at first run (§4.1). There is no
+  shared lock and no lock a Wallet falls into by default. The one exception is
+  FR-93's: a controlled Wallet opens with the lock of the Wallet that holds its
+  key. *Replaced by the Offline signing PRD (OS-FR-19): the exception is gone
+  with FR-75; no controlled Wallet is migrated.*
+- **There is no migration.** The app does not read, upgrade or repair a Wallet
+  record that an older build wrote. A record missing its lock, Seed id, key
+  address, Network, algorithm, Open Check, Signing Check or Seed method is invalid
+  and is not shown. The owner removes their own
+  wallets before running this build, as FR-93 already says.
+- **Nothing in the app mentions an older build.** A warning that exists only
+  because a Wallet may sit on a shared lock or be unreadable by an older build
+  ends with it.
+- Open Check, Signing Check, Remove and the first-run flow are otherwise
+  unchanged. First-run import is the same import as FR-87's.
 
 ### 4.4 Sending Payments
 *Detail: `docs/user-stories/sending-payments.md`*
@@ -393,6 +766,8 @@ incomplete destination.
 #### FR-21: First-time-destination warning
 Sending to an address not in the Address Book shows a "you haven't sent here
 before" step.
+- *Planned change (FR-94): "the Address Book" is the sending Wallet's own. An
+  address another Wallet sent to is new to this one.*
 
 #### FR-22: Submitted vs. validated distinction
 The app never reports a submitted transaction as final.
@@ -407,7 +782,9 @@ The app never reports a submitted transaction as final.
 The app tracks `LastLedgerSequence`; once the ledger closes past it without
 validation, the transaction is marked "expired, not applied".
 - Retry issues a fresh transaction with a new sequence number. The same signed
-  blob is never blind-resubmitted.
+  blob is never blind-resubmitted. *Replaced by the Offline signing PRD OS-FR-16
+  (`prds/prd-offline-signing-2026-11-07/prd.md`): for an Offline Wallet a retry of the same Build reuses its Sequence
+  unless the user confirms a new payment.*
 
 #### FR-58: The app never sends a partial payment
 No transaction this app signs sets `tfPartialPayment`.
@@ -516,6 +893,7 @@ tag where one was present. Amounts follow FR-57.
 
 #### FR-38: Switch Active Network
 The user can switch between Mainnet and Testnet.
+- *Planned change (FR-93): there is no switch. A Wallet's Network is fixed at creation, so this requirement ends when FR-93 is built.*
 - *Planned change (FR-61): Devnet becomes a third Network, and each Wallet is
   created on one Network and one Node.*
 - Switching never leaves data from the previous Network on screen.
@@ -569,6 +947,10 @@ reported, not repaired; see `addendum.md` §7.*
 The user can label addresses locally.
 - Labels are device-local. There is no on-chain and no synced component.
 - The Address Book is what FR-21 tests "first time" against.
+- *Planned change (FR-94): the Address Book belongs to a Wallet. Each Wallet
+  shows only the addresses it sent to, and its entries are removed with it. A
+  Wallet is one Network (FR-93), so an entry's Network is its Wallet's. Nothing
+  is migrated from the shared book (no backward compatibility).*
 
 ### 4.12 App Versioning and User-Controlled Updates
 *Detail: `docs/user-stories/app-versioning-and-updates.md`*
@@ -653,7 +1035,9 @@ Creating a Wallet asks, in this order:
 4. Open Check and auto-lock (FR-65).
 5. Signing Check (FR-66).
 
-- Import from Seed (FR-2) is not part of this flow.
+- Import from Seed (FR-2) asks the same questions except Seed Method and
+  Signature type, which the Seed fixes (FR-87). The Label is asked with Network.
+  How the questions are presented, one at a time, is FR-91.
 - Whether this Wallet will be controlled by an Account Master Key is not a
   creation question. It is a later, separate step (FR-75).
 - Every question has a pre-selected answer: `[ASSUMPTION]` Testnet; the first
@@ -666,6 +1050,8 @@ Creating a Wallet asks, in this order:
   visible text (§9.1). It is never hidden.
 
 #### FR-61: Network and Node per Wallet
+*Planned change (FR-93): a Wallet has exactly one Network, fixed at creation. A Seed on several networks, one card with a row per network, and the Configure section "Other networks" no longer exist. The Node can still be changed.*
+
 The user picks Mainnet, Testnet, or Devnet, then a Node: one from a built-in list
 for that Network, or a custom one added after a connection test.
 - The connection test passes only if the Node answers **and** reports the
@@ -706,7 +1092,8 @@ needed, and is never stored, in any form, anywhere.
 - Before creation the app states, in plain words, that the Seed depends on this
   app's domain: if the domain ever changes, the passkey can no longer produce
   it. Only a written Seed (FR-69) or a Controlling Wallet (FR-75) recovers the
-  funds. §9.3 already treats the domain as permanent; this makes it a hard
+  funds. *Replaced by the Offline signing PRD OS-FR-20: a key that Signs for the
+  Account, not a Controlling Wallet.* §9.3 already treats the domain as permanent; this makes it a hard
   requirement.
 - A Mainnet Passkey-Derived Seed is not offered while production runs on a
   `*.b-cdn.net` origin (`docs/decisions.md` §8.11). It is `aria-disabled` with
@@ -731,6 +1118,8 @@ Each Wallet has its own Open Check (App PIN or passkey) and its own auto-lock.
   address and balances of a Wallet whose Open Check has not passed are not
   shown, and no ledger read is issued for it.
 - When a Wallet auto-locks, FR-12's teardown applies to that Wallet.
+- *Planned (FR-87): an imported Wallet gets its own lock and never an Open Check
+  of none.*
 - An app-wide Open Check is not offered. It would make "no check on Testnet"
   meaningless on any device that also holds a Mainnet Wallet.
 
@@ -823,6 +1212,9 @@ passkey it uses. The Seed is re-encrypted, and the address does not change.
 - FR-65's Mainnet floor and FR-72's written-Seed rule hold after an edit too.
 
 #### FR-74: Existing Wallets carry over unchanged
+*Superseded by FR-95 (2026-11-02): nothing carries over, because nothing older
+is read. Kept as the record of the §4.14 decision.*
+
 On updating to the build that ships §4.14, every existing Wallet becomes a Stored
 Seed Wallet whose Open Check is its current Unlock Method (passkey and App PIN,
 as today) and whose Signing Check is Standard.
@@ -832,6 +1224,10 @@ as today) and whose Signing Check is Standard.
 - The update obeys FR-48: it applies only when the user accepts it.
 
 #### FR-75: A Wallet can be controlled by an Account Master Key (later step)
+*Replaced by the Offline signing PRD (`prds/prd-offline-signing-2026-11-07/prd.md`):
+OS-FR-19, OS-FR-20, and OS-FR-21 (any address can be the Regular Key; the app
+warns, never refuses). Removed 2026-11-15; no controlled Wallet is migrated.*
+
 After creation, a separate step asks "Will this wallet be controlled by a master
 key?". Yes means: another Wallet, the Controlling Wallet, holds the Account
 Master Key, and this Wallet's key becomes that Account's Regular Key.
@@ -848,8 +1244,12 @@ A passkey can be added later to an existing Wallet as an additional Regular Key
 for its Account. The Wallet's existing key keeps working.
 - An Account has one Regular Key. If one is already set, adding another replaces it, and the confirm step says in plain words that the old key stops working. *Decided 2026-10-11.*
 
-#### FR-77: Turn off the Account Master Key, from Settings
-From the Settings tab, the user can turn off the Account Master Key of a Wallet
+#### FR-77: Turn off the Account Master Key, from the Wallet's Configure screen
+*Replaced by the Offline signing PRD OS-FR-21 (`prds/prd-offline-signing-2026-11-07/prd.md`): the app
+warns and never refuses where the ledger would accept. The irreversible-class
+confirm stays.*
+
+From the Wallet's Configure screen (FR-88; the Settings tab until then, the Wallet tab after FR-94), the user can turn off the Account Master Key of a Wallet
 whose Account has a Regular Key, and turn it back on.
 - It is offered only once a Regular Key is set on the Account and validated
   (FR-22). Otherwise the control is `aria-disabled` with the reason in visible
@@ -867,6 +1267,10 @@ whose Account has a Regular Key, and turn it back on.
   as on or off.
 
 #### FR-78: Two-device signing by QR
+*Replaced by the Offline signing PRD (`prds/prd-offline-signing-2026-11-07/prd.md`):
+the Offline-builds and Transmitter-builds routes and the Transmit step (OS-FR-17,
+OS-FR-19). Removed 2026-11-15.*
+
 An online device builds the unsigned transaction, and an offline device running
 XRPL Bench signs it by QR.
 - The transaction's expiry window is long enough for a two-device round, and the
@@ -911,37 +1315,88 @@ a path to the unlock or Seed surfaces.
 
 All thirteen shipped features in §4 — FR-1 through FR-59. Every one is
 implemented at the time of writing; for these, this PRD records the v1 boundary
-rather than proposing it. The planned §4.14 is in §6.3, not here.
+rather than proposing it. §4.14 (FR-60 to FR-78) and FR-79 to FR-95 have also
+shipped (PR #49 and Epics 17 to 23).
 FR-57 and FR-58 document money-correctness behaviour the code already has and
 this PRD previously failed to state.
 
-### 6.2 Out of Scope for MVP
+### 6.2 Not built yet
 
-- **Checks, Escrow, Payment Channels** — real XRPL features, each its own future
-  epic. Not required for a minimum functional self-custody wallet.
-- **Multi-signing and regular-key rotation** — same; and multi-party signing is a
-  different product shape from the single-operator assumption in §2.
-  *Narrowed by §4.14:* setting a Regular Key from a Controlling Wallet (FR-75)
-  and adding a passkey as an extra key (FR-76) are planned. Rotation as a
-  general feature and multi-signing remain out.
-- **User-editable RPC endpoints** — *planned in §4.14 (FR-61); still out of v1
-  as built.* v1 ships one hardcoded endpoint plus one
-  failover per Network (FR-41). **This is the deferral most likely to be missed
-  by an operator who does not trust the shipped endpoints**, and it is tracked
-  as an open question (§10) rather than left as an annotation, because an
-  operator who cannot choose an endpoint is trusting two servers the product
-  never asked them to evaluate.
-- **Automated live-ledger integration testing** — the Testnet validation pass is
-  manual and is a stated pre-release prerequisite, not an automated gate.
-- **RTL layout** — recorded as genuinely unreviewed rather than dismissed.
-- **Automated accessibility audit (axe)** — unavailable in the build environment;
-  the manual keyboard and screen-reader pass per component stands in for it.
+One list for everything not built, whether it was called planned or deferred
+before (merged 2026-11-05: the owner treats both as "not built yet, later").
+Each item carries its status. What is out for good is §5, not here.
 
-### 6.3 Planned, not built
+- **Offline signing** — *built 2026-11-15; replaced by the feature PRD:*
+  `prds/prd-offline-signing-2026-11-07/prd.md` (spec `_bmad-output/specs/spec-offline-signing/`).
+  It replaces FR-75 and FR-78.
+- **Multi-signing** — *not specified.* Split from offline signing on
+  2026-11-07; its own feature PRD later, built on the offline-signing one.
+- **State-machine model of the Wallet** — *exploratory.* See the entry below.
+- **Checks, Escrow, Payment Channels** — *not specified.* Real XRPL features,
+  each its own future epic. Not required for a minimum functional self-custody
+  wallet.
+- **Token issuing, Multi-Purpose Tokens and NFTs** — *raised 2026-11-02, not
+  specified.* Today the wallet holds XRP and Trust Line tokens as a holder
+  only (§4.7). Deferred: the issuer side of Trust Line tokens, MPTs (holder and
+  issuer) and NFTs (holder and creator). XRPL Bench is the interface between an
+  XRPL user and native XRPL functionality, so when this is taken up its
+  requirements come from the XRPL documentation and Ripple use cases, not from
+  invented journeys. Each family is its own slice. NFT buy and sell offers need
+  the §5 "not an exchange" question answered before any spec.
+- **Regular-key rotation as a general feature** — *not specified.* Setting a
+  Regular Key from a Controlling Wallet (FR-75) and adding a passkey as an extra
+  key (FR-76) shipped in §4.14. Multi-signing moved into Offline signing.
+- **Automated live-ledger integration testing** — *not specified.* The Testnet
+  validation pass is manual and is a stated pre-release prerequisite, not an
+  automated gate.
+- **RTL layout** — *not reviewed.* Recorded as genuinely unreviewed rather than
+  dismissed.
+- **Automated accessibility audit (axe)** — *blocked.* Unavailable in the build
+  environment; the manual keyboard and screen-reader pass per component stands
+  in for it.
 
-- **§4.14 Per-Wallet Key Setup and Signing Checks** — FR-60 through FR-78. Its
-  phase-blockers, §10 questions 7 to 9, were answered 2026-10-10. FR-74 (existing Wallets carry over
-  unchanged) is the precondition for shipping any of it.
+Details of the state-machine item (offline signing and multi-signing now
+live in their own PRDs; the history of this entry is in git):
+
+- **State-machine model of the Wallet** — *raised 2026-11-04, exploratory, not
+  specified, no requirements.* Model XRPL Bench as a set of state machines to
+  answer two questions: **coverage** (which states the ledger allows for an
+  Account can a user reach, see and leave through the app) and **safety** (which
+  of those states are dangerous, and can the app lead a user into one). A first
+  split is by what moves the state: the user (XRPL Bench's own state: locks,
+  keys, Wallets, quizzes), validated transactions from anyone (ledger state),
+  reads (what the app knows), a transaction in progress, time (auto-lock,
+  `LastLedgerSequence`, expiries), the environment (Node connection, other
+  devices, app updates) and the protocol (amendments, reserves, fees). Most
+  dangerous states sit in the gap between two of these, for example a Regular
+  Key no device holds with the master key off, or a send that looked failed but
+  was validated. Known candidates to check first: a Regular Key no device holds;
+  a signer list that can no longer reach its quorum (a real case left 50,000 XRP
+  stuck); a signer list or delegate the app cannot see. If taken up, start with
+  a document only (the dangerous-state check, and today's send flow as a
+  transition table) before choosing any library. References:
+  - Ripple and Common Prefix formal specification and verification of the XRP
+    Ledger (ledger side, not wallets):
+    <https://dev.to/ripplexdev/a-formal-verification-of-the-xrp-ledger-51e4>,
+    <https://dev.to/ripplexdev/a-formal-verification-of-the-xrp-ledger-part-ii-4a0j>
+  - Ledger rules that already block some dangerous states:
+    <https://xrpl.org/blog/2019/fixmasterkeyasregularkey-enabled.md>,
+    <https://xrpl.org/docs/concepts/accounts/multi-signing>
+  - Multisign lockout case and the proposed nested-multisign amendment:
+    <https://u.today/xrp-wallet-users-alerted-as-xrpl-developer-flags-new-scam-risk>
+  - How Xaman presents turning the master key off:
+    <https://help.xaman.app/app/getting-started-with-xaman/how-to-disable-the-master-key>
+  - Transaction lifecycle and finality:
+    <https://xrpl.org/docs/concepts/transactions/reliable-transaction-submission/>
+  - Collecting signatures (quorum counter, queue, execute when met), Safe-based:
+    <https://support.roninchain.com/hc/en-us/articles/37622757377691-Multisig-Wallets-on-Ronin>
+  - Statechart method and checks: <https://prod.stately.ai/blog/2022-02-15-modelling-101-how-to-build-a-statechart-from-scratch>,
+    <https://stately.ai/docs/graph> (a path to every state, for reachability
+    and model-based tests)
+  - XState signing-gate example (RenVM):
+    <https://app.unpkg.com/@renproject/rentx@2.0.0-alpha.15/files/README.md>
+  - Draft diagrams from the 2026-11-04 session:
+    <https://claude.ai/artifact/GhGM51ehGcGyCkCsmafu6C>
 
 ## 7. Success Metrics
 
@@ -1186,7 +1641,16 @@ for §4.14. All three were answered by Otavio on 2026-10-10.
 11. **Built-in Node list per Network** (FR-61).
     *Answered 2026-10-11: the list is in FR-61. Live check before build.*
 12. ~~Ever offering "turn off the Account Master Key"~~ — **answered
-    2026-10-09: yes, from Settings (FR-77).**
+    2026-10-09: yes (FR-77), now from the Wallet's Configure screen (FR-88).**
+13. **Should the first-run import (§4.1) give its Wallet its own lock?** FR-87
+    says every import does. The first-run flow still uses the shared lock.
+    *Answered 2026-11-02: yes, and the shared lock itself goes (FR-95).*
+14. **Exact wording of the Mainnet Import sentence** (FR-93). Neutral, one fact,
+    under 21 words. *Owner: Otavio. Revisit: in the FR-93 spec.*
+15. **Plate order and "this Wallet" against "XRPL Bench" wording** (FR-94).
+    *Answered 2026-11-02 in the UX pass: see FR-94 (order, words, update marker).
+    Open only: an Address Book longer than 10 entries shows the first 10 and
+    "Show all N", the limit being the UX pass's default.*
 
 **Defects in the authoritative inputs, reported and not repaired.** These are not
 open questions about the product — they are places where a document this PRD
@@ -1257,5 +1721,8 @@ nothing is *provably* broken, not that a change works.
   FR-72, FR-73, FR-75, FR-77, and FR-78. None blocks a phase: §10 questions 7
   to 9 were answered 2026-10-10. Questions 10 and 11 were answered
   2026-10-11. The rest are small enough to settle in the §4.14 UX pass.
+- **§4.3 FR-91** — `[ASSUMPTION]` Open Check and auto-lock share one quiz step,
+  as FR-60 pairs them, rather than getting a step each. Raised 2026-10-29 and
+  not yet confirmed by the owner. Settle in the UX pass.
 - **§7** — `[ASSUMPTION]` Success metrics are correctness gates rather than usage
   targets. No usage target exists anywhere in the repo record.

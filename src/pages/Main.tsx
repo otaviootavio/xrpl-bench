@@ -1,25 +1,32 @@
+import { useEffect, useState } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { AppHeader } from '@/components/AppHeader'
-import { ChassisShell } from '@/components/ChassisShell'
 import { BalancesTab } from './tabs/BalancesTab'
 import { SendTab } from './tabs/SendTab'
 import { ReceiveTab } from './tabs/ReceiveTab'
 import { HistoryTab } from './tabs/HistoryTab'
 import { TrustLinesTab } from './tabs/TrustLinesTab'
-import { SettingsTab } from './tabs/SettingsTab'
+import { WalletTab } from './tabs/WalletTab'
 import { Unlock } from './Unlock'
+import { WalletScreens } from './WalletScreens'
+import { OfflineWallet, TransmitterWallet } from './kind/KindWallets'
+import { useRoute } from '@/hooks/useRoute'
+import { isTaskRoute } from '@/lib/route'
+import { clearConfigureFocusReturn } from '@/lib/configure-launch'
+import { peekKindChanged } from '@/lib/kind-change-result'
 import { useActiveWallet, useActiveNetwork, useActiveNode, useWalletIsOpen } from '@/store/app-store'
 import { useIncomingPaymentNotifications } from '@/hooks/useIncomingPaymentNotifications'
 import { useAccountLiveUpdates } from '@/hooks/useAccountLiveUpdates'
-import { useAutoLock } from '@/hooks/useAutoLock'
-import { useClearCacheOnLock } from '@/hooks/useClearCacheOnLock'
-import { useAppUpdate } from '@/hooks/useAppUpdate'
-import { Lamp } from '@/components/ui/lamp'
+
+/** The Local settings tab for the active Wallet; `OnlineWallet` mounts it, so the lock is open. */
+function WalletPanel() {
+  const wallet = useActiveWallet()
+  return wallet ? <WalletTab key={wallet.id} wallet={wallet} /> : null
+}
 
 /**
  * The six functions, in a fixed order that never changes with state.
  *
- * Each panel carries its own `<h1>` naming the screen. The product name in the
+ * Each panel carries its own `<h1>` naming the screen (the Local settings tab's is visible and names the wallet). The product name in the
  * header is a constant and therefore cannot be the document's heading: with it
  * as the `<h1>`, the accessibility outline read identically on all six tabs and
  * never said where you were (docs/decisions.md §6.4). Radix unmounts inactive
@@ -27,7 +34,8 @@ import { Lamp } from '@/components/ui/lamp'
  *
  * That heading is visually hidden because the selected tab already states the
  * screen on screen, with `aria-selected` — a visible duplicate would be
- * redundant ink on a dense panel. The outline needs the node; the eye does not.
+ * redundant ink on a dense panel. The outline needs the node; the eye does not. The Local settings tab is the
+ * exception: its h1 is on screen as the fixed label "Local settings" and the wallet's name as its own span, because it says whose settings follow.
  */
 const PANELS = [
   { value: 'balances', label: 'Balances', heading: 'Balances', Panel: BalancesTab },
@@ -35,34 +43,40 @@ const PANELS = [
   { value: 'receive', label: 'Receive', heading: 'Receive a payment', Panel: ReceiveTab },
   { value: 'history', label: 'History', heading: 'Transaction history', Panel: HistoryTab },
   { value: 'trustlines', label: 'Tokens', heading: 'Tokens and trust lines', Panel: TrustLinesTab },
-  { value: 'settings', label: 'Settings', heading: 'Settings', Panel: SettingsTab },
+  { value: 'wallet', label: 'Local settings', heading: null, Panel: WalletPanel },
 ] as const
 
-/** The six panels and every ledger hook behind them. Mounted ONLY while the
- * active Wallet's lock is open (AD-26): a closed one has no address in play, so
- * nothing here can issue a request that carries it. */
-function OpenWallet({ showUpdateMarker }: { showUpdateMarker: boolean }) {
+/** An Online Wallet: the six panels and every ledger hook behind them. Mounted ONLY
+ * while the active Wallet's lock is open (AD-26): a closed one has no address in
+ * play, so nothing here can issue a request that carries it. */
+function OnlineWallet() {
   const network = useActiveNetwork()
   const node = useActiveNode()
   const wallet = useActiveWallet()
   useIncomingPaymentNotifications(network, wallet?.address ?? null, node)
   useAccountLiveUpdates(network, wallet?.address ?? null, node)
+  const route = useRoute()
+  // Held here, not in `Tabs`, so the tab the user left (Local settings) is the one a
+  // screen returns to; the live hooks above stay mounted behind the screen.
+  // A change of kind that just made this Wallet Online lands on Local settings too (OS-FR-6).
+  const [tab, setTab] = useState<string>(isTaskRoute(route) || (wallet !== null && peekKindChanged(wallet.id) !== null) ? 'wallet' : 'balances')
+  // A task screen left by the Wallets key, Lock or auto-lock must not leave its focus-return key behind.
+  useEffect(() => clearConfigureFocusReturn, [])
+  // A task screen takes the whole content area (mobile dialogs S2).
+  if (isTaskRoute(route)) return <WalletScreens route={route} />
   return (
-    <Tabs defaultValue="balances">
-      <TabsList>
-        {PANELS.map((p) => {
-          const marked = p.value === 'settings' && showUpdateMarker
-          return (
-            <TabsTrigger key={p.value} value={p.value} aria-label={marked ? `${p.label}, update available` : undefined}>
-              {p.label}
-              {marked && <Lamp tone="caution" className="ml-1" />}
-            </TabsTrigger>
-          )
-        })}
+    <Tabs value={tab} onValueChange={setTab}>
+      {/* `data-testid`: see `KindWallets.tsx`'s `KindShell`, which carries the same one for the same reason. */}
+      <TabsList data-testid="kind-nav">
+        {PANELS.map((p) => (
+          <TabsTrigger key={p.value} value={p.value}>
+            {p.label}
+          </TabsTrigger>
+        ))}
       </TabsList>
       {PANELS.map(({ value, heading, Panel }) => (
         <TabsContent key={value} value={value}>
-          <h1 className="sr-only">{heading}</h1>
+          {heading && <h1 className="sr-only">{heading}</h1>}
           <Panel />
         </TabsContent>
       ))}
@@ -70,45 +84,33 @@ function OpenWallet({ showUpdateMarker }: { showUpdateMarker: boolean }) {
   )
 }
 
+/** The wallet content: the Unlock view or the open wallet, by kind. The kind is
+ * chosen here, above every ledger hook: an Online Wallet and a Synced Transmitter
+ * (its Account, History and live updates, for the Synced address) mount them; an
+ * Offline Wallet and an unsynced Transmitter never ask the pool for a client
+ * (OS-FR-1, OS-FR-4). Transmit reads the ledger only when it answers a scanned
+ * request (story 6) or when Send is pressed, never through a hook — one narrow,
+ * scoped exception (story 19, CAP-23): the validity-window strip's own polling hook
+ * (`ValidityWindowStrip.tsx`), mounted, and therefore polling, only while the strip
+ * itself is on screen (a round in progress past the points round-guide.md names, or
+ * the Transmit page). The lifecycle hooks, chassis, header, skip link and main
+ * region live in `AppShell` (AD-31). */
 export function Main() {
   const wallet = useActiveWallet()
   const open = useWalletIsOpen(wallet?.id)
-  useAutoLock()
-  useClearCacheOnLock()
-  // US-2's "persistent, quiet marker": a lamp on the Settings tab, so an
-  // available update is discoverable without opening Settings first — but
-  // never a modal, never a redirect. Declined releases (US-4) don't relight
-  // it, only a newer one does.
-  const { updateReady, declined } = useAppUpdate()
-  const showUpdateMarker = updateReady && !declined
-
-  return (
-    // The chassis shell (docs/decisions.md §9.1, N1) reserves the annunciator
-    // band at the base for every screen, this one included, so blank lower
-    // area reads as panel face and a notice arriving never covers a control.
-    <ChassisShell
-      header={
-        <>
-          {/* First focusable element on the page: the header's network and
-              wallet selects precede the content on every tab
-              (docs/decisions.md §6.4). */}
-          <a
-            href="#main-content"
-            className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:border focus:border-input focus:bg-card focus:px-3 focus:py-2 focus:font-legend focus:text-sm focus:font-semibold focus:uppercase focus:tracking-[0.09em] focus:shadow-md"
-          >
-            Skip to content
-          </a>
-          <AppHeader />
-        </>
-      }
-    >
-      {/* tabIndex={-1} so the skip link moves FOCUS here, not just the
-          sequential-navigation start point — Safari needs the explicit
-          target. It stays out of the tab order. Nothing suppresses the ring on
-          this landing target: §6.3 admits no carve-out. */}
-      <main id="main-content" tabIndex={-1} className="px-4 pb-6 pt-3">
-        {wallet && (open ? <OpenWallet showUpdateMarker={showUpdateMarker} /> : <Unlock key={wallet.id} wallet={wallet} />)}
-      </main>
-    </ChassisShell>
-  )
+  if (!wallet) return null
+  if (!open) return <Unlock key={wallet.id} wallet={wallet} />
+  switch (wallet.kind) {
+    case 'online':
+      return <OnlineWallet />
+    case 'offline':
+      return <OfflineWallet key={wallet.id} wallet={wallet} />
+    case 'transmitter':
+      return <TransmitterWallet key={wallet.id} wallet={wallet} />
+    default: {
+      const unknown: never = wallet
+      void unknown
+      return null
+    }
+  }
 }

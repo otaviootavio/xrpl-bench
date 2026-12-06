@@ -1,12 +1,16 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { wipeVault } from '@/lib/crypto/auth'
-import { disconnectAllClients } from '@/lib/xrpl/client'
+import type { WalletMeta } from '@/lib/crypto/keystore'
+import { disconnectAllClients, retireNetworkClient } from '@/lib/xrpl/client'
 import { removeAccountScoped } from '@/lib/xrpl/query-keys'
 import { clearPersistedAppState, useAppStore } from '@/store/app-store'
+import { clearRound } from '@/lib/offline-round'
+import { clearOfflineSignRound } from '@/lib/offline-sign-round'
 
 /**
  * The one owner of local teardown — AD-16, amended by AD-26. It has **three**
- * scopes, and a lock only ever uses the first:
+ * scopes, and a lock only ever uses the first (leaving a Wallet for the chooser,
+ * `leaveWallet`, removes its query data and closes nothing — AD-38):
  *
  *  - **Per-lock** (`tearDownLock`): drop that lock's key and persisted session
  *    and remove the account-scoped query data of the Wallets on it — unless
@@ -132,6 +136,115 @@ export function removeLockedAccountData(queryClient: QueryClient, lockIds: reado
   // counterparty-keyed entries (destination checks, reserves, fee) go too — the
   // old app-wide lock cleared everything, and so does the last one now.
   if (Object.keys(openLocks).length === 0) clearCachedAccountData(queryClient)
+}
+
+/**
+ * Leave scope (AD-38): the user left a Wallet for the chooser. Removes that
+ * Wallet's account-scoped query data — unless another Wallet on an OPEN lock
+ * holds the same `(network, address)` — and never closes a lock.
+ */
+export function leaveWallet(queryClient: QueryClient, walletId: string): void {
+  const { wallets, openLocks } = useAppStore.getState()
+  const left = wallets.find((w) => w.id === walletId)
+  if (!left) return
+  const shared = wallets.some(
+    (w) => w.id !== left.id && w.lockId in openLocks && w.network === left.network && w.address === left.address,
+  )
+  if (shared) return
+  removeAccountScoped(queryClient, left.network, left.address)
+}
+
+/**
+ * Sync scope (OS-FR-4): a Transmitter's Synced address changed or was removed.
+ * Removes the old address's account-scoped query data unless another Wallet on an
+ * OPEN lock still holds the same `(network, address)`. Never closes a lock.
+ */
+export function forgetSyncedAddress(queryClient: QueryClient, walletId: string, network: WalletMeta['network'], oldAddress: string | null): void {
+  if (oldAddress === null) return
+  const { wallets, openLocks } = useAppStore.getState()
+  const shared = wallets.some((w) => w.id !== walletId && w.lockId in openLocks && w.network === network && w.address === oldAddress)
+  if (!shared) removeAccountScoped(queryClient, network, oldAddress)
+}
+
+/**
+ * A Signs-for change (OS-FR-20): what belonged to the old Account goes, so nothing
+ * for it shows as current for the new one. An Online Wallet's cached reads of the
+ * old Account (unless another open Wallet holds it), an Offline Wallet's kept round
+ * (its Build is for the old Account). `before` is the meta as it was.
+ */
+export function forgetSignsFor(queryClient: QueryClient, before: WalletMeta): void {
+  if (before.kind === 'online') forgetSyncedAddress(queryClient, before.id, before.network, before.address)
+  else if (before.kind === 'offline') {
+    clearRound(before.id)
+    // A Signs-for change mid-review means the judged Unsigned Transaction on the Sign tab
+    // (the Transmitter-builds route, story 18) was judged for the old Account.
+    clearOfflineSignRound(before.id)
+  }
+}
+
+/**
+ * Offline scope (OS-FR-5): a Wallet changed to an Offline Wallet and stops all
+ * connections to the ledger (Text C). `before` is its meta as it was, Online.
+ * Removes its account-scoped query data unless another Wallet on an OPEN lock
+ * still holds the same `(network, address)`, and retires the socket it read
+ * through (its custom Node, or the built-in one) unless another Wallet on an
+ * OPEN lock still reads the ledger through it. Never closes a lock. Run it after
+ * the store holds the new meta, so no live hook of the Wallet is mounted.
+ */
+export function forgetLedgerOf(queryClient: QueryClient, before: WalletMeta): void {
+  const { wallets, openLocks } = useAppStore.getState()
+  forgetSyncedAddress(queryClient, before.id, before.network, before.address)
+  const reads = (w: WalletMeta) => w.kind === 'online' || (w.kind === 'transmitter' && w.address !== null)
+  const shared = wallets.some(
+    (w) => w.id !== before.id && w.lockId in openLocks && reads(w) && w.network === before.network && (w.node ?? '') === (before.node ?? ''),
+  )
+  if (!shared) retireNetworkClient(before.network, before.node)
+}
+
+/**
+ * Remove scope (AD-46): one Wallet was removed from the vault. In memory only; the
+ * vault was written by the keystore, and this never writes vault meta.
+ *
+ *  - Removes the removed Wallet's account-scoped query data, keeping a
+ *    `(network, address)` that a remaining Wallet on an OPEN lock still holds.
+ *  - Closes the removed Wallet's lock when no remaining Wallet is on it (the keystore
+ *    deleted it with the Seed's last view).
+ *  - When no Wallet remains, `tearDownAllLocks`: every lock, session and cached
+ *    entry goes.
+ *
+ * `remaining` is what the vault holds now, not the store's `wallets`, and never
+ * contains `removed` (a keystore step that threw may have left it in the vault; its
+ * in-memory session and data are closed anyway, which fails closed). The caller
+ * runs this from `finally`, so it must not throw on a half-finished removal.
+ *
+ * `walletGone` is whether the Wallet is really gone: the keystore reported the
+ * removal done, or the vault no longer lists it. Only then is its Address Book
+ * deleted (AD-50). The Address Book is saved on disk and cannot be rebuilt, so a
+ * removal that failed or could not be checked must not take it, while the
+ * session and the cached data, which are rebuilt on the next open, still go.
+ */
+export function removeWalletData(
+  queryClient: QueryClient,
+  removed: WalletMeta,
+  remaining: readonly WalletMeta[],
+  walletGone: boolean,
+): void {
+  const others = remaining.filter((w) => w.id !== removed.id)
+  // This wallet's saved addresses go with it (AD-50); a throw must not stop the rest of the scope.
+  if (walletGone) {
+    try {
+      useAppStore.getState().removeAddressBook(removed.id)
+    } catch {
+      // fewer saved addresses only means more warnings
+    }
+  }
+  const { openLocks } = useAppStore.getState()
+  const stillHeld = others.some((w) => w.lockId in openLocks && w.network === removed.network && w.address === removed.address)
+  if (!stillHeld) removeAccountScoped(queryClient, removed.network, removed.address)
+  if (!others.some((w) => w.lockId === removed.lockId)) {
+    useAppStore.getState().closeLock(removed.lockId)
+  }
+  if (others.length === 0) tearDownAllLocks(queryClient)
 }
 
 /** Per-lock scope: closes ONE lock and removes its Wallets' account data. */

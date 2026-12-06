@@ -24,7 +24,11 @@ const signingHandleFor = vi.fn()
 const invalidateQueries = vi.fn()
 const addAddressBookEntry = vi.fn()
 let network: 'mainnet' | 'testnet' = 'testnet'
-let addressBook: { address: string; network?: string; destinationTag?: string; label?: string }[] = []
+type Entry = { address: string; network?: string; destinationTag?: string; label?: string }
+/** The active wallet ('w1') list, and the lists of any other wallets, by id. */
+let addressBook: Entry[] = []
+let otherBooks: Record<string, Entry[]> = {}
+const useAddressBook = vi.fn((id: string) => ({ w1: addressBook, ...otherBooks })[id] ?? [])
 
 vi.mock('@/hooks/useDestinationInfo', () => ({ useDestinationInfo: (...a: unknown[]) => useDestinationInfo(...a) }))
 vi.mock('@/hooks/useRecommendedFee', () => ({ useRecommendedFee: () => useRecommendedFee() }))
@@ -58,7 +62,8 @@ vi.mock('@/components/wallet/AddressLink', () => ({
 let activeNode: string | undefined
 vi.mock('@/store/app-store', () => ({
   useAppStore: (selector: (s: Record<string, unknown>) => unknown) =>
-    selector({ network, vaultKey: {}, addressBook, addAddressBookEntry }),
+    selector({ network, vaultKey: {}, addressBook: {}, addAddressBookEntry }),
+  useAddressBook: (id: string) => useAddressBook(id),
   useWalletOpenKey: () => ({}),
   useActiveNetwork: () => network,
   useActiveNode: () => activeNode,
@@ -66,6 +71,7 @@ vi.mock('@/store/app-store', () => ({
 }))
 
 import { SendTab } from '../SendTab'
+import { toast } from '@/lib/notify'
 
 const EXCHANGE = 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh'
 const WALLET_ADDRESS = 'r4NagxniGTmPRr8yBRXRD6NNpZP7FfP4KR'
@@ -92,6 +98,7 @@ function info() {
 
 beforeEach(() => {
   addressBook = []
+  otherBooks = {}
   network = 'testnet'
   activeNode = undefined
   vi.useFakeTimers()
@@ -180,6 +187,14 @@ describe('SendTab — the first-send warning is decided on the pair', () => {
 
     expect(screen.getByRole('button', { name: 'Confirm and send' })).toBeTruthy()
     expect(anyFirstSendWarning()).toBeNull()
+  })
+
+  it("reads the active wallet's own list: the same pair saved under another wallet still warns", () => {
+    otherBooks = { w2: [{ address: EXCHANGE, network: 'testnet', destinationTag: '1' }] }
+    review('1')
+
+    expect(useAddressBook).toHaveBeenCalledWith('w1')
+    expect(screen.getByText("You haven't sent here before")).toBeTruthy()
   })
 
   it('keeps the original address warning for an address never sent to', () => {
@@ -274,7 +289,9 @@ describe('SendTab — the warning is decided on the network too', () => {
     await confirm()
 
     expect(addAddressBookEntry).toHaveBeenCalledOnce()
-    expect(addAddressBookEntry.mock.calls[0][0]).toEqual({ network: 'testnet', address: EXCHANGE, destinationTag: undefined })
+    expect(addAddressBookEntry.mock.calls[0][1]).toEqual({ network: 'testnet', address: EXCHANGE, destinationTag: undefined })
+    // Saved under the sending Wallet's id (AD-50).
+    expect(addAddressBookEntry.mock.calls[0][0]).toBe('w1')
   })
 
   it('writes the network it submitted on', async () => {
@@ -283,7 +300,7 @@ describe('SendTab — the warning is decided on the network too', () => {
     await confirm()
 
     expect(submitXrpPayment).toHaveBeenCalledWith('mainnet', expect.anything(), expect.objectContaining({ destinationTag: 3 }), undefined)
-    expect(addAddressBookEntry.mock.calls[0][0]).toMatchObject({ network: 'mainnet', address: EXCHANGE, destinationTag: '3' })
+    expect(addAddressBookEntry.mock.calls[0][1]).toMatchObject({ network: 'mainnet', address: EXCHANGE, destinationTag: '3' })
   })
 })
 
@@ -318,7 +335,7 @@ describe('SendTab — the entry a send writes', () => {
 
     expect(submitXrpPayment).toHaveBeenCalledWith('testnet', expect.anything(), expect.objectContaining({ destinationTag: 42 }), undefined)
     expect(addAddressBookEntry).toHaveBeenCalledOnce()
-    const [entry] = addAddressBookEntry.mock.calls[0]
+    const [, entry] = addAddressBookEntry.mock.calls[0]
     expect(entry.address).toBe(EXCHANGE)
     expect(entry.network).toBe('testnet')
     expect(entry.destinationTag).toBe('42')
@@ -348,7 +365,7 @@ describe('SendTab — the entry a send writes', () => {
     review('')
     await confirm()
 
-    const [entry] = addAddressBookEntry.mock.calls[0]
+    const [, entry] = addAddressBookEntry.mock.calls[0]
     expect(entry.destinationTag).toBeUndefined()
     expect(entry.label).toBeUndefined()
   })
@@ -359,7 +376,7 @@ describe('SendTab — the entry a send writes', () => {
     await confirm()
 
     expect(addAddressBookEntry).toHaveBeenCalledOnce()
-    expect(addAddressBookEntry.mock.calls[0][0].destinationTag).toBe('2')
+    expect(addAddressBookEntry.mock.calls[0][1].destinationTag).toBe('2')
   })
 
   it('writes nothing for a pair already in the book', async () => {
@@ -369,5 +386,32 @@ describe('SendTab — the entry a send writes', () => {
 
     expect(submitXrpPayment).toHaveBeenCalledOnce()
     expect(addAddressBookEntry).not.toHaveBeenCalled()
+  })
+})
+
+/** A validated submit whose result could not be read. It may have paid, so it
+ * is never reported as an error or as "not sent", the reads refresh, and the
+ * pair is not recorded as sent to. */
+describe('SendTab — an unknown outcome', () => {
+  it('shows "Outcome unknown" with the hash, warns rather than errors, and refreshes the reads', async () => {
+    const warning = vi.spyOn(toast, 'warning')
+    const error = vi.spyOn(toast, 'error')
+    const HASH = 'C0FFEE00000000000000000000000000000000000000000000000000000000AA'
+    submitXrpPayment.mockImplementation(opening({ status: 'unknown', hash: HASH }))
+    review('3')
+    await confirm()
+
+    expect(screen.getByText(/^Outcome unknown\./)).toBeTruthy()
+    expect(screen.getByText('Result not read')).toBeTruthy()
+    expect(screen.queryByText(/^Failed/)).toBeNull()
+    expect(screen.getByText(HASH)).toBeTruthy()
+    expect(warning).toHaveBeenCalledWith(expect.stringMatching(/^Outcome unknown\./), { action: 'send' })
+    expect(error).not.toHaveBeenCalled()
+    const keys = invalidateQueries.mock.calls.map(([arg]) => JSON.stringify(arg.queryKey))
+    expect(keys).toContain(JSON.stringify(['destinationInfo', 'testnet', EXCHANGE]))
+    expect(keys.some((k) => k.includes(WALLET_ADDRESS))).toBe(true)
+    expect(addAddressBookEntry).not.toHaveBeenCalled()
+    warning.mockRestore()
+    error.mockRestore()
   })
 })

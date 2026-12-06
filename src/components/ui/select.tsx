@@ -19,8 +19,8 @@ function SelectTrigger({ className, children, ...props }: React.ComponentProps<t
   return (
     <SelectPrimitive.Trigger
       className={cn(
-        'flex h-9 w-full items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-background px-2.5 py-2',
-        'font-legend text-[0.8125rem] font-medium',
+        'flex h-9 w-full pointer-coarse:h-11 items-center justify-between gap-2 whitespace-nowrap rounded-md border border-input bg-background px-2.5 py-2',
+        'font-legend text-[0.8125rem] pointer-coarse:text-base font-medium',
         'shadow-[inset_0_1px_2px_0_rgb(0_0_0/0.14)] transition-colors',
         'disabled:cursor-not-allowed disabled:opacity-55',
         '[&>span]:truncate',
@@ -75,8 +75,8 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
         // labels, and transforming someone's own label misrepresents it (and can
         // make a screen reader read it as an acronym). The lamp carries the
         // panel signal; the text stays as the user wrote it.
-        'font-legend text-[0.8125rem] transition-colors',
-        'focus:bg-accent focus:text-accent-foreground',
+        'font-legend text-[0.8125rem] pointer-coarse:min-h-11 pointer-coarse:text-base transition-colors',
+        'data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-55',
         className,
       )}

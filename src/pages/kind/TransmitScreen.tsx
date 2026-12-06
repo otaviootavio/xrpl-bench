@@ -395,6 +395,15 @@ function Step5Send({ wallet, round, onBack }: { wallet: TransmitterMeta; round: 
   const prompts = usePrompts()
   const queryClient = useQueryClient()
   const headingRef = useRef<HTMLHeadingElement | null>(null)
+  // `StepPage`'s own title-keyed focus effect never re-fires here: this step's own title
+  // ("Send the transaction.") is identical across the ready and result views, so React
+  // swaps the DOM node under `headingRef` (the hash heading, then the outcome's own
+  // heading) with nothing re-focusing it. `round.phase.name` does change across that
+  // swap, so key on it directly — found live in the browser, where the outcome's own
+  // heading never took focus even though the frozen spec says it must.
+  useEffect(() => {
+    headingRef.current?.focus()
+  }, [round.phase.name])
 
   async function send(ready: Ready) {
     setTransmitterRound(wallet.id, { ...round, phase: { name: 'sending', ready } })

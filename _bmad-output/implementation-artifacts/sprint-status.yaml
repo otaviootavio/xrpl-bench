@@ -184,6 +184,29 @@ development_status:
   23-3-xrpl-bench-s-settings-and-the-update-marker-on-the-wallets-k: done
   epic-23-retrospective: optional
 
+  epic-24: backlog
+  24-1-route-ts-recognizes-a-flow-screen-and-builds-its-paths: backlog
+  24-2-leaving-a-flow-unwinds-every-step-it-pushed-a-stale-step-red: backlog
+  24-3-a-flow-screen-s-reachability-check-has-three-layers-in-the-r: backlog
+  24-4-a-flow-s-step-content-is-always-driven-by-the-round-s-own-co: backlog
+  24-5-kindshell-dispatches-a-flow-route-to-a-flow-screen-instead-o: backlog
+  24-6-new-transaction-on-the-offline-wallet-is-a-routed-step-page: backlog
+  24-7-sign-on-the-offline-wallet-is-a-routed-step-page: backlog
+  24-8-exiting-either-offline-wallet-flow-returns-to-the-wallet-s-t: backlog
+  epic-24-retrospective: optional
+
+  epic-25: backlog
+  25-1-new-transaction-on-the-transmitter-is-a-routed-step-page: backlog
+  25-2-transmit-on-the-transmitter-is-a-routed-step-page: backlog
+  25-3-exiting-either-transmitter-flow-returns-to-the-wallet-s-tabs: backlog
+  epic-25-retrospective: optional
+
+  epic-26: backlog
+  26-1-send-s-draft-moves-into-a-module-level-store-erased-on-lock: backlog
+  26-2-onlinewallet-dispatches-a-send-flow-route-to-a-flow-screen: backlog
+  26-3-send-s-confirm-step-is-a-routed-step-page: backlog
+  epic-26-retrospective: optional
+
   epic-27: done
   27-1-wallet-kind-on-the-record-and-the-chooser-card: done
   27-2-one-transmit-step-and-show-the-signed-transaction-before-sen: done

@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 09-15-2026 21:01
-last_updated: '11-02-2026 16:42'
+last_updated: '12-07-2026 04:00'
 project: xrpl-wallet
 project_key: NOKEY
 tracking_system: file-system
@@ -183,6 +183,40 @@ development_status:
   23-2-the-address-book-belongs-to-a-wallet: done
   23-3-xrpl-bench-s-settings-and-the-update-marker-on-the-wallets-k: done
   epic-23-retrospective: optional
+
+  epic-27: done
+  27-1-wallet-kind-on-the-record-and-the-chooser-card: done
+  27-2-one-transmit-step-and-show-the-signed-transaction-before-sen: done
+  27-3-create-and-import-ask-for-the-kind-the-offline-wallet: done
+  27-4-transmitter-wallet-sync-to-an-address-delegates-shown: done
+  27-5-change-a-wallet-s-kind-and-the-was-online-mark: done
+  epic-27-retrospective: optional
+
+  epic-28: done
+  28-1-animated-qr-with-fountain-codes-for-every-payload: done
+  28-2-offline-send-end-to-end-by-the-offline-builds-route: done
+  28-3-retry-without-paying-twice: done
+  28-4-offline-builds-route-for-trust-lines-and-key-actions: done
+  epic-28-retrospective: optional
+
+  epic-29: done
+  29-1-transmitter-builds-route-for-every-write: done
+  epic-29-retrospective: optional
+
+  epic-30: done
+  30-1-a-key-that-signs-for-another-account: done
+  30-2-regular-key-and-master-key-warnings: done
+  30-3-retire-operating-another-account-and-two-device-signing: done
+  epic-30-retrospective: optional
+
+  epic-31: done
+  31-1-hand-off-plates-qr-code-text-switch-raw-text-and-copy: done
+  31-2-pasted-transaction-with-no-network-named: done
+  31-3-round-scan-plate-qr-code-text-switch-and-the-square-camera-k: done
+  31-4-round-guide-when-the-offline-wallet-starts: done
+  31-5-round-guide-when-the-transmitter-starts: done
+  31-6-validity-window-on-the-transmitter: done
+  epic-31-retrospective: optional
 action_items:
   - id: "epic-5-retro-item-1-make-send-s-token-path-fail-closed-on-a"
     epic: 5

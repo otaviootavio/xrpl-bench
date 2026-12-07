@@ -1364,6 +1364,22 @@ describe('the Network lock and reset (story 20.7)', () => {
     expect(line().textContent).toBe('')
   })
 
+  it('does not show the note the first time Network is picked on step 1, before any later step was ever visited', async () => {
+    await mountCollapsed()
+    await click(radioNamed(/^Mainnet/))
+    expect(line().textContent).toBe('')
+    // A second pick on step 1, still never having left it, stays silent too.
+    await click(radioNamed(/^Devnet/))
+    expect(line().textContent).toBe('')
+  })
+
+  it('shows the note on a Network change once a later step has ever been visited, even after Back to step 1', async () => {
+    await mount()
+    await click(screen.getByRole('button', { name: 'Back' }))
+    await click(radioNamed(/^Mainnet/))
+    expect(line().textContent).toBe('The later questions start again.')
+  })
+
   it('Network can be changed on step 1 only: no Network radio on any later step or the Review', async () => {
     await mount()
     for (const title of ['Node', 'Seed Method', 'Signature type', 'Authentication to open the wallet, and auto-lock', 'Authentication to sign a transaction']) {

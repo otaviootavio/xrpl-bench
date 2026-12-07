@@ -153,6 +153,12 @@ function CreateWalletForm({ capability, onDone, onInProgressChange, defaultLabel
   const [returnToReview, setReturnToReview] = useState(false)
   // What the last Network change reset, shown under Network on step 1 only.
   const [resetNote, setResetNote] = useState<string | null>(null)
+  // True once a later step has ever been reached: only then does a Network change
+  // actually restart anything, so only then is the reset note shown.
+  const leftStep1 = useRef(false)
+  useEffect(() => {
+    if (quizIndex !== 0) leftStep1.current = true
+  }, [quizIndex])
   const [label, setLabel] = useState(defaultLabel)
   const [network, setNewWalletNetwork] = useState<NetworkId>('testnet')
   const [nodeMode, setNodeMode] = useState<'builtin' | 'custom'>('builtin')
@@ -329,7 +335,9 @@ function CreateWalletForm({ capability, onDone, onInProgressChange, defaultLabel
     setNodeReason(null)
     setSignsForOn(false)
     setSignsForDraft('')
-    setResetNote(NETWORK_RESET_NOTE)
+    // Nothing is shown the first time Network is picked on step 1: nothing has
+    // started yet to start again.
+    if (leftStep1.current) setResetNote(NETWORK_RESET_NOTE)
     // The reset answers were never walked: Next goes step by step, not back to the Review.
     setReturnToReview(false)
     setError(null)

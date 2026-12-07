@@ -128,6 +128,49 @@ describe('Add a Transmitter wallet (OS-FR-3)', () => {
     expect((screen.getByRole('textbox', { name: 'Address' }) as HTMLInputElement).value).toBe('')
   })
 
+  it('does not show the reset note the first time Network is picked on step 1, before any later step was ever visited', async () => {
+    await open()
+    await click(screen.getByRole('radio', { name: /Mainnet/ }))
+    expect(screen.getByRole('status').textContent).toBe('')
+  })
+
+  it('shows the reset note on a Network change once a later step has ever been visited, even after Back to step 1', async () => {
+    await open()
+    await click(button('Next'))
+    await click(button('Back'))
+    await click(screen.getByRole('radio', { name: /Mainnet/ }))
+    expect(screen.getByRole('status').textContent).toBe('The later questions start again.')
+  })
+
+  it('"Scan an address with the camera" (P-57) fills the Sync to an address field', async () => {
+    await open()
+    for (let i = 0; i < 3; i++) await click(button('Next'))
+    expect(screen.queryByRole('button', { name: 'Scan an address with the camera' })).toBeNull()
+    cleanup()
+    const g = globalThis as Record<string, unknown>
+    g.BarcodeDetector = class {
+      async detect() {
+        return [{ rawValue: `ripple:${ADDR}` }]
+      }
+    }
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [] }) } })
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = () => Promise.resolve()
+    try {
+      await open()
+      for (let i = 0; i < 3; i++) await click(button('Next'))
+      // Not the `click` helper: that awaits an async act() that would drain the
+      // scan's microtask chain to completion before this can observe mid-scan.
+      fireEvent.click(screen.getByRole('button', { name: 'Scan an address with the camera' }))
+      expect(screen.getByRole('button', { name: 'Stop the camera' })).toBeTruthy()
+      await waitFor(() => expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe(ADDR))
+    } finally {
+      delete g.BarcodeDetector
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })
+      HTMLMediaElement.prototype.play = play
+    }
+  })
+
   it('on Mainnet no Open Check is not offered, and the 30-second auto-lock is not either (FR-65)', async () => {
     await open()
     await click(screen.getByRole('radio', { name: /Mainnet/ }))

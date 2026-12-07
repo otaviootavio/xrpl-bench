@@ -410,3 +410,15 @@ Audit score 17/20 (Good), from a static read of the diff (the app was not run fo
 - P3: Auto-lock values use the Data face while other values use prose; each plate is its own landmark; the "Notice" heading on the reset line adds nothing; Change buttons are 32px on a fine pointer (44px on coarse pointers not measured); the Mainnet consequence line is the heaviest text on the Review.
 - P3: double Back on Onboarding is story 20.8.
 - Not tested in the browser: "Enter your App PIN." (PIN exists, field empty) and a wrong PIN.
+
+### 2026-12-06 — Amendment: reset line no longer fires before anything exists to reset
+
+**Report.** User, testing the shipped quiz: the polite status line ("The later questions start again.") appeared the very first time Network was picked on step 1, before the user had ever reached a later step — i.e. before any later answer existed to restart. Earlier passes in this file's own Triage Log had read the contract's then-current wording as covering this exact case and rejected it as a defect (e.g. the 2026-10-30 pass: *"Note shows although nothing was reset — the contract says the line shows when Network is changed on step 1; `changeNetwork` returns early on the same Network, so it shows exactly then."*; the 2026-10-31 passes: *"the contract fixes the line as 'The later questions start again.' and it shows whenever Network changes."*). Those rows were lens-level readings of the contract as it stood, not an owner decision that this specific case was fine — the owner's direct report supersedes them.
+
+**Decision (owner, 2026-12-06).** Narrow CAP-6: the status line shows only once the user has actually left step 1 at some point in this quiz instance. The very first pick, with step 1 never left, stays silent. The answer reset itself (every later answer to the new Network's pre-selection) still runs unconditionally on every Network change, same as before — only the line is now conditional.
+
+**Fix.** `CreateWalletFlow.tsx` and `AddTransmitterScreen.tsx` each track, in a ref set by a `useEffect` on the quiz index, whether the quiz has ever been at a non-zero index; `changeNetwork` in both files now calls `setResetNote` only when that ref is true. Tests added in both `create-wallet-flow.test.tsx` and `add-transmitter.test.tsx`: a first-pick-is-silent case and a shows-once-left-and-returned case (covering Back to step 1 without losing the "ever left" memory).
+
+**Spec.** `SPEC.md` CAP-6's success line and `quiz-steps.md`'s step 1 row amended to state the condition; `.memlog.md` carries the narrowing decision and the re-derivation's self-validate verdict.
+
+**Verification.** Gates green: lint (incl. the project's custom oxlint scripts), build (`tsc -b` + vite), test (2905/2905 across 182 files), check:contrast. Spot-checked live with Playwright on a local dev server (not committed, not part of this file's own browser-pass record): first pick on step 1 showed an empty, mounted status region; after visiting step 2 and returning, a second pick showed the line. No full multi-width/multi-theme browser pass was re-run for this narrow change.

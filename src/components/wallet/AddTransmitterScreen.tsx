@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { TaskScreen } from '@/components/wallet/TaskScreen'
+import { AddressScan } from '@/components/wallet/AddressScan'
 import { QuizShell, type QuizStep } from '@/components/wallet/QuizShell'
 import { NameAndNetworkStep, NodeQuestion, OpenCheckQuestion, ReviewPlate, ReviewStep, type AnswerRow, type WalletQuestionsProps } from '@/components/wallet/WalletQuestions'
 import { formatAutoLock, formatLabel, formatNetwork, formatNode, formatOpenCheck, QUESTION_TERMS, WALK_QUESTIONS } from '@/components/wallet/walk-questions'
@@ -108,6 +109,12 @@ function AddTransmitterQuiz({
   const [network, setChosenNetwork] = useState<NetworkId>('testnet')
   const networkRef = useRef<NetworkId>('testnet')
   const [resetNote, setResetNote] = useState<string | null>(null)
+  // True once a later step has ever been reached: only then does a Network change
+  // actually restart anything, so only then is the reset note shown.
+  const leftStep1 = useRef(false)
+  useEffect(() => {
+    if (index !== 0) leftStep1.current = true
+  }, [index])
   const [nodeMode, setNodeMode] = useState<'builtin' | 'custom'>('builtin')
   const [nodeDraft, setNodeDraft] = useState('')
   const [verifiedNode, setVerifiedNode] = useState<string | null>(null)
@@ -163,7 +170,9 @@ function AddTransmitterQuiz({
     setNodeReason(null)
     // An address typed for one Network is not carried to another.
     setAddress('')
-    setResetNote(NETWORK_RESET_NOTE)
+    // Nothing is shown the first time Network is picked on step 1: nothing has
+    // started yet to start again.
+    if (leftStep1.current) setResetNote(NETWORK_RESET_NOTE)
     setReturnToReview(false)
   }
 
@@ -373,6 +382,7 @@ function AddTransmitterQuiz({
                 {INVALID_ADDRESS}
               </p>
             )}
+            {!busy && <AddressScan onAddress={setAddress} />}
           </div>
           {sameAsOffline && <WarningSentence id={`${group}-p8`} words={SAME_ADDRESS_OFFLINE_HERE} />}
         </div>
